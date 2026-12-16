@@ -1,0 +1,58 @@
+// Package config reads the api's settings from the environment.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+)
+
+type Config struct {
+	Port            string // PORT, Cloud Run sets it
+	DatabaseURL     string // DATABASE_URL, a pgx connection string
+	StaticDir       string // STATIC_DIR: the built SPA (web/dist) to serve; empty = API only
+	PublicBaseURL   string // PUBLIC_BASE_URL: origin of share links; empty = the request's own origin
+	AIProvider      string // AI_PROVIDER: "fake" (default); real providers plug in via internal/ai
+	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
+	MigrateOnStart  bool   // MIGRATE_ON_START: apply migrations before serving
+}
+
+func Load() (Config, error) {
+	c := Config{
+		Port:          env("PORT", "8080"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		StaticDir:     os.Getenv("STATIC_DIR"),
+		PublicBaseURL: os.Getenv("PUBLIC_BASE_URL"),
+		AIProvider:    env("AI_PROVIDER", "fake"),
+	}
+	var err error
+	if c.DevLoginEnabled, err = boolEnv("DEV_LOGIN_ENABLED", false); err != nil {
+		return c, err
+	}
+	if c.MigrateOnStart, err = boolEnv("MIGRATE_ON_START", false); err != nil {
+		return c, err
+	}
+	if c.DatabaseURL == "" {
+		return c, fmt.Errorf("DATABASE_URL is required")
+	}
+	return c, nil
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func boolEnv(key string, def bool) (bool, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return def, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", key, err)
+	}
+	return b, nil
+}

@@ -1,0 +1,83 @@
+import { clearToken, getToken } from '../auth/token'
+
+/** The API's error shape: `{"error": {"code": "not_found", "message": "…"}}`. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export const isApiError = (e: unknown, status?: number): e is ApiError =>
+  e instanceof ApiError && (status === undefined || e.status === status)
+
+type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  body?: unknown
+  /** Send the Bearer token (default). Public endpoints pass false. */
+  auth?: boolean
+  signal?: AbortSignal
+}
+
+/**
+ * request calls the API on the same origin (Vite proxies /api in dev) and
+ * returns the parsed JSON, or undefined for 204. Failures throw ApiError; a
+ * 401 on an authenticated call also drops the stored token, which sends the
+ * app back to the sign-in screen.
+ */
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, auth = true, signal } = opts
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const token = auth ? getToken() : null
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new ApiError(0, 'network', 'Cannot reach the server. Check your connection.')
+  }
+
+  if (res.status === 204) return undefined as T
+
+  const text = await res.text()
+  let data: unknown = undefined
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = undefined
+    }
+  }
+
+  if (!res.ok) {
+    if (res.status === 401 && token) clearToken()
+    throw toApiError(res.status, data)
+  }
+  return data as T
+}
+
+function toApiError(status: number, data: unknown): ApiError {
+  if (typeof data === 'object' && data !== null && 'error' in data) {
+    const err = (data as { error: unknown }).error
+    if (typeof err === 'object' && err !== null) {
+      const { code, message } = err as { code?: unknown; message?: unknown }
+      if (typeof code === 'string') {
+        return new ApiError(status, code, typeof message === 'string' ? message : code)
+      }
+    }
+  }
+  return new ApiError(status, 'http_' + status, `Request failed (${status})`)
+}

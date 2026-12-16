@@ -1,0 +1,4 @@
+project_id = "my-goal-tracker-project"
+region     = "europe-west1"
+# github_repo     = "yatsinaba/goal-tracker"
+# public_base_url = "https://goals.example.com"

@@ -1,0 +1,154 @@
+// Package httpapi is the REST API under /api and, in production, the server
+// of the built SPA. See docs/api.md for the contract.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/yatsinaba/goal-tracker/internal/ai"
+	"github.com/yatsinaba/goal-tracker/internal/config"
+	"github.com/yatsinaba/goal-tracker/internal/db"
+)
+
+type Server struct {
+	cfg  config.Config
+	pool *pgxpool.Pool
+	q    *db.Queries
+	ai   ai.Provider
+}
+
+func New(cfg config.Config, pool *pgxpool.Pool, provider ai.Provider) *Server {
+	return &Server{cfg: cfg, pool: pool, q: db.New(pool), ai: provider}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := s.pool.Ping(r.Context()); err != nil {
+			http.Error(w, "db down", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
+
+	mux.HandleFunc("POST /api/auth/dev-login", s.devLogin)
+	mux.HandleFunc("GET /api/public/shares/{token}", s.getPublicShare)
+
+	auth := func(h func(http.ResponseWriter, *http.Request, db.User)) http.Handler {
+		return s.requireUser(h)
+	}
+	mux.Handle("GET /api/me", auth(s.me))
+
+	mux.Handle("GET /api/conversations", auth(s.listConversations))
+	mux.Handle("POST /api/conversations", auth(s.createConversation))
+	mux.Handle("GET /api/conversations/{id}/messages", auth(s.listMessages))
+	mux.Handle("POST /api/conversations/{id}/messages", auth(s.postMessage))
+
+	mux.Handle("GET /api/goals", auth(s.listGoals))
+	mux.Handle("POST /api/goals", auth(s.createGoal))
+	mux.Handle("GET /api/goals/{id}", auth(s.getGoal))
+	mux.Handle("PATCH /api/goals/{id}", auth(s.updateGoal))
+	mux.Handle("DELETE /api/goals/{id}", auth(s.deleteGoal))
+
+	mux.Handle("GET /api/folders", auth(s.listFolders))
+	mux.Handle("POST /api/folders", auth(s.createFolder))
+	mux.Handle("GET /api/folders/{id}", auth(s.getFolder))
+	mux.Handle("PATCH /api/folders/{id}", auth(s.renameFolder))
+	mux.Handle("DELETE /api/folders/{id}", auth(s.deleteFolder))
+
+	mux.Handle("POST /api/shares", auth(s.createShare))
+	mux.Handle("DELETE /api/shares/{token}", auth(s.revokeShare))
+
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
+	})
+	if s.cfg.StaticDir != "" {
+		mux.Handle("/", spa(s.cfg.StaticDir))
+	}
+	return logRequests(mux)
+}
+
+// spa serves the built web app and falls back to index.html so client-side
+// routes (/goals/123, /s/<token>) load the app.
+func spa(dir string) http.Handler {
+	files := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := filepath.Join(dir, filepath.Clean("/"+r.URL.Path))
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			files.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+	})
+}
+
+func logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rw := &statusWriter{ResponseWriter: w, status: 200}
+		next.ServeHTTP(rw, r)
+		if r.URL.Path != "/healthz" {
+			slog.Info("http", "method", r.Method, "path", r.URL.Path, "status", rw.status)
+		}
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	w.status = code
+	w.ResponseWriter.WriteHeader(code)
+}
+
+type apiError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, code, msg string) {
+	writeJSON(w, status, map[string]apiError{"error": {Code: code, Message: msg}})
+}
+
+// internalError logs err and answers 500 without leaking it.
+func internalError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	slog.Error("internal error", "path", r.URL.Path, "err", err)
+	writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_json", err.Error())
+		return false
+	}
+	return true
+}
+
+func isNotFound(err error) bool { return errors.Is(err, pgx.ErrNoRows) }

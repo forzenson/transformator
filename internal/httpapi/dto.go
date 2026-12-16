@@ -1,0 +1,81 @@
+package httpapi
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yatsinaba/goal-tracker/internal/db"
+)
+
+// API shapes. They are kept apart from the sqlc models so the database can
+// change without changing the contract in docs/api.md.
+
+type User struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"display_name"`
+}
+
+type Goal struct {
+	ID          uuid.UUID  `json:"id"`
+	FolderID    *uuid.UUID `json:"folder_id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	Status      string     `json:"status"`
+	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
+	FromChat    bool       `json:"from_chat"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type Folder struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	GoalCount int32     `json:"goal_count"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Conversation struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Message struct {
+	ID        uuid.UUID `json:"id"`
+	Role      string    `json:"role"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+const dateLayout = "2006-01-02"
+
+func toUser(u db.User) User { return User{ID: u.ID, DisplayName: u.DisplayName} }
+
+func toGoal(g db.Goal) Goal {
+	out := Goal{
+		ID: g.ID, FolderID: g.FolderID, Title: g.Title, Description: g.Description,
+		Status: g.Status, FromChat: g.SourceMessageID != nil, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+	}
+	if g.TargetDate != nil {
+		d := g.TargetDate.Format(dateLayout)
+		out.TargetDate = &d
+	}
+	return out
+}
+
+func toGoals(gs []db.Goal) []Goal {
+	out := make([]Goal, 0, len(gs))
+	for _, g := range gs {
+		out = append(out, toGoal(g))
+	}
+	return out
+}
+
+func toMessage(m db.Message) Message {
+	return Message{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
+}
+
+func toConversation(c db.Conversation) Conversation {
+	return Conversation{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt}
+}
