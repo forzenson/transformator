@@ -1,4 +1,4 @@
-# Goal Tracker
+# TRANSFORMATOR
 
 A mobile PWA where you talk with an AI coach and it turns the conversation into **goals**. Goals
 group into **folders**, and a goal or a whole folder can be **shared** as a read-only link.
@@ -41,8 +41,8 @@ through `go tool sqlc` (pinned in `go.mod`), Terraform is downloaded into `bin/`
 ### Start
 
 ```bash
-git clone https://github.com/yatsinaba/goal-tracker.git
-cd goal-tracker
+git clone https://github.com/forzenson/transformator.git
+cd transformator
 cp .env.example .env      # local settings; the defaults work
 make web-install          # npm ci in web/
 make dev                  # Postgres in Docker + API on :8080 + web on :5173

@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 // API shapes. They are kept apart from the sqlc models so the database can

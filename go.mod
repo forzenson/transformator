@@ -1,4 +1,4 @@
-module github.com/yatsinaba/goal-tracker
+module github.com/forzenson/transformator
 
 go 1.27.4
 

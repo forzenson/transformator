@@ -56,7 +56,7 @@ build: ## Build the web app and the api binary
 	CGO_ENABLED=0 go build -o bin/api ./cmd/api
 
 docker: ## Build the production image (API + SPA)
-	docker build -t goal-tracker:local .
+	docker build -t transformator:local .
 
 $(TERRAFORM):
 	./scripts/install-terraform.sh $(TERRAFORM_VERSION) $(TERRAFORM)

@@ -13,7 +13,7 @@ terraform {
   # State lives in a GCS bucket you create once (see README.md); its name
   # goes in backend.hcl: bucket = "<project>-tfstate".
   backend "gcs" {
-    prefix = "goal-tracker"
+    prefix = "transformator"
   }
 }
 

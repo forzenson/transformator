@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/yatsinaba/goal-tracker/internal/ai"
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/ai"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 func (s *Server) listConversations(w http.ResponseWriter, r *http.Request, u db.User) {

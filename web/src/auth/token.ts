@@ -2,7 +2,7 @@
 // in. Listeners hear every change, including a 401 clearing it from the API
 // client, and changes made in another tab.
 
-const KEY = 'goal-tracker.token'
+const KEY = 'transformator.token'
 const listeners = new Set<() => void>()
 
 export function getToken(): string | null {

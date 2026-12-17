@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 func folderName(w http.ResponseWriter, name string) (string, bool) {

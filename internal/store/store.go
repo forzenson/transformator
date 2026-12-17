@@ -10,7 +10,7 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
 
-	"github.com/yatsinaba/goal-tracker/db/migration"
+	"github.com/forzenson/transformator/db/migration"
 )
 
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {

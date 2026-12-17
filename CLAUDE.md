@@ -1,4 +1,4 @@
-# goal-tracker
+# transformator
 
 Mobile PWA where people talk with an AI that turns the conversation into goals; goals group into
 folders; a goal or a folder can be shared as a read-only public link.

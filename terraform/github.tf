@@ -23,7 +23,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 
 resource "google_service_account" "deploy" {
   account_id   = "${local.name}-deploy"
-  display_name = "goal-tracker deploys from GitHub Actions"
+  display_name = "transformator deploys from GitHub Actions"
 }
 
 resource "google_service_account_iam_member" "deploy_wif" {

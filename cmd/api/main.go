@@ -1,4 +1,4 @@
-// Command api serves the goal-tracker REST API (and the built SPA).
+// Command api serves the transformator REST API (and the built SPA).
 //
 //	api          serve (default)
 //	api migrate  apply database migrations and exit
@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/yatsinaba/goal-tracker/internal/ai"
-	"github.com/yatsinaba/goal-tracker/internal/config"
-	"github.com/yatsinaba/goal-tracker/internal/httpapi"
-	"github.com/yatsinaba/goal-tracker/internal/store"
+	"github.com/forzenson/transformator/internal/ai"
+	"github.com/forzenson/transformator/internal/config"
+	"github.com/forzenson/transformator/internal/httpapi"
+	"github.com/forzenson/transformator/internal/store"
 )
 
 func main() {

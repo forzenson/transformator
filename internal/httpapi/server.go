@@ -15,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/yatsinaba/goal-tracker/internal/ai"
-	"github.com/yatsinaba/goal-tracker/internal/config"
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/ai"
+	"github.com/forzenson/transformator/internal/config"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 type Server struct {

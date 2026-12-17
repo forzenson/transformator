@@ -1,5 +1,5 @@
 locals {
-  name = "goal-tracker"
+  name = "transformator"
   services = [
     "run.googleapis.com",
     "sqladmin.googleapis.com",
@@ -96,7 +96,7 @@ resource "google_secret_manager_secret_version" "database_url" {
 
 resource "google_service_account" "run" {
   account_id   = "${local.name}-run"
-  display_name = "goal-tracker Cloud Run runtime"
+  display_name = "transformator Cloud Run runtime"
 }
 
 resource "google_project_iam_member" "run_sql" {

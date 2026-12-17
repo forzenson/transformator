@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 const sessionTTL = 30 * 24 * time.Hour
