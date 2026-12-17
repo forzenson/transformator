@@ -70,3 +70,21 @@ func TestAStaleTokenIsRenewedNotTheKeyRejected(t *testing.T) {
 		t.Fatalf("token calls: %d, want 2", n)
 	}
 }
+
+func TestOnlyARefusedExchangeRejectsTheKey(t *testing.T) {
+	f := garmintest.NewFake("my-personal-key-123")
+	defer f.Close()
+	c := New(f.URL)
+	f.TokenStatus.Store(403) // a firewall, not Garmin judging the key
+	if _, err := c.Snapshot(context.Background(), "my-personal-key-123", time.Now()); err == nil || errors.Is(err, ErrKeyRejected) {
+		t.Fatalf("403: %v", err)
+	}
+	f.TokenStatus.Store(0)
+	f.QuotedToken.Store(true)
+	if _, err := c.Snapshot(context.Background(), "my-personal-key-123", time.Now()); err == nil || errors.Is(err, ErrKeyRejected) {
+		t.Fatalf("quoted token: %v", err)
+	}
+	if f.FirstQuery() != "" {
+		t.Fatalf("a quoted token was sent on: %s", f.FirstQuery())
+	}
+}

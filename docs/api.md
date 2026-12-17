@@ -66,7 +66,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |
 | PUT | `/api/me/garmin` | `{api_key}` (16–512 printable ASCII, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
 | DELETE | `/api/me/garmin` | | `User` |
-| GET | `/api/me/garmin/activity` | | `{from, to, activities: [...], daily_steps?: [...]}`: what the coach gets (activities of the last 4 weeks, steps of the last week; plain fields as Garmin names them); 404 without a key, 409 `garmin_rejected` when Garmin refused it, 502 when Garmin does not answer |
+| GET | `/api/me/garmin/activity` | | `{from, to, activities: [...], daily_steps?: [...]}`: what the coach gets (activities of the last 4 weeks, steps of the last week; plain fields as Garmin names them); 404 without a key, 409 `garmin_rejected` when Garmin refused it, 502 when Garmin does not answer (remembered for 5 min), 503 when the server has no `GARMIN_ENCRYPTION_KEY` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |
@@ -113,8 +113,9 @@ URL for tests): the key is exchanged for a JWT bearer token (cached in memory
 until an hour before it expires), then activities of the last 28 days and
 steps of the last 7 days are read and kept for 30 minutes per participant.
 The coach gets them as data with each message; Garmin trouble never fails the
-chat. A key Garmin refuses (401/403) is marked `rejected` until a new key is
-saved. Garmin publishes no response schema, so known fields are kept and,
+chat; a failed read is remembered for 5 minutes so a struggling Garmin does
+not slow every message. A key the token exchange refuses (401) is marked
+`rejected` until a new key is saved; a 403 or 5xx is a passing error. Garmin publishes no response schema, so known fields are kept and,
 failing those, a few plain fields with telling names.
 
 Garmin intends the Personal API for a person's own data, not for commercial

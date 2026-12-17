@@ -24,10 +24,14 @@ type Fake struct {
 
 	mu      sync.Mutex
 	queries []string
-	// Token is the bearer token it issues; RevokeToken makes data calls
-	// refuse it once, as after a key rotation.
-	Token       string
+	// RevokeToken makes data calls refuse the bearer token once, as after a
+	// key rotation.
 	RevokeToken atomic.Bool
+	// TokenStatus, when set, is what the token exchange answers instead
+	// (e.g. 403 from a firewall, 503 when Garmin is down).
+	TokenStatus atomic.Int32
+	// QuotedToken makes the exchange answer the token in JSON quotes.
+	QuotedToken atomic.Bool
 }
 
 // FirstQuery is the request URI of the first data call.
@@ -49,14 +53,21 @@ func NewFake(key string) *Fake {
 	tok := "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(
 		[]byte(`{"exp":`+jsonNum(time.Now().Add(24*time.Hour).Unix())+`}`)) + ".sig"
 	mux := http.NewServeMux()
-	f.Token = tok
 	mux.HandleFunc("POST "+garmin.TokenPath, func(w http.ResponseWriter, r *http.Request) {
 		f.TokenCalls.Add(1)
+		if code := f.TokenStatus.Load(); code != 0 {
+			http.Error(w, "", int(code))
+			return
+		}
 		if r.Header.Get("Authorization") != "ApiKey "+f.Key {
 			http.Error(w, "", http.StatusUnauthorized)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain")
+		if f.QuotedToken.Load() {
+			_, _ = w.Write([]byte(`"` + tok + `"`))
+			return
+		}
 		_, _ = w.Write([]byte(tok + "\n"))
 	})
 	authed := func(h http.HandlerFunc) http.HandlerFunc {

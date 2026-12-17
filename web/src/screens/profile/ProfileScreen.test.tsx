@@ -60,6 +60,25 @@ it('says when Garmin refused the saved key', async () => {
   expect(screen.queryByTestId('garmin-activity')).not.toBeInTheDocument()
 })
 
+it('reloads the profile when Garmin refuses the key on reading', async () => {
+  let rejected = false
+  let activityCalls = 0
+  mockFetch({
+    'GET /api/me': () => ({
+      body: userFixture({ garmin: { connected: true, last4: 'WXYZ', set_at: null, rejected } }),
+    }),
+    'GET /api/me/garmin/activity': () => {
+      activityCalls++
+      rejected = true
+      return { status: 409, body: { error: { code: 'garmin_rejected', message: 'refused' } } }
+    },
+  })
+  renderApp('/profile', { token: 't' })
+  expect(await screen.findByText(/Garmin refused this key/)).toBeInTheDocument()
+  expect(screen.queryByTestId('garmin-activity')).not.toBeInTheDocument()
+  expect(activityCalls).toBe(1)
+})
+
 it('saves body details and private goals, and clears a number', async () => {
   let user = userFixture({ weight_kg: 70 })
   const fetch = mockFetch({

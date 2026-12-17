@@ -2,7 +2,8 @@
 
 export const keys = {
   me: ['me'] as const,
-  garminActivity: ['me', 'garmin-activity'] as const,
+  // Not under 'me': reloading the profile must not read Garmin again.
+  garminActivity: ['garmin-activity'] as const,
   config: ['config'] as const,
   conversations: ['conversations'] as const,
   messages: (conversationId: string) => ['conversations', conversationId, 'messages'] as const,

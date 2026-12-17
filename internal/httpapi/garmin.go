@@ -66,9 +66,13 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 		return garmin.Snapshot{}, false, err
 	}
 	if err != nil {
-		s.garminCache.mu.Lock()
-		s.garminCache.m[u.ID] = garminEntry{key: sealed, at: time.Now(), err: err}
-		s.garminCache.mu.Unlock()
+		// Remember Garmin's trouble, not the caller giving up (a closed page,
+		// the chat's deadline).
+		if ctx.Err() == nil {
+			s.garminCache.mu.Lock()
+			s.garminCache.m[u.ID] = garminEntry{key: sealed, at: time.Now(), err: err}
+			s.garminCache.mu.Unlock()
+		}
 		return garmin.Snapshot{}, false, err
 	}
 	s.garminCache.mu.Lock()
@@ -98,7 +102,9 @@ func (s *Server) garminActivity(w http.ResponseWriter, r *http.Request, u db.Use
 		writeError(w, http.StatusNotFound, "not_found", "no Garmin key saved")
 		return
 	}
-	snap, ok, err := s.garminSnapshot(r.Context(), u)
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	snap, ok, err := s.garminSnapshot(ctx, u)
 	switch {
 	case errors.Is(err, garmin.ErrKeyRejected) || (err == nil && !ok && u.GarminKeyRejectedAt != nil):
 		writeError(w, http.StatusConflict, "garmin_rejected", "Garmin refused the saved key; it may have expired. Create a new key and save it.")

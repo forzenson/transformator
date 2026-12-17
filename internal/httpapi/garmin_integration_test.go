@@ -83,4 +83,23 @@ func TestTheCoachSeesGarminData(t *testing.T) {
 		t.Fatalf("new key still marked: %v", me["garmin"])
 	}
 	ann.do("GET", "/api/me/garmin/activity", nil, 200)
+
+	// Garmin down: the failure is remembered, so Garmin is not asked on every
+	// message, and the key is not marked refused. Saving a key reads afresh.
+	cat := signIn(t, srv.URL, "Cat "+rand.Text())
+	cat.do("PUT", "/api/me/garmin", map[string]string{"api_key": key}, 200)
+	fake.RevokeToken.Store(true) // the cached token is refused, and the exchange fails
+	fake.TokenStatus.Store(503)
+	cat.do("GET", "/api/me/garmin/activity", nil, 502)
+	calls := fake.TokenCalls.Load()
+	fake.TokenStatus.Store(0)
+	cat.do("GET", "/api/me/garmin/activity", nil, 502)
+	if fake.TokenCalls.Load() != calls {
+		t.Fatal("Garmin asked again right after it failed")
+	}
+	if me := cat.do("GET", "/api/me", nil, 200); me["garmin"].(map[string]any)["rejected"] != false {
+		t.Fatalf("Garmin being down marked the key: %v", me["garmin"])
+	}
+	cat.do("PUT", "/api/me/garmin", map[string]string{"api_key": key}, 200)
+	cat.do("GET", "/api/me/garmin/activity", nil, 200)
 }
