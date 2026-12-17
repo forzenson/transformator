@@ -93,6 +93,18 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		return
 	}
 
+	// Until the reply is stored, a failure forgets the message too, so
+	// resending it leaves no copy without an answer.
+	answered := false
+	defer func() {
+		if answered {
+			return
+		}
+		if err := s.q.DeleteMessage(context.WithoutCancel(ctx), db.DeleteMessageParams{ID: userMsg.ID, ConversationID: c.ID}); err != nil {
+			slog.Error("delete unanswered message", "err", err)
+		}
+	}()
+
 	ms, err := s.q.ListMessages(ctx, c.ID)
 	if err != nil {
 		internalError(w, r, err)
@@ -107,13 +119,6 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	reply, err := s.ai.Reply(aiCtx, req)
 	cancel()
-	if err != nil {
-		// No reply: forget the message too, so resending it does not leave a
-		// copy with no answer in the conversation.
-		if derr := s.q.DeleteMessage(context.WithoutCancel(ctx), db.DeleteMessageParams{ID: userMsg.ID, ConversationID: c.ID}); derr != nil {
-			slog.Error("delete unanswered message", "err", derr)
-		}
-	}
 	if errors.Is(err, ai.ErrUnavailable) {
 		slog.Warn("ai unavailable", "err", err)
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "The coach is busy right now. Try again in a minute.")
@@ -168,6 +173,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
+	answered = true
 	writeJSON(w, http.StatusOK, map[string]any{
 		"messages":      []Message{toMessage(userMsg), toMessage(assistantMsg)},
 		"created_goals": created,

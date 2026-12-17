@@ -7,7 +7,7 @@ proxies `/api` to `localhost:8080`).
   `POST /api/auth/dev-login` and `GET /api/public/shares/{token}`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
   HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
-  `500 internal`).
+  `503 unavailable` (the AI coach is busy), `500 internal`).
 - Ids are UUIDs, times RFC 3339, `target_date` is `YYYY-MM-DD` or `null`.
 
 ## Shapes
@@ -67,7 +67,7 @@ and creates it through the `create_goal` tool with a category and 10–100
 points; an unrealistic request gets a realistic counter-proposal instead. The
 server checks every call (title, points range, date) and tells the model what
 was wrong. With `AI_PROVIDER=fake` (tests, local runs without a key) a message
-like "I want to …", "Goal: …" or "Хочу …" becomes a goal worth 10 points;
+like "I want to …", "Goal: …" or "Хочу …" becomes a goal worth 0 points (it checks nothing; tests give it points);
 anything else gets a follow-up question.
 
 The coach also gets the participant's scored goals in progress (as data), so

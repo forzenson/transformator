@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
+	"net"
 	"strings"
 	"time"
 
@@ -109,8 +109,7 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 		})
 		if err != nil {
 			var apiErr *anthropic.Error
-			var netErr *url.Error
-			if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &netErr) ||
+			if errors.Is(err, context.DeadlineExceeded) || transient(err) ||
 				(errors.As(err, &apiErr) && (apiErr.StatusCode == 429 || apiErr.StatusCode >= 500)) {
 				return Reply{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 			}
@@ -202,4 +201,16 @@ func draftFrom(in goalInput) (GoalDraft, string) {
 		d.Category = string(r[:60])
 	}
 	return d, ""
+}
+
+// transient is a network failure worth retrying later: a timeout or a
+// refused or dropped connection. A bad URL, TLS or proxy setup is not: it
+// stays a plain error so a broken deploy is not reported as "busy".
+func transient(err error) bool {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return true
+	}
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "read")
 }
