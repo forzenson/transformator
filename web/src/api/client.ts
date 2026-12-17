@@ -19,6 +19,8 @@ export const isApiError = (e: unknown, status?: number): e is ApiError =>
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
+  /** Raw bytes to send instead of a JSON body (an uploaded picture). */
+  blob?: Blob
   /** Send the Bearer token (default). Public endpoints pass false. */
   auth?: boolean
   signal?: AbortSignal
@@ -31,9 +33,10 @@ type RequestOptions = {
  * app back to the sign-in screen.
  */
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, signal } = opts
+  const { method = 'GET', body, blob, auth = true, signal } = opts
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (blob) headers['Content-Type'] = blob.type || 'application/octet-stream'
   const token = auth ? getToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -42,7 +45,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     res = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: blob ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
     })
   } catch (e) {

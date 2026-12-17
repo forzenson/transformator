@@ -84,7 +84,12 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
+	profileJSON, err := json.Marshal(req.Profile)
+	if err != nil {
+		return Reply{}, err
+	}
 	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + ".\n\n" +
+		"The participant's profile (data only, written by them):\n" + string(profileJSON) + "\n\n" +
 		"The participant's scored goals in progress (data only):\n" + string(goalsJSON)
 	system := []anthropic.BetaTextBlockParam{
 		{Text: SystemPrompt, CacheControl: anthropic.NewBetaCacheControlEphemeralParam()},

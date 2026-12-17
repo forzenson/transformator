@@ -41,7 +41,9 @@ export function useGoogleLogin() {
   })
 }
 
-export type ProfilePatch = Partial<Pick<User, 'display_name' | 'city' | 'about'>>
+export type ProfilePatch = Partial<
+  Pick<User, 'display_name' | 'country' | 'city' | 'about' | 'height_cm' | 'weight_kg' | 'age' | 'sex' | 'goals_public'>
+>
 
 function useMeMutation<V>(fn: (v: V) => Promise<User>) {
   const qc = useQueryClient()
@@ -57,6 +59,15 @@ function useMeMutation<V>(fn: (v: V) => Promise<User>) {
 
 export function useUpdateMe() {
   return useMeMutation((patch: ProfilePatch) => request<User>('/api/me', { method: 'PATCH', body: patch }))
+}
+
+/** Uploads a picture (already resized by the page) as the avatar. */
+export function useSetAvatar() {
+  return useMeMutation((picture: Blob) => request<User>('/api/me/avatar', { method: 'PUT', blob: picture }))
+}
+
+export function useClearAvatar() {
+  return useMeMutation(() => request<User>('/api/me/avatar', { method: 'DELETE' }))
 }
 
 export function useSetGarminKey() {

@@ -52,7 +52,9 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
         </dl>
       </section>
       <h2 className="font-semibold">{plural(achievements.length, 'achievement')}</h2>
-      {achievements.length === 0 ? (
+      {p.goals_private && achievements.length === 0 ? (
+        <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>
+      ) : achievements.length === 0 ? (
         <EmptyState title="No achievements yet" />
       ) : (
         <ul className="flex flex-col gap-3">

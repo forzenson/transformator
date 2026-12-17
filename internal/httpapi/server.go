@@ -62,12 +62,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/dev-login", s.devLogin)
 	mux.HandleFunc("POST /api/auth/google", s.googleLogin)
 	mux.HandleFunc("GET /api/public/shares/{token}", s.getPublicShare)
+	// Pictures load in <img>, which sends no token; the path is only known to
+	// signed-in users (Rating) and changes with every upload.
+	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.getAvatar)
 
 	auth := func(h func(http.ResponseWriter, *http.Request, db.User)) http.Handler {
 		return s.requireUser(h)
 	}
 	mux.Handle("GET /api/me", auth(s.me))
 	mux.Handle("PATCH /api/me", auth(s.updateMe))
+	mux.Handle("PUT /api/me/avatar", auth(s.setAvatar))
+	mux.Handle("DELETE /api/me/avatar", auth(s.clearAvatar))
 	mux.Handle("PUT /api/me/garmin", auth(s.setGarminKey))
 	mux.Handle("DELETE /api/me/garmin", auth(s.clearGarminKey))
 

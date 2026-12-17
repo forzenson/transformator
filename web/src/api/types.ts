@@ -2,13 +2,24 @@
 // contract changes, change both.
 
 /** The signed-in user's own profile. The Garmin key itself never comes back. */
+export type Sex = '' | 'male' | 'female' | 'other'
+
 export type User = {
   id: string
   display_name: string
   email: string
+  /** The uploaded picture if there is one, else the Google photo. */
   avatar_url: string
+  custom_avatar: boolean
+  country: string
   city: string
   about: string
+  height_cm: number | null
+  weight_kg: number | null
+  age: number | null
+  sex: Sex
+  /** false: others see points and place, but no achievements. */
+  goals_public: boolean
   garmin: { connected: boolean; last4: string; set_at: string | null }
 }
 
@@ -40,6 +51,8 @@ export type Participant = {
   id: string
   display_name: string
   avatar_url: string
+  /** The participant hides their achievements from others. */
+  goals_private: boolean
   rank: number
   points: number
   completed: number

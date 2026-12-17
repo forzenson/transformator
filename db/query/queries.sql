@@ -12,13 +12,37 @@ VALUES (sqlc.arg(google_sub), sqlc.arg(display_name), sqlc.arg(email), sqlc.arg(
 ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
 RETURNING *;
 
+-- Text fields change when given; the numbers change when their set_ flag is
+-- true (null clears them).
 -- name: UpdateProfile :one
 UPDATE users SET
     display_name = coalesce(sqlc.narg(display_name), display_name),
+    country      = coalesce(sqlc.narg(country), country),
     city         = coalesce(sqlc.narg(city), city),
-    about        = coalesce(sqlc.narg(about), about)
+    about        = coalesce(sqlc.narg(about), about),
+    sex          = coalesce(sqlc.narg(sex), sex),
+    goals_public = coalesce(sqlc.narg(goals_public), goals_public),
+    height_cm    = CASE WHEN sqlc.arg(set_height)::bool THEN sqlc.narg(height_cm)::smallint ELSE height_cm END,
+    weight_kg    = CASE WHEN sqlc.arg(set_weight)::bool THEN sqlc.narg(weight_kg)::smallint ELSE weight_kg END,
+    age          = CASE WHEN sqlc.arg(set_age)::bool THEN sqlc.narg(age)::smallint ELSE age END
 WHERE id = sqlc.arg(id)
 RETURNING *;
+
+-- name: PutAvatar :exec
+INSERT INTO avatars (user_id, content_type, data) VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET content_type = EXCLUDED.content_type, data = EXCLUDED.data;
+
+-- name: MarkAvatarSet :one
+UPDATE users SET avatar_set_at = now() WHERE id = $1 RETURNING *;
+
+-- name: DeleteAvatar :exec
+DELETE FROM avatars WHERE user_id = $1;
+
+-- name: MarkAvatarCleared :one
+UPDATE users SET avatar_set_at = NULL WHERE id = $1 RETURNING *;
+
+-- name: GetAvatar :one
+SELECT content_type, data FROM avatars WHERE user_id = $1;
 
 -- name: SetGarminKey :one
 UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now()
@@ -114,12 +138,12 @@ UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 -- Rating: every participant with a scored goal, by points earned on done goals.
 -- Goals added by hand (0 points) stay private and do not count.
 -- name: ListRating :many
-SELECT u.id, u.display_name, u.avatar_url,
+SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at, u.goals_public,
        coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE g.status = 'done')::int AS completed,
        count(*) FILTER (WHERE g.status = 'active')::int AS active
 FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
-GROUP BY u.id, u.display_name, u.avatar_url
+GROUP BY u.id, u.display_name, u.avatar_url, u.avatar_set_at, u.goals_public
 ORDER BY points DESC, completed DESC, u.display_name, u.id;
 
 -- name: ListAchievements :many

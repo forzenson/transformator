@@ -88,7 +88,7 @@ target date / category with Save changes, Share read-only link, Delete
 points of their done goals (medals for the top three, ties share a place, the
 signed-in user highlighted). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with place, points, goals in progress (count only) and
-their finished achievements.
+their finished achievements (hidden from others when the participant made them private).
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`).
@@ -106,12 +106,15 @@ by <owner>", then the goal as a read-only card. A
 
 ## Profile — `/profile`
 
-`screens/profile/ProfileScreen.tsx`. Photo and email (from Google), an
-editable name, city and about, the Garmin personal API key (password field;
-once saved only "key ending in …1234", Replace and Remove), Sign out, app
-version (from `web/package.json`).
+`screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
+resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
+Google photo) and email (from Google); an optional form: name, country, city,
+about, height, weight, age, sex, and whether achievements are public or
+private in the Rating; the Garmin personal API key (password field; once saved
+only "key ending in …1234", Replace and Remove), Sign out, app version (from
+`web/package.json`). The coach reads the filled-in profile.
 
-- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/garmin` (`hooks/auth.ts`).
+- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin` (`hooks/auth.ts`).
 - TODO: import Garmin activities with the key, list and revoke the user's share links (no list endpoint
   yet; `ShareButton` can revoke only the link it just made), delete account.
 

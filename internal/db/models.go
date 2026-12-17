@@ -10,6 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
+type Avatar struct {
+	UserID      uuid.UUID `json:"user_id"`
+	ContentType string    `json:"content_type"`
+	Data        []byte    `json:"data"`
+}
+
 type Conversation struct {
 	ID        uuid.UUID `json:"id"`
 	OwnerID   uuid.UUID `json:"owner_id"`
@@ -67,4 +73,11 @@ type User struct {
 	GarminKeyEnc   []byte     `json:"garmin_key_enc"`
 	GarminKeyLast4 string     `json:"garmin_key_last4"`
 	GarminKeySetAt *time.Time `json:"garmin_key_set_at"`
+	Country        string     `json:"country"`
+	HeightCm       *int16     `json:"height_cm"`
+	WeightKg       *int16     `json:"weight_kg"`
+	Age            *int16     `json:"age"`
+	Sex            string     `json:"sex"`
+	GoalsPublic    bool       `json:"goals_public"`
+	AvatarSetAt    *time.Time `json:"avatar_set_at"`
 }

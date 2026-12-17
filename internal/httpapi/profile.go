@@ -1,8 +1,15 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/forzenson/transformator/internal/db"
 )
@@ -11,18 +18,24 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u db.User) {
 	writeJSON(w, http.StatusOK, toUser(u))
 }
 
-// updateMe edits the user's own profile: display_name, city, about. Email
-// and picture come from Google.
+// updateMe edits the user's own profile. Every field is optional; email and
+// the Google photo come from Google. Numbers take null to clear them.
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		DisplayName *string `json:"display_name"`
-		City        *string `json:"city"`
-		About       *string `json:"about"`
+		DisplayName *string         `json:"display_name"`
+		Country     *string         `json:"country"`
+		City        *string         `json:"city"`
+		About       *string         `json:"about"`
+		Sex         *string         `json:"sex"`
+		GoalsPublic *bool           `json:"goals_public"`
+		HeightCM    json.RawMessage `json:"height_cm"`
+		WeightKG    json.RawMessage `json:"weight_kg"`
+		Age         json.RawMessage `json:"age"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	p := db.UpdateProfileParams{ID: u.ID}
+	p := db.UpdateProfileParams{ID: u.ID, GoalsPublic: in.GoalsPublic}
 	if in.DisplayName != nil {
 		n := strings.TrimSpace(*in.DisplayName)
 		if n == "" || len([]rune(n)) > 80 {
@@ -31,21 +44,55 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		}
 		p.DisplayName = &n
 	}
-	if in.City != nil {
-		c := strings.TrimSpace(*in.City)
-		if len([]rune(c)) > 80 {
-			writeError(w, http.StatusBadRequest, "invalid", "city must be at most 80 characters")
+	for _, f := range []struct {
+		name string
+		in   *string
+		out  **string
+		max  int
+	}{{"country", in.Country, &p.Country, 80}, {"city", in.City, &p.City, 80}, {"about", in.About, &p.About, 500}} {
+		if f.in == nil {
+			continue
+		}
+		v := strings.TrimSpace(*f.in)
+		if len([]rune(v)) > f.max {
+			writeError(w, http.StatusBadRequest, "invalid", fmt.Sprintf("%s must be at most %d characters", f.name, f.max))
 			return
 		}
-		p.City = &c
+		*f.out = &v
 	}
-	if in.About != nil {
-		a := strings.TrimSpace(*in.About)
-		if len([]rune(a)) > 500 {
-			writeError(w, http.StatusBadRequest, "invalid", "about must be at most 500 characters")
+	if in.Sex != nil {
+		switch *in.Sex {
+		case "", "male", "female", "other":
+			p.Sex = in.Sex
+		default:
+			writeError(w, http.StatusBadRequest, "invalid", "sex must be male, female, other or empty")
 			return
 		}
-		p.About = &a
+	}
+	for _, f := range []struct {
+		name     string
+		raw      json.RawMessage
+		set      *bool
+		out      **int16
+		min, max int16
+	}{
+		{"height_cm", in.HeightCM, &p.SetHeight, &p.HeightCm, 50, 260},
+		{"weight_kg", in.WeightKG, &p.SetWeight, &p.WeightKg, 20, 400},
+		{"age", in.Age, &p.SetAge, &p.Age, 5, 120},
+	} {
+		if len(f.raw) == 0 {
+			continue
+		}
+		*f.set = true
+		if string(f.raw) == "null" {
+			continue
+		}
+		var v int16
+		if err := json.Unmarshal(f.raw, &v); err != nil || v < f.min || v > f.max {
+			writeError(w, http.StatusBadRequest, "invalid", fmt.Sprintf("%s must be a whole number from %d to %d, or null", f.name, f.min, f.max))
+			return
+		}
+		*f.out = &v
 	}
 	user, err := s.q.UpdateProfile(r.Context(), p)
 	if err != nil {
@@ -53,6 +100,82 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toUser(user))
+}
+
+const maxAvatarBytes = 512 << 10
+
+// setAvatar stores an uploaded picture (the raw image as the body; the web
+// app sends a small square JPEG). The type is taken from the bytes, not the
+// header.
+func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, u db.User) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAvatarBytes))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "the picture must be at most 512 KB")
+		return
+	}
+	ct := http.DetectContentType(data)
+	if ct != "image/jpeg" && ct != "image/png" && ct != "image/webp" {
+		writeError(w, http.StatusBadRequest, "invalid", "the picture must be a JPEG, PNG or WebP image")
+		return
+	}
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	q := s.q.WithTx(tx)
+	if err := q.PutAvatar(r.Context(), db.PutAvatarParams{UserID: u.ID, ContentType: ct, Data: data}); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	user, err := q.MarkAvatarSet(r.Context(), u.ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUser(user))
+}
+
+// clearAvatar goes back to the Google photo (or the initial).
+func (s *Server) clearAvatar(w http.ResponseWriter, r *http.Request, u db.User) {
+	if err := s.q.DeleteAvatar(r.Context(), u.ID); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	user, err := s.q.MarkAvatarCleared(r.Context(), u.ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUser(user))
+}
+
+func (s *Server) getAvatar(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "not_found", "no such picture")
+		return
+	}
+	a, err := s.q.GetAvatar(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "no such picture")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", a.ContentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	// The version in the path changes with each upload.
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	_, _ = w.Write(a.Data)
 }
 
 // setGarminKey stores the participant's Garmin Connect personal API key,
