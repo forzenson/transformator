@@ -1,12 +1,21 @@
-import { useState, type FormEvent } from 'react'
-import { useClearGarminKey, useMe, useSetGarminKey, useUpdateMe } from '../../api/hooks/auth'
-import type { User } from '../../api/types'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  useClearAvatar,
+  useClearGarminKey,
+  useMe,
+  useSetAvatar,
+  useSetGarminKey,
+  useUpdateMe,
+  type ProfilePatch,
+} from '../../api/hooks/auth'
+import type { Sex, User } from '../../api/types'
 import { useAuth } from '../../auth/useAuth'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
-import { Input, TextArea } from '../../components/Input'
+import { Input, Select, TextArea } from '../../components/Input'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
+import { squareJpeg } from '../../lib/avatar'
 import { formatDate } from '../../lib/format'
 
 export function ProfileScreen() {
@@ -23,13 +32,7 @@ export function ProfileScreen() {
           <ErrorState error={me.error} onRetry={() => me.refetch()} />
         ) : (
           <>
-            <div className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-              <Avatar name={me.data.display_name} url={me.data.avatar_url} size="size-14 text-xl" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold">{me.data.display_name}</p>
-                {me.data.email ? <p className="truncate text-xs text-slate-500">{me.data.email}</p> : null}
-              </div>
-            </div>
+            <AvatarPicker user={me.data} />
             <ProfileForm key={me.data.id} user={me.data} />
             <GarminSection user={me.data} />
           </>
@@ -43,38 +46,204 @@ export function ProfileScreen() {
   )
 }
 
+/** Text of a number field; '' when empty. */
+const numText = (n: number | null) => (n === null ? '' : String(n))
+/** The number typed, null when empty; NaN when not a whole number. */
+const numValue = (t: string) => (t.trim() === '' ? null : /^\d+$/.test(t.trim()) ? Number(t.trim()) : NaN)
+
 function ProfileForm({ user }: { user: User }) {
   const update = useUpdateMe()
-  const [name, setName] = useState(user.display_name)
-  const [city, setCity] = useState(user.city)
-  const [about, setAbout] = useState(user.about)
-  const changed = name.trim() !== user.display_name || city.trim() !== user.city || about.trim() !== user.about
+  const [f, setF] = useState({
+    display_name: user.display_name,
+    country: user.country,
+    city: user.city,
+    about: user.about,
+    height_cm: numText(user.height_cm),
+    weight_kg: numText(user.weight_kg),
+    age: numText(user.age),
+    sex: user.sex,
+    goals_public: user.goals_public,
+  })
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((old) => ({ ...old, [k]: v }))
+  const patch: ProfilePatch = {
+    display_name: f.display_name.trim(),
+    country: f.country.trim(),
+    city: f.city.trim(),
+    about: f.about.trim(),
+    height_cm: numValue(f.height_cm),
+    weight_kg: numValue(f.weight_kg),
+    age: numValue(f.age),
+    sex: f.sex,
+    goals_public: f.goals_public,
+  }
+  const badNumber = [patch.height_cm, patch.weight_kg, patch.age].some((n) => Number.isNaN(n))
+  const changed = (Object.keys(patch) as (keyof ProfilePatch)[]).some((k) => patch[k] !== user[k])
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    update.mutate({ display_name: name.trim(), city: city.trim(), about: about.trim() })
+    update.mutate(patch)
   }
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
       <h2 className="font-semibold">About you</h2>
-      <Input label="Name" name="display_name" maxLength={80} required value={name} onChange={(e) => setName(e.target.value)} />
-      <Input label="City" name="city" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} />
+      <Input
+        label="Name"
+        name="display_name"
+        maxLength={80}
+        required
+        value={f.display_name}
+        onChange={(e) => set('display_name', e.target.value)}
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <Input
+          label="Country"
+          name="country"
+          maxLength={80}
+          value={f.country}
+          onChange={(e) => set('country', e.target.value)}
+        />
+        <Input label="City" name="city" maxLength={80} value={f.city} onChange={(e) => set('city', e.target.value)} />
+      </div>
       <TextArea
-        label="About"
+        label="About you"
         name="about"
         maxLength={500}
-        value={about}
-        onChange={(e) => setAbout(e.target.value)}
-        placeholder="What are you working on?"
+        value={f.about}
+        onChange={(e) => set('about', e.target.value)}
+        placeholder="What are you working on? How active are you now?"
       />
-      <p className="text-xs text-slate-500">Your name and photo show in the Rating; city and about stay private.</p>
-      <Button type="submit" loading={update.isPending} disabled={!changed || !name.trim()}>
+      <div className="grid grid-cols-3 gap-3">
+        <Input
+          label="Height, cm"
+          name="height_cm"
+          inputMode="numeric"
+          min={50}
+          max={260}
+          type="number"
+          value={f.height_cm}
+          onChange={(e) => set('height_cm', e.target.value)}
+        />
+        <Input
+          label="Weight, kg"
+          name="weight_kg"
+          inputMode="numeric"
+          min={20}
+          max={400}
+          type="number"
+          value={f.weight_kg}
+          onChange={(e) => set('weight_kg', e.target.value)}
+        />
+        <Input
+          label="Age"
+          name="age"
+          inputMode="numeric"
+          min={5}
+          max={120}
+          type="number"
+          value={f.age}
+          onChange={(e) => set('age', e.target.value)}
+        />
+      </div>
+      <Select label="Sex" name="sex" value={f.sex} onChange={(e) => set('sex', e.target.value as Sex)}>
+        <option value="">Not set</option>
+        <option value="female">Female</option>
+        <option value="male">Male</option>
+        <option value="other">Other</option>
+      </Select>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-sm font-medium text-slate-700">Your achievements in the Rating</legend>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name="goals_public"
+            className="mt-1"
+            checked={f.goals_public}
+            onChange={() => set('goals_public', true)}
+          />
+          <span>
+            <span className="font-medium">Public</span>
+            <span className="block text-slate-500">Everyone sees your finished goals.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="radio"
+            name="goals_public"
+            className="mt-1"
+            checked={!f.goals_public}
+            onChange={() => set('goals_public', false)}
+          />
+          <span>
+            <span className="font-medium">Private</span>
+            <span className="block text-slate-500">Others see only your points and place.</span>
+          </span>
+        </label>
+      </fieldset>
+      <p className="text-xs text-slate-500">
+        All fields are optional. Your name and picture show in the Rating; the rest stays private and helps the coach
+        set goals that fit you.
+      </p>
+      {badNumber ? <p className="text-sm text-red-700">Height, weight and age take whole numbers.</p> : null}
+      <Button type="submit" loading={update.isPending} disabled={!changed || !patch.display_name || badNumber}>
         Save
       </Button>
       {update.isSuccess && !changed ? <p className="text-sm text-emerald-700">Saved.</p> : null}
       <ErrorText error={update.error} />
     </form>
+  )
+}
+
+function AvatarPicker({ user }: { user: User }) {
+  const upload = useSetAvatar()
+  const clear = useClearAvatar()
+  const input = useRef<HTMLInputElement>(null)
+  const [readError, setReadError] = useState<Error | null>(null)
+
+  async function onPick(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setReadError(null)
+    try {
+      upload.mutate(await squareJpeg(file))
+    } catch {
+      setReadError(new Error('Could not read this picture. Try a JPEG or PNG.'))
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <Avatar name={user.display_name} url={user.avatar_url} size="size-16 text-2xl" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{user.display_name}</p>
+          {user.email ? <p className="truncate text-xs text-slate-500">{user.email}</p> : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            className="min-h-9 px-3"
+            loading={upload.isPending}
+            onClick={() => input.current?.click()}
+          >
+            {user.custom_avatar ? 'Change photo' : 'Upload photo'}
+          </Button>
+          {user.custom_avatar ? (
+            <Button
+              variant="secondary"
+              className="min-h-9 px-3"
+              loading={clear.isPending}
+              onClick={() => clear.mutate()}
+            >
+              Remove
+            </Button>
+          ) : null}
+        </div>
+        <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Photo" onChange={onPick} />
+        <ErrorText error={readError ?? upload.error ?? clear.error} />
+      </div>
+    </div>
   )
 }
 
@@ -98,9 +267,13 @@ function GarminSection({ user }: { user: User }) {
             Key ending in <span className="font-mono">…{g.last4}</span>
             {g.set_at ? <span className="text-slate-500">, saved {formatDate(g.set_at.slice(0, 10))}</span> : null}
           </p>
-          <Button variant="secondary" loading={clear.isPending} onClick={() => {
+          <Button
+            variant="secondary"
+            loading={clear.isPending}
+            onClick={() => {
               if (window.confirm('Remove the saved Garmin key? You will need to paste it again.')) clear.mutate()
-            }}>
+            }}
+          >
             Remove
           </Button>
         </div>
@@ -117,8 +290,8 @@ function GarminSection({ user }: { user: User }) {
           onChange={(e) => setKey(e.target.value)}
         />
         <p className="text-xs text-slate-500">
-          Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. Activities are
-          not imported yet.
+          Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach does
+          not read Garmin data yet.
         </p>
         <Button type="submit" loading={save.isPending} disabled={key.trim().length < 16}>
           Save key

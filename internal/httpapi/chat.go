@@ -199,7 +199,7 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 	if err != nil {
 		return ai.Request{}, err
 	}
-	req := ai.Request{History: make([]ai.Message, 0, len(ms))}
+	req := ai.Request{History: make([]ai.Message, 0, len(ms)), Profile: coachProfile(u)}
 	for _, m := range ms {
 		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
 	}
@@ -211,4 +211,19 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 		req.OpenGoals = append(req.OpenGoals, o)
 	}
 	return req, nil
+}
+
+// coachProfile is what the participant filled in, for the coach.
+func coachProfile(u db.User) ai.Profile {
+	p := ai.Profile{Name: u.DisplayName, Sex: u.Sex, Country: u.Country, City: u.City, About: u.About}
+	if u.Age != nil {
+		p.Age = int(*u.Age)
+	}
+	if u.HeightCm != nil {
+		p.HeightCM = int(*u.HeightCm)
+	}
+	if u.WeightKg != nil {
+		p.WeightKG = int(*u.WeightKg)
+	}
+	return p
 }

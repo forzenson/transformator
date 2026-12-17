@@ -54,6 +54,7 @@ func newServerWith(t *testing.T, cfg config.Config) *httptest.Server {
 }
 
 type client struct {
+	name  string
 	t     *testing.T
 	base  string
 	token string
@@ -69,6 +70,25 @@ func (c client) do(method, path string, body any, wantStatus int) map[string]any
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	out := map[string]any{}
+	_ = json.NewDecoder(res.Body).Decode(&out)
+	if res.StatusCode != wantStatus {
+		c.t.Fatalf("%s %s: status %d, want %d: %v", method, path, res.StatusCode, wantStatus, out)
+	}
+	return out
+}
+
+// body sends raw bytes with a content type and decodes the JSON answer.
+func (c client) body(method, path, contentType string, data []byte, wantStatus int) map[string]any {
+	c.t.Helper()
+	req, _ := http.NewRequest(method, c.base+path, bytes.NewReader(data))
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("Authorization", "Bearer "+c.token)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -100,7 +120,7 @@ func (c client) raw(method, path string) string {
 }
 
 func signIn(t *testing.T, base, name string) client {
-	c := client{t: t, base: base}
+	c := client{t: t, base: base, name: name}
 	out := c.do("POST", "/api/auth/dev-login", map[string]string{"display_name": name}, 200)
 	c.token = out["token"].(string)
 	return c
@@ -343,6 +363,15 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	if len(last.OpenGoals) != 1 || last.OpenGoals[0] != (ai.OpenGoal{Title: book, Points: 20}) {
 		t.Fatalf("open goals: %+v, want only the scored %q", last.OpenGoals, book)
 	}
+	if last.Profile.Name != ann.name || last.Profile.Age != 0 {
+		t.Fatalf("profile before filling it in: %+v", last.Profile)
+	}
+	ann.do("PATCH", "/api/me", map[string]any{"age": 34, "height_cm": 168, "weight_kg": 60, "sex": "female", "country": "Ukraine", "about": "Never ran"}, 200)
+	ann.do("POST", path, map[string]string{"content": "and now?"}, 200)
+	if got, want := seen[len(seen)-1].Profile, (ai.Profile{Name: ann.name, Age: 34, Sex: "female", HeightCM: 168, WeightKG: 60, Country: "Ukraine", About: "Never ran"}); got != want {
+		t.Fatalf("profile for the coach: %+v, want %+v", got, want)
+	}
+	last = seen[len(seen)-2]
 	if len(last.History) != 1 || last.History[0].Content != "what next?" {
 		t.Fatalf("history: %+v", last.History)
 	}
@@ -358,7 +387,7 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	// A reply the database refuses also leaves no unanswered message.
 	busy, broken = false, true
 	ann.do("POST", path, map[string]string{"content": "hello again?"}, 500)
-	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
+	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 4 {
 		t.Fatalf("messages after a failed write: %v", msgs)
 	}
 	busy, broken = true, false
@@ -371,7 +400,7 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 			t.Fatalf("a failed message titled the conversation: %v", c)
 		}
 	}
-	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
+	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 4 {
 		t.Fatalf("messages after a busy reply: %v", msgs)
 	}
 }

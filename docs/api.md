@@ -17,9 +17,15 @@ proxies `/api` to `localhost:8080`).
 ```ts
 // The signed-in user's own profile. The Garmin key never comes back, only
 // whether one is saved and its last four characters.
+// Every profile field is optional; the coach reads them as data.
 type User = {
-  id: string; display_name: string; email: string; avatar_url: string
-  city: string; about: string
+  id: string; display_name: string; email: string
+  avatar_url: string          // uploaded picture (/api/avatars/…) if any, else Google photo, else ''
+  custom_avatar: boolean      // a picture was uploaded
+  country: string; city: string; about: string
+  height_cm: number | null; weight_kg: number | null; age: number | null
+  sex: '' | 'male' | 'female' | 'other'
+  goals_public: boolean       // false: others see points and rank, no achievements
   garmin: { connected: boolean; last4: string; set_at: string | null }
 }
 type Goal = {
@@ -33,7 +39,8 @@ type Goal = {
 }
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
-  avatar_url: string          // Google photo; '' when none
+  avatar_url: string          // as in User
+  goals_private: boolean      // achievements hidden from others
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }
@@ -50,7 +57,10 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | POST | `/api/auth/google` | `{credential}` (Google ID token) | `{token, user}`; 401 if Google does not confirm it, 404 without `GOOGLE_CLIENT_ID`. One Google account is one user; email and photo follow Google, the name is the user's |
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
-| PATCH | `/api/me` | `{display_name?, city?, about?}` (1–80, ≤80, ≤500) | `User` |
+| PATCH | `/api/me` | any of `display_name` (1–80), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goals_public` | `User`; a field left out is kept, `null` clears a number |
+| PUT | `/api/me/avatar` | the picture's bytes (JPEG, PNG or WebP by content, ≤512 KB) | `User`; the web app uploads a 256×256 JPEG |
+| DELETE | `/api/me/avatar` | | `User`; back to the Google photo |
+| GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |
 | PUT | `/api/me/garmin` | `{api_key}` (16–512 printable ASCII, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
 | DELETE | `/api/me/garmin` | | `User` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
@@ -64,7 +74,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | DELETE | `/api/goals/{id}` | | 204 |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
-| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first; 404 for a user with no scored goals |
+| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first (none for others when `goals_private`); 404 for a user with no scored goals |
 | POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
 | DELETE | `/api/shares/{token}` | | 204 (revoked) |
 | GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |

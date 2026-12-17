@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,10 +18,28 @@ type User struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
 	Email       string    `json:"email"`
-	AvatarURL   string    `json:"avatar_url"`
-	City        string    `json:"city"`
-	About       string    `json:"about"`
-	Garmin      Garmin    `json:"garmin"`
+	// AvatarURL is the uploaded picture if there is one, else the Google photo.
+	AvatarURL    string `json:"avatar_url"`
+	CustomAvatar bool   `json:"custom_avatar"`
+	Country      string `json:"country"`
+	City         string `json:"city"`
+	About        string `json:"about"`
+	HeightCM     *int16 `json:"height_cm"`
+	WeightKG     *int16 `json:"weight_kg"`
+	Age          *int16 `json:"age"`
+	Sex          string `json:"sex"` // '' | male | female | other
+	GoalsPublic  bool   `json:"goals_public"`
+	Garmin       Garmin `json:"garmin"`
+}
+
+// avatarURL is where a participant's picture is: our own copy of an upload
+// (the time in the path changes with each upload, so it caches forever), or
+// the Google photo.
+func avatarURL(id uuid.UUID, google string, setAt *time.Time) string {
+	if setAt != nil {
+		return fmt.Sprintf("/api/avatars/%s/%d", id, setAt.UnixMilli())
+	}
+	return google
 }
 
 type Garmin struct {
@@ -49,10 +68,12 @@ type Participant struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
 	AvatarURL   string    `json:"avatar_url"`
-	Rank        int       `json:"rank"`
-	Points      int32     `json:"points"`
-	Completed   int32     `json:"completed"`
-	Active      int32     `json:"active"`
+	// GoalsPrivate: the participant hides their achievements from others.
+	GoalsPrivate bool  `json:"goals_private"`
+	Rank         int   `json:"rank"`
+	Points       int32 `json:"points"`
+	Completed    int32 `json:"completed"`
+	Active       int32 `json:"active"`
 }
 
 type Achievement struct {
@@ -80,7 +101,10 @@ const dateLayout = "2006-01-02"
 
 func toUser(u db.User) User {
 	return User{
-		ID: u.ID, DisplayName: u.DisplayName, Email: u.Email, AvatarURL: u.AvatarUrl, City: u.City, About: u.About,
+		ID: u.ID, DisplayName: u.DisplayName, Email: u.Email,
+		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
+		Country: u.Country, City: u.City, About: u.About,
+		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,
 		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt},
 	}
 }
