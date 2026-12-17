@@ -133,7 +133,7 @@ func toUser(u db.User) User {
 func toGoal(g db.Goal) Goal {
 	out := Goal{
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
-		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.SourceMessageID != nil, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	if g.TargetDate != nil {
 		d := g.TargetDate.Format(dateLayout)

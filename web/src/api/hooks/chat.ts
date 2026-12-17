@@ -24,6 +24,19 @@ export function useCreateConversation() {
   })
 }
 
+/** Deletes a chat and its messages; the goals created in it stay. */
+export function useDeleteConversation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request<void>(`/api/conversations/${id}`, { method: 'DELETE' }),
+    onSuccess: (_, id) => {
+      qc.setQueryData<Conversation[]>(keys.conversations, (old) => old?.filter((c) => c.id !== id))
+      qc.removeQueries({ queryKey: keys.messages(id) })
+      qc.removeQueries({ queryKey: keys.createdGoals(id) })
+    },
+  })
+}
+
 export function useMessages(conversationId: string) {
   return useQuery({
     queryKey: keys.messages(conversationId),

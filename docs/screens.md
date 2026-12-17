@@ -46,6 +46,10 @@ message is in flight the user's bubble shows faded with "Assistant is
 thinking…". When the reply created goals, an "Achievement created · N pts" card per goal sits
 under the reply and links to the goal.
 
+Delete chat: a 🗑 button on each row of the list and in the thread's header asks
+(`lib/confirmDelete.ts`, `window.confirm`) and deletes the chat with its
+messages; from the thread it goes back to the list. Goals created in the chat stay.
+
 - API: `GET/POST /api/conversations` (`useConversations`,
   `useCreateConversation`), `GET/POST /api/conversations/{id}/messages`
   (`useMessages`, `useSendMessage`). Sending refreshes the conversation list
