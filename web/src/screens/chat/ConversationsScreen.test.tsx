@@ -47,3 +47,19 @@ it('deletes the open chat and goes back to the list', async () => {
   expect(await screen.findByText('Books')).toBeInTheDocument()
   expect(screen.queryByText('Running')).not.toBeInTheDocument()
 })
+
+it('treats a chat already deleted elsewhere as deleted', async () => {
+  mockFetch({
+    'GET /api/conversations': { body: { conversations: chats } },
+    'DELETE /api/conversations/c1': {
+      status: 404,
+      body: { error: { code: 'not_found', message: 'no such conversation' } },
+    },
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+  renderApp('/', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete chat Running' }))
+  await vi.waitFor(() => expect(screen.queryByText('Running')).not.toBeInTheDocument())
+  expect(screen.queryByText('no such conversation')).not.toBeInTheDocument()
+})
