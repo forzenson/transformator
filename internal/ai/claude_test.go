@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,12 +23,17 @@ func fakeAnthropic(t *testing.T, replies ...string) (*Claude, *[]map[string]any)
 		if !strings.HasSuffix(r.URL.Path, "/v1/messages") {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
+		if !strings.Contains(r.Header.Get("anthropic-beta"), "server-side-fallback-2026-07-01") {
+			t.Errorf("anthropic-beta header: %q", r.Header.Get("anthropic-beta"))
+		}
 		body, _ := io.ReadAll(r.Body)
 		var req map[string]any
 		_ = json.Unmarshal(body, &req)
 		got = append(got, req)
 		if len(got) > len(replies) {
-			t.Fatalf("unexpected request %d", len(got))
+			t.Errorf("unexpected request %d", len(got))
+			http.Error(w, "unexpected", http.StatusInternalServerError)
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, replies[len(got)-1])
@@ -81,6 +87,12 @@ func TestClaudeCreatesTheGoalsItCalls(t *testing.T) {
 	if first["model"] != DefaultClaudeModel {
 		t.Fatalf("model: %v", first["model"])
 	}
+	if oc, _ := json.Marshal(first["output_config"]); string(oc) != `{"effort":"low"}` {
+		t.Fatalf("output_config: %s", oc)
+	}
+	if first["fallbacks"] != "default" || first["cache_control"] == nil {
+		t.Fatalf("fallbacks %v, cache_control %v", first["fallbacks"], first["cache_control"])
+	}
 	system, _ := json.Marshal(first["system"])
 	if !strings.Contains(string(system), "Today is Thursday, 17 December 2026.") {
 		t.Fatalf("system prompt lacks the date: %s", system)
@@ -114,8 +126,12 @@ func TestClaudeTellsTheModelWhatIsWrongWithACall(t *testing.T) {
 	if !strings.Contains(string(last), `"is_error":true`) || !strings.Contains(string(last), "points must be between 10 and 100") {
 		t.Fatalf("tool result: %s", last)
 	}
-	if roles := len((*got)[0]["messages"].([]any)); roles != 3 {
-		t.Fatalf("history: want 3 messages, got %d", roles)
+	var roles []string
+	for _, m := range (*got)[0]["messages"].([]any) {
+		roles = append(roles, m.(map[string]any)["role"].(string))
+	}
+	if strings.Join(roles, ",") != "user,assistant,user" {
+		t.Fatalf("history roles: %v", roles)
 	}
 }
 
@@ -130,7 +146,90 @@ func TestClaudeStopsAfterMaxRounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*got) != maxToolRounds || r.Text == "" {
-		t.Fatalf("requests %d, text %q", len(*got), r.Text)
+	if len(*got) != maxToolRounds || len(r.Goals) != 0 {
+		t.Fatalf("requests %d, goals %+v", len(*got), r.Goals)
+	}
+}
+
+func TestClaudeKeepsGoalsWhenALaterRoundIsRefused(t *testing.T) {
+	c, _ := fakeAnthropic(t,
+		message("tool_use", toolUse("tu_1", `{"title":"Read 3 books","points":30}`)),
+		message("refusal"),
+	)
+	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Goals) != 1 || !strings.Contains(r.Text, "can't help") {
+		t.Fatalf("reply: %+v", r)
+	}
+}
+
+func TestClaudeCreatesAGoalOncePerReply(t *testing.T) {
+	c, got := fakeAnthropic(t,
+		message("tool_use", toolUse("tu_1", `{"title":"Read 3 books","points":30}`)),
+		message("tool_use", toolUse("tu_2", `{"title":"read 3 books","points":30}`)),
+		message("end_turn", text("Done!")),
+	)
+	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Goals) != 1 {
+		t.Fatalf("goals: %+v", r.Goals)
+	}
+	msgs := (*got)[2]["messages"].([]any)
+	last, _ := json.Marshal(msgs[len(msgs)-1])
+	if !strings.Contains(string(last), "already created") {
+		t.Fatalf("tool result: %s", last)
+	}
+}
+
+func TestClaudeReportsOverloadAsUnavailable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(529)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClaude("", option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
+	_, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	if !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("err: %v", err)
+	}
+}
+
+func TestDraftFrom(t *testing.T) {
+	cases := []struct {
+		in      goalInput
+		problem string
+	}{
+		{goalInput{Title: "Run", Points: 10}, ""},
+		{goalInput{Title: "  ", Points: 10}, "title must be 1-200 characters"},
+		{goalInput{Title: strings.Repeat("a", 201), Points: 10}, "title must be 1-200 characters"},
+		{goalInput{Title: "Run", Points: 9}, "points must be between 10 and 100"},
+		{goalInput{Title: "Run", Points: 101}, "points must be between 10 and 100"},
+		{goalInput{Title: "Run", Points: 50, TargetDate: "next week"}, "target_date must be YYYY-MM-DD"},
+		{goalInput{Title: "Run", Points: 50, TargetDate: "2027-01-31"}, ""},
+	}
+	for _, c := range cases {
+		if _, got := draftFrom(c.in); got != c.problem {
+			t.Errorf("%+v: problem %q, want %q", c.in, got, c.problem)
+		}
+	}
+	d, _ := draftFrom(goalInput{Title: "Run", Points: 50, Category: strings.Repeat("é", 70)})
+	if len([]rune(d.Category)) != 60 {
+		t.Errorf("category not cut to 60: %d", len([]rune(d.Category)))
+	}
+}
+
+func TestNewClaudeNeedsAKey(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	if _, err := New("claude", ""); err == nil {
+		t.Fatal("claude without a key must fail at startup")
+	}
+	t.Setenv("ANTHROPIC_API_KEY", "x")
+	if p, err := New("claude", ""); err != nil || p == nil {
+		t.Fatalf("claude with a key: %v", err)
 	}
 }

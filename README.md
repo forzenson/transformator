@@ -9,7 +9,7 @@ carry **points** for a **Rating** of participants, and a goal can be **shared** 
 | Backend | Go, standard `net/http`, pgx, sqlc, goose (`cmd/api`, `internal/`) |
 | Database | PostgreSQL 18 |
 | AI | Claude Sonnet 5.5 through the Anthropic Go SDK (`internal/ai`), tool calling with `create_goal`; a rule-based fake for tests and local runs without a key |
-| Deploy | Terraform on GCP: Cloud Run + Cloud SQL (`terraform/`), GitHub Actions |
+| Deploy | Railway (app + Postgres) at https://transformator.live; Terraform for GCP kept as an alternative (`terraform/`) |
 
 This repo is the starting **layout**: every screen exists and works end to end against the API, so
 the work from here is filling it out. Read [`docs/screens.md`](docs/screens.md) for the screens and
@@ -111,8 +111,13 @@ docs/               api.md, screens.md, screenshots
 
 ## Deploy
 
-Terraform creates Cloud Run, Cloud SQL, Artifact Registry, Secret Manager and keyless GitHub
-deploys; then every push to `main` deploys. Step by step: [`terraform/README.md`](terraform/README.md).
+Production runs on **Railway**: project `transformator`, a Postgres service and the `app` service
+built from the `Dockerfile`, at https://transformator.live. Variables are set on the `app` service in
+Railway (`DATABASE_URL` from Postgres, `MIGRATE_ON_START=true`, `AI_PROVIDER=claude`,
+`ANTHROPIC_API_KEY`, `GOOGLE_CLIENT_ID`, …); `railway up --service app` deploys the working tree.
+
+The GCP setup in `terraform/` (Cloud Run, Cloud SQL, Secret Manager, keyless GitHub deploys) is an
+unused alternative; it still configures the fake AI. Step by step: [`terraform/README.md`](terraform/README.md).
 
 ## Working with Claude Code
 

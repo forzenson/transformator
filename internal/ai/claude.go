@@ -86,13 +86,22 @@ func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
 			OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow},
 			// A declined request is answered by a fallback model instead of failing.
 			Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
-			Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
+			// Each round resends the conversation; cache it.
+			CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
+			Betas:        []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 		})
 		if err != nil {
+			var apiErr *anthropic.Error
+			if errors.Is(err, context.DeadlineExceeded) ||
+				(errors.As(err, &apiErr) && (apiErr.StatusCode == 429 || apiErr.StatusCode >= 500)) {
+				return Reply{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+			}
 			return Reply{}, fmt.Errorf("ai: claude: %w", err)
 		}
 		if resp.StopReason == anthropic.BetaStopReasonRefusal {
-			return Reply{Text: "Sorry, I can't help with that one. Let's pick another goal."}, nil
+			// Goals already created in earlier rounds stay.
+			texts = append(texts, "Sorry, I can't help with that one. Let's pick another goal.")
+			break
 		}
 
 		var results []anthropic.BetaContentBlockParamUnion
@@ -138,6 +147,11 @@ func (c *Claude) takeGoal(b anthropic.BetaToolUseBlock, reply *Reply) (string, b
 	d, problem := draftFrom(in)
 	if problem != "" {
 		return problem, false
+	}
+	for _, g := range reply.Goals {
+		if strings.EqualFold(g.Title, d.Title) {
+			return fmt.Sprintf("%q was already created in this reply; do not create it again.", d.Title), true
+		}
 	}
 	reply.Goals = append(reply.Goals, d)
 	return fmt.Sprintf("Created %q worth %d points.", d.Title, d.Points), true

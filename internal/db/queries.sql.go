@@ -348,6 +348,51 @@ func (q *Queries) ListCategories(ctx context.Context, ownerID uuid.UUID) ([]stri
 	return items, nil
 }
 
+const listConversationGoals = `-- name: ListConversationGoals :many
+SELECT g.source_message_id, g.title, g.points, g.target_date FROM goals g
+JOIN messages m ON m.id = g.source_message_id
+WHERE m.conversation_id = $1 AND g.owner_id = $2
+ORDER BY g.created_at
+`
+
+type ListConversationGoalsParams struct {
+	ConversationID uuid.UUID `json:"conversation_id"`
+	OwnerID        uuid.UUID `json:"owner_id"`
+}
+
+type ListConversationGoalsRow struct {
+	SourceMessageID *uuid.UUID `json:"source_message_id"`
+	Title           string     `json:"title"`
+	Points          int32      `json:"points"`
+	TargetDate      *time.Time `json:"target_date"`
+}
+
+// Goals the assistant created in a conversation, by the user message they came from.
+func (q *Queries) ListConversationGoals(ctx context.Context, arg ListConversationGoalsParams) ([]ListConversationGoalsRow, error) {
+	rows, err := q.db.Query(ctx, listConversationGoals, arg.ConversationID, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListConversationGoalsRow
+	for rows.Next() {
+		var i ListConversationGoalsRow
+		if err := rows.Scan(
+			&i.SourceMessageID,
+			&i.Title,
+			&i.Points,
+			&i.TargetDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listConversations = `-- name: ListConversations :many
 SELECT id, owner_id, title, created_at FROM conversations WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100
 `

@@ -1,8 +1,13 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/db"
@@ -102,11 +107,20 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
-	history := make([]ai.Message, 0, len(ms))
-	for _, m := range ms {
-		history = append(history, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
+	history, err := s.history(ctx, c, u, ms)
+	if err != nil {
+		internalError(w, r, err)
+		return
 	}
-	reply, err := s.ai.Reply(ctx, history)
+	// Answer in time even when the provider is slow; the user can resend.
+	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	reply, err := s.ai.Reply(aiCtx, history)
+	cancel()
+	if errors.Is(err, ai.ErrUnavailable) {
+		slog.Warn("ai unavailable", "err", err)
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "The coach is busy right now. Try again in a minute.")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -158,4 +172,38 @@ func clampPoints(p int) int32 {
 		return 0
 	}
 	return int32(min(p, 100))
+}
+
+// history is the conversation for the model. Stored messages hold only text,
+// so each assistant message is followed by a note of the goals created on
+// that turn: the model must not create them again.
+func (s *Server) history(ctx context.Context, c db.Conversation, u db.User, ms []db.Message) ([]ai.Message, error) {
+	gs, err := s.q.ListConversationGoals(ctx, db.ListConversationGoalsParams{ConversationID: c.ID, OwnerID: u.ID})
+	if err != nil {
+		return nil, err
+	}
+	created := map[string][]string{}
+	for _, g := range gs {
+		if g.SourceMessageID == nil {
+			continue
+		}
+		line := fmt.Sprintf("%q, %d points", g.Title, g.Points)
+		if g.TargetDate != nil {
+			line += ", by " + g.TargetDate.Format(dateLayout)
+		}
+		created[g.SourceMessageID.String()] = append(created[g.SourceMessageID.String()], line)
+	}
+	out := make([]ai.Message, 0, len(ms))
+	var lastUser string
+	for _, m := range ms {
+		content := m.Content
+		if m.Role == "user" {
+			lastUser = m.ID.String()
+		} else if notes := created[lastUser]; len(notes) > 0 {
+			content += "\n\n[Goals created on this turn: " + strings.Join(notes, "; ") + "]"
+			delete(created, lastUser)
+		}
+		out = append(out, ai.Message{Role: ai.Role(m.Role), Content: content})
+	}
+	return out, nil
 }

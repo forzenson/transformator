@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -253,5 +254,53 @@ func TestUsersCannotTouchEachOthersData(t *testing.T) {
 	}
 	if n := len(bob.do("GET", "/api/categories", nil, 200)["categories"].([]any)); n != 0 {
 		t.Fatalf("Bob sees Ann's categories: %d", n)
+	}
+}
+
+// recorder answers like the fake provider and keeps what the model was sent.
+type recorder struct {
+	ai.Fake
+	seen *[][]ai.Message
+}
+
+func (r recorder) Reply(ctx context.Context, h []ai.Message) (ai.Reply, error) {
+	*r.seen = append(*r.seen, h)
+	return r.Fake.Reply(ctx, h)
+}
+
+func TestTheModelSeesTheGoalsItCreated(t *testing.T) {
+	if os.Getenv("INTEGRATION") == "" {
+		t.Skip("set INTEGRATION=1 and DATABASE_URL (make test-integration)")
+	}
+	ctx := context.Background()
+	pool, err := store.Open(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var seen [][]ai.Message
+	cfg := config.Config{DevLoginEnabled: true}
+	srv := httptest.NewServer(httpapi.New(cfg, pool, recorder{Fake: ai.Fake{Points: 20}, seen: &seen}).Handler())
+	t.Cleanup(srv.Close)
+
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
+	path := "/api/conversations/" + conv["id"].(string) + "/messages"
+	ann.do("POST", path, map[string]string{"content": "I want to read 3 books"}, 200)
+	ann.do("POST", path, map[string]string{"content": "thanks"}, 200)
+
+	if len(seen) != 2 || len(seen[1]) != 3 {
+		t.Fatalf("history: %+v", seen)
+	}
+	if note := seen[1][1].Content; !strings.Contains(note, `[Goals created on this turn: "read 3 books", 20 points]`) {
+		t.Fatalf("assistant turn lacks the created goals: %q", note)
+	}
+	// What the participant sees stays the stored text.
+	msgs := ann.do("GET", path, nil, 200)["messages"].([]any)
+	if strings.Contains(msgs[1].(map[string]any)["content"].(string), "[Goals created") {
+		t.Fatalf("the note leaked into stored messages: %v", msgs[1])
 	}
 }
