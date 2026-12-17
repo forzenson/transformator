@@ -18,21 +18,35 @@ type User struct {
 
 type Goal struct {
 	ID          uuid.UUID  `json:"id"`
-	FolderID    *uuid.UUID `json:"folder_id"`
+	Category    string     `json:"category"`
 	Title       string     `json:"title"`
 	Description string     `json:"description"`
 	Status      string     `json:"status"`
 	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
+	Points      int32      `json:"points"`
+	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
-type Folder struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	GoalCount int32     `json:"goal_count"`
-	CreatedAt time.Time `json:"created_at"`
+// Participant is a row of the Rating: what every signed-in user may see
+// about another one.
+type Participant struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"display_name"`
+	Rank        int       `json:"rank"`
+	Points      int32     `json:"points"`
+	Completed   int32     `json:"completed"`
+	Active      int32     `json:"active"`
+}
+
+type Achievement struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Category    string     `json:"category"`
+	Points      int32      `json:"points"`
+	CompletedAt *time.Time `json:"completed_at"`
 }
 
 type Conversation struct {
@@ -54,8 +68,8 @@ func toUser(u db.User) User { return User{ID: u.ID, DisplayName: u.DisplayName} 
 
 func toGoal(g db.Goal) Goal {
 	out := Goal{
-		ID: g.ID, FolderID: g.FolderID, Title: g.Title, Description: g.Description,
-		Status: g.Status, FromChat: g.SourceMessageID != nil, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
+		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.SourceMessageID != nil, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	if g.TargetDate != nil {
 		d := g.TargetDate.Format(dateLayout)

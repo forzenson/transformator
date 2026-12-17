@@ -60,11 +60,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PATCH /api/goals/{id}", auth(s.updateGoal))
 	mux.Handle("DELETE /api/goals/{id}", auth(s.deleteGoal))
 
-	mux.Handle("GET /api/folders", auth(s.listFolders))
-	mux.Handle("POST /api/folders", auth(s.createFolder))
-	mux.Handle("GET /api/folders/{id}", auth(s.getFolder))
-	mux.Handle("PATCH /api/folders/{id}", auth(s.renameFolder))
-	mux.Handle("DELETE /api/folders/{id}", auth(s.deleteFolder))
+	mux.Handle("GET /api/categories", auth(s.listCategories))
+
+	mux.Handle("GET /api/rating", auth(s.listRating))
+	mux.Handle("GET /api/rating/{id}", auth(s.getParticipant))
 
 	mux.Handle("POST /api/shares", auth(s.createShare))
 	mux.Handle("DELETE /api/shares/{token}", auth(s.revokeShare))

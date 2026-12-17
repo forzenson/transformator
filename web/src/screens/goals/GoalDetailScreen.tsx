@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { isApiError } from '../../api/client'
-import { useFolders } from '../../api/hooks/folders'
 import { useDeleteGoal, useGoal, useUpdateGoal } from '../../api/hooks/goals'
 import type { Goal, GoalStatus } from '../../api/types'
 import { Button } from '../../components/Button'
-import { Input, Select, TextArea } from '../../components/Input'
+import { CategoryInput } from '../../components/CategoryInput'
+import { Input, TextArea } from '../../components/Input'
 import { PageHeader } from '../../components/PageHeader'
 import { ShareButton } from '../../components/ShareButton'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
@@ -40,18 +40,21 @@ const statuses: GoalStatus[] = ['active', 'done', 'archived']
 function GoalEditor({ goal }: { goal: Goal }) {
   const update = useUpdateGoal(goal.id)
   const remove = useDeleteGoal(goal.id)
-  const folders = useFolders()
   const navigate = useNavigate()
   const [title, setTitle] = useState(goal.title)
   const [description, setDescription] = useState(goal.description)
   const [targetDate, setTargetDate] = useState(goal.target_date ?? '')
+  const [category, setCategory] = useState(goal.category)
 
   const dirty =
-    title.trim() !== goal.title || description !== goal.description || targetDate !== (goal.target_date ?? '')
+    title.trim() !== goal.title ||
+    description !== goal.description ||
+    targetDate !== (goal.target_date ?? '') ||
+    category.trim() !== goal.category
 
   function onSave(e: FormEvent) {
     e.preventDefault()
-    update.mutate({ title: title.trim(), description, target_date: targetDate || null })
+    update.mutate({ title: title.trim(), description, target_date: targetDate || null, category: category.trim() })
   }
 
   function onDelete() {
@@ -61,6 +64,13 @@ function GoalEditor({ goal }: { goal: Goal }) {
 
   return (
     <div className="flex flex-col gap-6 p-4">
+      <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        {goal.points > 0
+          ? goal.status === 'done'
+            ? `Done: ${goal.points} points earned in the Rating.`
+            : `Worth ${goal.points} points in the Rating once it is done.`
+          : 'Added by hand: earns no points. Set goals with the coach in Chat to score them.'}
+      </p>
       <section aria-label="Status" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200 p-1">
         {statuses.map((s) => (
           <button
@@ -83,24 +93,11 @@ function GoalEditor({ goal }: { goal: Goal }) {
         <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
         <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+        <CategoryInput value={category} onChange={setCategory} />
         <Button type="submit" disabled={!dirty || !title.trim()} loading={update.isPending}>
           Save changes
         </Button>
       </form>
-
-      <Select
-        label="Folder"
-        value={goal.folder_id ?? ''}
-        disabled={update.isPending || folders.isPending}
-        onChange={(e) => update.mutate({ folder_id: e.target.value || null })}
-      >
-        <option value="">No folder</option>
-        {folders.data?.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </Select>
 
       <ErrorText error={update.error} />
 

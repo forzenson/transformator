@@ -31,9 +31,11 @@ type GoalDraft struct {
 	Title       string
 	Description string
 	TargetDate  *time.Time
-	// Folder is a folder name the model suggests; the handler files the goal
-	// into the user's folder with that name, creating it if needed.
-	Folder string
+	// Category is a theme the model suggests (Health, Career, Learning…).
+	Category string
+	// Points is how hard the goal is, 10–100; the participant earns them in
+	// the Rating when the goal is done.
+	Points int
 }
 
 type Reply struct {
@@ -49,7 +51,7 @@ type Provider interface {
 const SystemPrompt = `You are a friendly goal coach inside a mobile app.
 Talk with the user about what they want to achieve. When a concrete goal
 emerges, call create_goal once per goal: a short title, a description with
-the "why" and first steps, a target_date if the user gave one, and a folder
+the "why" and first steps, a target_date if the user gave one, points for its difficulty, and a category
 if the goal clearly belongs to a theme (Health, Career, Learning…).
 Do not invent goals the user did not express. Keep replies short.`
 
@@ -63,9 +65,10 @@ var CreateGoalTool = map[string]any{
 			"title":       map[string]any{"type": "string", "maxLength": 200},
 			"description": map[string]any{"type": "string"},
 			"target_date": map[string]any{"type": "string", "format": "date"},
-			"folder":      map[string]any{"type": "string", "maxLength": 120},
+			"category":    map[string]any{"type": "string", "maxLength": 60},
+			"points":      map[string]any{"type": "integer", "minimum": 10, "maximum": 100},
 		},
-		"required": []string{"title"},
+		"required": []string{"title", "points"},
 	},
 }
 

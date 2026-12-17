@@ -12,6 +12,11 @@ export function formatDate(ymd: string): string {
   })
 }
 
+/** An RFC 3339 time → "1 Jun 2027" in the reader's time zone. */
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${n} ${n === 1 ? one : many}`
 }

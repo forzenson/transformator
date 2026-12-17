@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -21,20 +20,6 @@ func pathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
-// ownsFolder reports whether folder id belongs to user, answering 400 if not.
-func (s *Server) ownsFolder(ctx context.Context, w http.ResponseWriter, r *http.Request, id, user uuid.UUID) bool {
-	_, err := s.q.GetFolder(ctx, db.GetFolderParams{ID: id, OwnerID: user})
-	if isNotFound(err) {
-		writeError(w, http.StatusBadRequest, "invalid", "folder_id: no such folder")
-		return false
-	}
-	if err != nil {
-		internalError(w, r, err)
-		return false
-	}
-	return true
-}
-
 func parseDate(s *string) (*time.Time, bool) {
 	if s == nil {
 		return nil, true
@@ -47,16 +32,11 @@ func parseDate(s *string) (*time.Time, bool) {
 }
 
 func (s *Server) listGoals(w http.ResponseWriter, r *http.Request, u db.User) {
-	var folder *uuid.UUID
-	if f := r.URL.Query().Get("folder_id"); f != "" {
-		id, err := uuid.Parse(f)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid", "folder_id")
-			return
-		}
-		folder = &id
+	var category *string
+	if c := strings.TrimSpace(r.URL.Query().Get("category")); c != "" {
+		category = &c
 	}
-	gs, err := s.q.ListGoals(r.Context(), db.ListGoalsParams{OwnerID: u.ID, FolderID: folder})
+	gs, err := s.q.ListGoals(r.Context(), db.ListGoalsParams{OwnerID: u.ID, Category: category})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -64,12 +44,30 @@ func (s *Server) listGoals(w http.ResponseWriter, r *http.Request, u db.User) {
 	writeJSON(w, http.StatusOK, map[string]any{"goals": toGoals(gs)})
 }
 
+func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, u db.User) {
+	cs, err := s.q.ListCategories(r.Context(), u.ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if cs == nil {
+		cs = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"categories": cs})
+}
+
+// cleanCategory trims a category and reports whether it fits.
+func cleanCategory(c string) (string, bool) {
+	c = strings.TrimSpace(c)
+	return c, len([]rune(c)) <= 60
+}
+
 func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		Title       string     `json:"title"`
-		Description string     `json:"description"`
-		TargetDate  *string    `json:"target_date"`
-		FolderID    *uuid.UUID `json:"folder_id"`
+		Title       string  `json:"title"`
+		Description string  `json:"description"`
+		TargetDate  *string `json:"target_date"`
+		Category    string  `json:"category"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -84,11 +82,15 @@ func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		writeError(w, http.StatusBadRequest, "invalid", "target_date must be YYYY-MM-DD")
 		return
 	}
-	if in.FolderID != nil && !s.ownsFolder(r.Context(), w, r, *in.FolderID, u.ID) {
+	category, ok := cleanCategory(in.Category)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid", "category must be at most 60 characters")
 		return
 	}
+	// A goal added by hand earns no points: points come from the coach, who
+	// checks that the goal is realistic first.
 	g, err := s.q.CreateGoal(r.Context(), db.CreateGoalParams{
-		OwnerID: u.ID, FolderID: in.FolderID, Title: in.Title, Description: in.Description, TargetDate: date,
+		OwnerID: u.ID, Category: category, Title: in.Title, Description: in.Description, TargetDate: date,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -114,8 +116,9 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	writeJSON(w, http.StatusOK, toGoal(g))
 }
 
-// updateGoal applies a partial update. For target_date and folder_id, an
-// explicit null clears the value and a missing key leaves it alone.
+// updateGoal applies a partial update. For target_date an explicit null
+// clears the value and a missing key leaves it alone. Points are not
+// editable: the coach sets them.
 func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -159,12 +162,15 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 				}
 				p.SetTargetDate = true
 			}
-		case "folder_id":
-			if err = json.Unmarshal(val, &p.FolderID); err == nil {
-				if p.FolderID != nil && !s.ownsFolder(r.Context(), w, r, *p.FolderID, u.ID) {
+		case "category":
+			err = json.Unmarshal(val, &p.Category)
+			if err == nil && p.Category != nil {
+				c, ok := cleanCategory(*p.Category)
+				if !ok {
+					writeError(w, http.StatusBadRequest, "invalid", "category must be at most 60 characters")
 					return
 				}
-				p.SetFolderID = true
+				p.Category = &c
 			}
 		default:
 			writeError(w, http.StatusBadRequest, "invalid", "unknown field "+key)

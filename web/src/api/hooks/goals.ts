@@ -10,6 +10,15 @@ export function useGoals() {
   })
 }
 
+/** The user's own categories, for filters and suggestions. */
+export function useCategories() {
+  return useQuery({
+    queryKey: keys.categories,
+    queryFn: ({ signal }) =>
+      request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
+  })
+}
+
 export function useGoal(id: string) {
   return useQuery({
     queryKey: keys.goal(id),
@@ -17,11 +26,11 @@ export function useGoal(id: string) {
   })
 }
 
-// A goal change can move it between folders and changes folder counts, so the
-// goal list and every folder query are refreshed.
+// A goal change can add a category and, when it is done, moves the Rating.
 function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
-  void qc.invalidateQueries({ queryKey: keys.folders })
+  void qc.invalidateQueries({ queryKey: keys.categories })
+  void qc.invalidateQueries({ queryKey: keys.rating })
 }
 
 export function useCreateGoal() {

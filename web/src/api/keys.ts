@@ -8,7 +8,8 @@ export const keys = {
   createdGoals: (conversationId: string) => ['conversations', conversationId, 'created-goals'] as const,
   goals: ['goals'] as const,
   goal: (id: string) => ['goals', id] as const,
-  folders: ['folders'] as const,
-  folder: (id: string) => ['folders', id] as const,
+  categories: ['categories'] as const,
+  rating: ['rating'] as const,
+  participant: (id: string) => ['rating', id] as const,
   publicShare: (token: string) => ['public-share', token] as const,
 }

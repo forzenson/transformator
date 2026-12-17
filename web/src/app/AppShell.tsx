@@ -6,7 +6,7 @@ type Tab = { to: string; label: string; icon: string; /** Other path prefixes th
 const tabs: Tab[] = [
   { to: '/', label: 'Chat', icon: '💬', also: '/chat' },
   { to: '/goals', label: 'Goals', icon: '🎯' },
-  { to: '/folders', label: 'Folders', icon: '📁' },
+  { to: '/rating', label: 'Rating', icon: '🏆' },
   { to: '/profile', label: 'Profile', icon: '👤' },
 ]
 

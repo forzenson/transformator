@@ -1,7 +1,7 @@
 # TRANSFORMATOR
 
 A mobile PWA where you talk with an AI coach and it turns the conversation into **goals**. Goals
-group into **folders**, and a goal or a whole folder can be **shared** as a read-only link.
+carry **points** for a **Rating** of participants, and a goal can be **shared** as a read-only link.
 
 | | |
 |---|---|
@@ -18,8 +18,6 @@ the work from here is filling it out. Read [`docs/screens.md`](docs/screens.md) 
 <p>
   <img src="docs/screenshots/04-chat-goal-created.png" width="200" alt="Chat creates a goal">
   <img src="docs/screenshots/05-goal-detail.png" width="200" alt="Goal">
-  <img src="docs/screenshots/07-folders.png" width="200" alt="Folders">
-  <img src="docs/screenshots/11-shared-folder.png" width="200" alt="Shared folder">
 </p>
 
 ## Run it locally
@@ -131,5 +129,5 @@ The repo is set up for [Claude Code](https://claude.com/claude-code):
 1. Real sign-in (Google) instead of dev sign-in.
 2. A real AI provider in `internal/ai` (tool calling with `CreateGoalTool`), key in Secret Manager.
 3. Goal steps / progress, reminders (push notifications from the PWA).
-4. Sharing with specific people (not only by link), collaborative folders.
+4. Sharing with specific people (not only by link).
 5. Offline: cache goals in the service worker.

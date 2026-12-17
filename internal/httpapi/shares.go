@@ -17,40 +17,26 @@ func newShareToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// createShare makes a read-only public link to one of the user's goals or
-// folders. Anyone with the link sees it until the owner revokes it.
+// createShare makes a read-only public link to one of the user's goals.
+// Anyone with the link sees it until the owner revokes it.
 func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		GoalID   *uuid.UUID `json:"goal_id"`
-		FolderID *uuid.UUID `json:"folder_id"`
+		GoalID uuid.UUID `json:"goal_id"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if (in.GoalID == nil) == (in.FolderID == nil) {
-		writeError(w, http.StatusBadRequest, "invalid", "give exactly one of goal_id and folder_id")
-		return
-	}
 	ctx := r.Context()
-	if in.GoalID != nil {
-		if _, err := s.q.GetGoal(ctx, db.GetGoalParams{ID: *in.GoalID, OwnerID: u.ID}); err != nil {
-			if isNotFound(err) {
-				writeError(w, http.StatusNotFound, "not_found", "no such goal")
-			} else {
-				internalError(w, r, err)
-			}
-			return
-		}
-	} else if _, err := s.q.GetFolder(ctx, db.GetFolderParams{ID: *in.FolderID, OwnerID: u.ID}); err != nil {
+	if _, err := s.q.GetGoal(ctx, db.GetGoalParams{ID: in.GoalID, OwnerID: u.ID}); err != nil {
 		if isNotFound(err) {
-			writeError(w, http.StatusNotFound, "not_found", "no such folder")
+			writeError(w, http.StatusNotFound, "not_found", "no such goal")
 		} else {
 			internalError(w, r, err)
 		}
 		return
 	}
 	sh, err := s.q.CreateShare(ctx, db.CreateShareParams{
-		Token: newShareToken(), OwnerID: u.ID, GoalID: in.GoalID, FolderID: in.FolderID,
+		Token: newShareToken(), OwnerID: u.ID, GoalID: in.GoalID,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -92,31 +78,12 @@ func (s *Server) getPublicShare(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	if sh.GoalID != nil {
-		g, err := s.q.GetGoalByID(ctx, *sh.GoalID)
-		if err != nil {
-			internalError(w, r, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"kind": "goal", "owner": owner.DisplayName, "goal": toGoal(g)})
-		return
-	}
-	f, err := s.q.GetFolderByID(ctx, *sh.FolderID)
+	g, err := s.q.GetGoalByID(ctx, sh.GoalID)
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	gs, err := s.q.ListGoalsInFolder(ctx, &f.ID)
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"kind":   "folder",
-		"owner":  owner.DisplayName,
-		"folder": Folder{ID: f.ID, Name: f.Name, GoalCount: int32(len(gs)), CreatedAt: f.CreatedAt},
-		"goals":  toGoals(gs),
-	})
+	writeJSON(w, http.StatusOK, map[string]any{"kind": "goal", "owner": owner.DisplayName, "goal": toGoal(g)})
 }
 
 // origin is where share links point: PUBLIC_BASE_URL, or else the origin the

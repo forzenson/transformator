@@ -34,6 +34,6 @@ func (Fake) Reply(_ context.Context, history []Message) (Reply, error) {
 	}
 	return Reply{
 		Text:  "Great, I added the goal \"" + title + "\". Want to break it into steps or set a date?",
-		Goals: []GoalDraft{{Title: title, Description: "Created from our chat."}},
+		Goals: []GoalDraft{{Title: title, Description: "Created from our chat.", Points: 10}},
 	}, nil
 }

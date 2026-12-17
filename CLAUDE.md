@@ -1,7 +1,7 @@
 # transformator
 
-Mobile PWA where people talk with an AI that turns the conversation into goals; goals group into
-folders; a goal or a folder can be shared as a read-only public link.
+Mobile PWA where people talk with an AI coach that turns the conversation into goals with points;
+done goals rank participants in a Rating; a goal can be shared as a read-only public link.
 
 @.claude/rules/engineering.md
 
