@@ -7,7 +7,7 @@ proxies `/api` to `localhost:8080`).
   `POST /api/auth/dev-login` and `GET /api/public/shares/{token}`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
   HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
-  `500 internal`).
+  `503 unavailable` (the AI coach is busy), `500 internal`).
 - Ids are UUIDs, times RFC 3339, `target_date` is `YYYY-MM-DD` or `null`.
 
 ## Shapes
@@ -61,5 +61,17 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 `POST /api/conversations/{id}/messages` stores the message, sends the whole
 conversation to the AI provider (`internal/ai`), stores its reply and creates
 the goals it proposed, with the category and points it chose.
-With `AI_PROVIDER=fake` (the only one yet) a message like "I want to …",
-"Goal: …" or "Хочу …" becomes a goal; anything else gets a follow-up question.
+With `AI_PROVIDER=claude` the coach (Claude Sonnet 5.5 by default) talks the
+participant into a concrete, measurable, time-bound and realistic achievement
+and creates it through the `create_goal` tool with a category and 10–100
+points; an unrealistic request gets a realistic counter-proposal instead. The
+server checks every call (title, points range, date) and tells the model what
+was wrong. With `AI_PROVIDER=fake` (tests, local runs without a key) a message
+like "I want to …", "Goal: …" or "Хочу …" becomes a goal worth 0 points (it checks nothing; tests give it points);
+anything else gets a follow-up question.
+
+The coach also gets the participant's scored goals in progress (as data), so
+it never creates one twice. A reply has 90 seconds; when the provider is rate-limited,
+overloaded, unreachable or too slow the answer is `503` with code
+`unavailable`, and the message is not stored (the client keeps the draft to
+resend).

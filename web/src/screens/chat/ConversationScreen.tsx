@@ -39,7 +39,8 @@ export function ConversationScreen() {
           <ErrorState error={messages.error} onRetry={() => messages.refetch()} />
         ) : count === 0 && !send.isPending ? (
           <EmptyState title="What do you want to achieve?">
-            Try “I want to run a 10k by June”. The assistant turns it into a goal.
+            Tell the coach what you want, e.g. “I want to run a 10k by June”. It checks that the goal is realistic,
+            sets its points and adds it to your Goals.
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-3">
@@ -117,7 +118,9 @@ function CreatedGoalCard({ goal }: { goal: Goal }) {
       className="self-start rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm"
       data-testid="created-goal"
     >
-      <span className="block text-xs font-medium text-emerald-700">Goal created</span>
+      <span className="block text-xs font-medium text-emerald-700">
+        Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
+      </span>
       <span className="block font-medium text-slate-900">{goal.title}</span>
       {goal.target_date ? <span className="block text-xs text-slate-600">Target {formatDate(goal.target_date)}</span> : null}
     </Link>

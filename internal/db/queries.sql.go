@@ -165,6 +165,20 @@ func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteMessage = `-- name: DeleteMessage :exec
+DELETE FROM messages WHERE id = $1 AND conversation_id = $2
+`
+
+type DeleteMessageParams struct {
+	ID             uuid.UUID `json:"id"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+}
+
+func (q *Queries) DeleteMessage(ctx context.Context, arg DeleteMessageParams) error {
+	_, err := q.db.Exec(ctx, deleteMessage, arg.ID, arg.ConversationID)
+	return err
+}
+
 const getActiveShare = `-- name: GetActiveShare :one
 SELECT token, owner_id, goal_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
 `
@@ -442,6 +456,42 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 			&i.Content,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenGoals = `-- name: ListOpenGoals :many
+SELECT title, points, target_date FROM goals
+WHERE owner_id = $1 AND status = 'active' AND points > 0
+ORDER BY created_at DESC, id
+LIMIT 50
+`
+
+type ListOpenGoalsRow struct {
+	Title      string     `json:"title"`
+	Points     int32      `json:"points"`
+	TargetDate *time.Time `json:"target_date"`
+}
+
+// The participant's scored goals in progress, for the coach. A goal added or
+// retitled by hand has 0 points and is left out, so the coach may still
+// create a scored version of it.
+func (q *Queries) ListOpenGoals(ctx context.Context, ownerID uuid.UUID) ([]ListOpenGoalsRow, error) {
+	rows, err := q.db.Query(ctx, listOpenGoals, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenGoalsRow
+	for rows.Next() {
+		var i ListOpenGoalsRow
+		if err := rows.Scan(&i.Title, &i.Points, &i.TargetDate); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

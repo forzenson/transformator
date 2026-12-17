@@ -50,7 +50,7 @@ func run() error {
 			return err
 		}
 	}
-	provider, err := ai.New(cfg.AIProvider)
+	provider, err := ai.New(cfg.AIProvider, cfg.AIModel)
 	if err != nil {
 		return err
 	}

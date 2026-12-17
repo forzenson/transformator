@@ -16,7 +16,8 @@ type Fake struct{ Points int }
 
 var goalPattern = regexp.MustCompile(`(?i)(?:i want to|i'd like to|my goal is to|goal:|хочу|ціль:|мета:)\s*(.+)`)
 
-func (f Fake) Reply(_ context.Context, history []Message) (Reply, error) {
+func (f Fake) Reply(_ context.Context, req Request) (Reply, error) {
+	history := req.History
 	var last string
 	for i := len(history) - 1; i >= 0; i-- {
 		if history[i].Role == RoleUser {

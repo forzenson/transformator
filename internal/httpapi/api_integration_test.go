@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -253,5 +254,94 @@ func TestUsersCannotTouchEachOthersData(t *testing.T) {
 	}
 	if n := len(bob.do("GET", "/api/categories", nil, 200)["categories"].([]any)); n != 0 {
 		t.Fatalf("Bob sees Ann's categories: %d", n)
+	}
+}
+
+// recorder answers like the fake provider and keeps what the coach was sent;
+// busy makes it answer as an overloaded provider.
+type recorder struct {
+	ai.Fake
+	seen *[]ai.Request
+	busy *bool
+	// broken returns a goal the database refuses (empty title).
+	broken *bool
+}
+
+func (r recorder) Reply(ctx context.Context, req ai.Request) (ai.Reply, error) {
+	*r.seen = append(*r.seen, req)
+	if *r.busy {
+		return ai.Reply{}, fmt.Errorf("%w: overloaded", ai.ErrUnavailable)
+	}
+	if r.broken != nil && *r.broken {
+		return ai.Reply{Text: "ok", Goals: []ai.GoalDraft{{Title: "", Points: 20}}}, nil
+	}
+	return r.Fake.Reply(ctx, req)
+}
+
+func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
+	if os.Getenv("INTEGRATION") == "" {
+		t.Skip("set INTEGRATION=1 and DATABASE_URL (make test-integration)")
+	}
+	ctx := context.Background()
+	pool, err := store.Open(ctx, os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := store.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var seen []ai.Request
+	busy, broken := false, false
+	cfg := config.Config{DevLoginEnabled: true}
+	srv := httptest.NewServer(httpapi.New(cfg, pool, recorder{Fake: ai.Fake{Points: 20}, seen: &seen, busy: &busy, broken: &broken}).Handler())
+	t.Cleanup(srv.Close)
+
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	bob := signIn(t, srv.URL, "Bob "+rand.Text())
+	book := "read book " + rand.Text()
+	chatGoal(t, ann, "I want to "+book)
+	done := chatGoal(t, ann, "I want to run 5 km")
+	ann.do("PATCH", "/api/goals/"+done["id"].(string), map[string]string{"status": "done"}, 200)
+	chatGoal(t, bob, "I want to swim 1 km")
+
+	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
+	path := "/api/conversations/" + conv["id"].(string) + "/messages"
+	ann.do("POST", "/api/goals", map[string]any{"title": "hand-added " + rand.Text()}, 201)
+	ann.do("POST", path, map[string]string{"content": "what next?"}, 200)
+	last := seen[len(seen)-1]
+	if len(last.OpenGoals) != 1 || last.OpenGoals[0] != (ai.OpenGoal{Title: book, Points: 20}) {
+		t.Fatalf("open goals: %+v, want only the scored %q", last.OpenGoals, book)
+	}
+	if len(last.History) != 1 || last.History[0].Content != "what next?" {
+		t.Fatalf("history: %+v", last.History)
+	}
+	if conv := ann.do("GET", "/api/conversations", nil, 200)["conversations"].([]any)[0].(map[string]any); conv["title"] != "what next?" {
+		t.Fatalf("title: %v", conv)
+	}
+
+	busy = true
+	out := ann.do("POST", path, map[string]string{"content": "hello?"}, 503)
+	if out["error"].(map[string]any)["code"] != "unavailable" {
+		t.Fatalf("busy: %v", out)
+	}
+	// A reply the database refuses also leaves no unanswered message.
+	busy, broken = false, true
+	ann.do("POST", path, map[string]string{"content": "hello again?"}, 500)
+	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
+		t.Fatalf("messages after a failed write: %v", msgs)
+	}
+	busy, broken = true, false
+	// The unanswered message is not kept, so a resend leaves no orphan,
+	// and a conversation whose first message failed keeps no title.
+	fresh := ann.do("POST", "/api/conversations", map[string]any{}, 201)
+	ann.do("POST", "/api/conversations/"+fresh["id"].(string)+"/messages", map[string]string{"content": "lost words"}, 503)
+	for _, c := range ann.do("GET", "/api/conversations", nil, 200)["conversations"].([]any) {
+		if c.(map[string]any)["title"] == "lost words" {
+			t.Fatalf("a failed message titled the conversation: %v", c)
+		}
+	}
+	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
+		t.Fatalf("messages after a busy reply: %v", msgs)
 	}
 }

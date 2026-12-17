@@ -12,7 +12,8 @@ type Config struct {
 	DatabaseURL     string // DATABASE_URL, a pgx connection string
 	StaticDir       string // STATIC_DIR: the built SPA (web/dist) to serve; empty = API only
 	PublicBaseURL   string // PUBLIC_BASE_URL: origin of share links; empty = the request's own origin
-	AIProvider      string // AI_PROVIDER: "fake" (default); real providers plug in via internal/ai
+	AIProvider      string // AI_PROVIDER: "claude" (needs ANTHROPIC_API_KEY) or "fake" (default)
+	AIModel         string // AI_MODEL: the Claude model; empty = ai.DefaultClaudeModel
 	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
 	MigrateOnStart  bool   // MIGRATE_ON_START: apply migrations before serving
 }
@@ -24,6 +25,7 @@ func Load() (Config, error) {
 		StaticDir:     os.Getenv("STATIC_DIR"),
 		PublicBaseURL: os.Getenv("PUBLIC_BASE_URL"),
 		AIProvider:    env("AI_PROVIDER", "fake"),
+		AIModel:       os.Getenv("AI_MODEL"),
 	}
 	var err error
 	if c.DevLoginEnabled, err = boolEnv("DEV_LOGIN_ENABLED", false); err != nil {

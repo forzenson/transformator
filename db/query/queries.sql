@@ -102,3 +102,15 @@ ORDER BY points DESC, completed DESC, u.display_name, u.id;
 SELECT id, title, category, points, completed_at FROM goals
 WHERE owner_id = $1 AND status = 'done' AND points > 0
 ORDER BY completed_at DESC NULLS LAST, created_at DESC;
+
+-- The participant's scored goals in progress, for the coach. A goal added or
+-- retitled by hand has 0 points and is left out, so the coach may still
+-- create a scored version of it.
+-- name: ListOpenGoals :many
+SELECT title, points, target_date FROM goals
+WHERE owner_id = $1 AND status = 'active' AND points > 0
+ORDER BY created_at DESC, id
+LIMIT 50;
+
+-- name: DeleteMessage :exec
+DELETE FROM messages WHERE id = $1 AND conversation_id = $2;

@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/db"
@@ -88,30 +92,49 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
-	title := []rune(content)
-	if len(title) > 60 {
-		title = append(title[:60], '…')
-	}
-	if err := s.q.SetConversationTitleIfEmpty(ctx, db.SetConversationTitleIfEmptyParams{ID: c.ID, Title: string(title)}); err != nil {
-		internalError(w, r, err)
-		return
-	}
+
+	// Until the reply is stored, a failure forgets the message too, so
+	// resending it leaves no copy without an answer.
+	answered := false
+	defer func() {
+		if answered {
+			return
+		}
+		if err := s.q.DeleteMessage(context.WithoutCancel(ctx), db.DeleteMessageParams{ID: userMsg.ID, ConversationID: c.ID}); err != nil {
+			slog.Error("delete unanswered message", "err", err)
+		}
+	}()
 
 	ms, err := s.q.ListMessages(ctx, c.ID)
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	history := make([]ai.Message, 0, len(ms))
-	for _, m := range ms {
-		history = append(history, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
+	req, err := s.coachRequest(ctx, u, ms)
+	if err != nil {
+		internalError(w, r, err)
+		return
 	}
-	reply, err := s.ai.Reply(ctx, history)
+	// Answer in time even when the provider is slow; the user can resend.
+	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	reply, err := s.ai.Reply(aiCtx, req)
+	cancel()
+	if errors.Is(err, context.Canceled) {
+		slog.Debug("client left during the reply", "err", err)
+		return
+	}
+	if errors.Is(err, ai.ErrUnavailable) {
+		slog.Warn("ai unavailable", "err", err)
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "The coach is busy right now. Try again in a minute.")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
 
+	// The reply is paid for: store it even if the client has gone.
+	ctx = context.WithoutCancel(ctx)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		internalError(w, r, err)
@@ -119,6 +142,15 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
+	// The first answered message titles the conversation.
+	title := []rune(content)
+	if len(title) > 60 {
+		title = append(title[:60], '…')
+	}
+	if err := q.SetConversationTitleIfEmpty(ctx, db.SetConversationTitleIfEmptyParams{ID: c.ID, Title: string(title)}); err != nil {
+		internalError(w, r, err)
+		return
+	}
 	assistantMsg, err := q.CreateMessage(ctx, db.CreateMessageParams{ConversationID: c.ID, Role: "assistant", Content: reply.Text})
 	if err != nil {
 		internalError(w, r, err)
@@ -145,17 +177,38 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
+	answered = true
 	writeJSON(w, http.StatusOK, map[string]any{
 		"messages":      []Message{toMessage(userMsg), toMessage(assistantMsg)},
 		"created_goals": created,
 	})
 }
 
-// clampPoints keeps the model's points inside what the database accepts.
 // clampPoints keeps the contract's 10-100; anything below 10 scores nothing.
 func clampPoints(p int) int32 {
 	if p < 10 {
 		return 0
 	}
 	return int32(min(p, 100))
+}
+
+// coachRequest is the conversation plus the user's goals in progress, so
+// the coach never creates one twice, in this conversation or another.
+func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (ai.Request, error) {
+	open, err := s.q.ListOpenGoals(ctx, u.ID)
+	if err != nil {
+		return ai.Request{}, err
+	}
+	req := ai.Request{History: make([]ai.Message, 0, len(ms))}
+	for _, m := range ms {
+		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
+	}
+	for _, g := range open {
+		o := ai.OpenGoal{Title: g.Title, Points: int(g.Points)}
+		if g.TargetDate != nil {
+			o.TargetDate = g.TargetDate.Format(dateLayout)
+		}
+		req.OpenGoals = append(req.OpenGoals, o)
+	}
+	return req, nil
 }
