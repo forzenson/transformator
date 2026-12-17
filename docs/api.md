@@ -25,7 +25,7 @@ type User = {
   country: string; city: string; about: string
   height_cm: number | null; weight_kg: number | null; age: number | null
   sex: '' | 'male' | 'female' | 'other'
-  goals_public: boolean       // false: others see points and rank, no achievements
+  goals_public: boolean       // true: others see scored goals in progress and done, with proof; false: only points and rank
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }  // rejected: Garmin refused the key
 }
 type Goal = {
@@ -42,7 +42,7 @@ type Proof = { text: string; has_photo: boolean }  // photo at GET /api/goals/{i
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   avatar_url: string          // as in User
-  goals_private: boolean      // achievements hidden from others
+  goals_private: boolean      // goals and proofs hidden from others
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }

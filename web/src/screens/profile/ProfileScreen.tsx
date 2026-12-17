@@ -153,7 +153,7 @@ function ProfileForm({ user }: { user: User }) {
         <option value="other">Other</option>
       </Select>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">Your achievements in the Rating</legend>
+        <legend className="mb-1 text-sm font-medium text-slate-700">Your goals in the Rating</legend>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="radio"
@@ -164,7 +164,9 @@ function ProfileForm({ user }: { user: User }) {
           />
           <span>
             <span className="font-medium">Public</span>
-            <span className="block text-slate-500">Everyone sees your finished goals.</span>
+            <span className="block text-slate-500">
+              Everyone sees your goals from the coach, in progress and done, with your proof.
+            </span>
           </span>
         </label>
         <label className="flex items-start gap-2 text-sm">
