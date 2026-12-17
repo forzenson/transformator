@@ -74,6 +74,8 @@ func parseGoalText(s string, orig GoalText) (GoalText, error) {
 	}
 	out.Title, out.Description, out.Category = keep(orig.Title, out.Title), keep(orig.Description, out.Description), keep(orig.Category, out.Category)
 	switch {
+	case cyrillic(out.Title) || cyrillic(out.Description) || cyrillic(out.Category):
+		return GoalText{}, errors.New("ai: translate: still not in English")
 	case out.Title == "" || len([]rune(out.Title)) > 200:
 		return GoalText{}, errors.New("ai: translate: bad title")
 	case orig.Description != "" && out.Description == "":

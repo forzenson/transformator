@@ -31,6 +31,7 @@ func TestParseGoalTextRefusesALossyAnswer(t *testing.T) {
 		`{"title":"Run","description":"x","category":""}`,
 		`{"title":"` + strings.Repeat("a", 201) + `","description":"x","category":"Sport"}`,
 		`{"title":"Run","description":"x","category":"` + strings.Repeat("a", 61) + `"}`,
+		`{"title":"Бег","description":"x","category":"Sport"}`,
 	} {
 		if _, err := parseGoalText(s, orig); err == nil {
 			t.Errorf("accepted %s", s)
@@ -54,7 +55,7 @@ func TestParseGoalTextKeepsFieldsWithoutCyrillic(t *testing.T) {
 }
 
 func TestTranslateGoalRefused(t *testing.T) {
-	c, _ := fakeAnthropic(t, message("refusal"))
+	c, _ := fakeAnthropic(t, message("refusal", `{"type":"text","text":"{\"title\":\"Run\",\"description\":\"\",\"category\":\"\"}"}`))
 	if _, err := c.TranslateGoal(context.Background(), GoalText{Title: "Бег"}); err == nil {
 		t.Fatal("a refusal came back as a translation")
 	}

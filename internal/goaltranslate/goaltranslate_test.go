@@ -94,6 +94,8 @@ func TestTranslatesOnlyCyrillicGoalsAndKeepsTheRest(t *testing.T) {
 		return r
 	}
 
+	// Run covers the whole database (it is a one-off); this test's rows carry
+	// a random tag and are checked one by one.
 	// A dry run writes nothing.
 	if _, err := goaltranslate.Run(ctx, db.New(pool), d, false); err != nil {
 		t.Fatal(err)
@@ -102,6 +104,11 @@ func TestTranslatesOnlyCyrillicGoalsAndKeepsTheRest(t *testing.T) {
 		t.Fatalf("a dry run wrote: %+v", got)
 	}
 
+	// The same category in another case, which a model might translate
+	// differently, ends up as one category.
+	jump := add("Прыгать "+tag, "", "спорт", 5, "active")
+	d["Прыгать "+tag] = "Jump " + tag
+	d["спорт"] = "Sports"
 	edited := add("Отжаться 50 раз "+tag, "", "Спорт", 15, "active")
 	e := editing{dictionary: d, title: "Отжаться 50 раз " + tag, edit: func() {
 		if _, err := pool.Exec(ctx, `UPDATE goals SET title = $2 WHERE id = $1`, edited, "Do 60 push-ups "+tag); err != nil {
@@ -120,6 +127,9 @@ func TestTranslatesOnlyCyrillicGoalsAndKeepsTheRest(t *testing.T) {
 	}
 	if got := get(swim); got != (row{"Swim 1 km " + tag, "", "Sport", "active", 20}) {
 		t.Fatalf("translated goal: %+v", got)
+	}
+	if got := get(jump); got.cat != "Sport" {
+		t.Fatalf("one category became two: %+v", got)
 	}
 	if got := get(english); got.title != "Read 3 books "+tag || got.points != 35 {
 		t.Fatalf("an English goal changed: %+v", got)
