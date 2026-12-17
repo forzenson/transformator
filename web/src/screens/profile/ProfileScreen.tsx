@@ -27,7 +27,7 @@ export function ProfileScreen() {
               <Avatar name={me.data.display_name} url={me.data.avatar_url} size="size-14 text-xl" />
               <div className="min-w-0">
                 <p className="truncate font-semibold">{me.data.display_name}</p>
-                <p className="truncate text-xs text-slate-500">{me.data.email || 'Signed in with dev sign-in'}</p>
+                {me.data.email ? <p className="truncate text-xs text-slate-500">{me.data.email}</p> : null}
               </div>
             </div>
             <ProfileForm key={me.data.id} user={me.data} />
@@ -98,7 +98,9 @@ function GarminSection({ user }: { user: User }) {
             Key ending in <span className="font-mono">…{g.last4}</span>
             {g.set_at ? <span className="text-slate-500">, saved {formatDate(g.set_at.slice(0, 10))}</span> : null}
           </p>
-          <Button variant="secondary" loading={clear.isPending} onClick={() => clear.mutate()}>
+          <Button variant="secondary" loading={clear.isPending} onClick={() => {
+              if (window.confirm('Remove the saved Garmin key? You will need to paste it again.')) clear.mutate()
+            }}>
             Remove
           </Button>
         </div>

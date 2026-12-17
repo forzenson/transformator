@@ -33,6 +33,7 @@ type Goal = {
 }
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
+  avatar_url: string          // Google photo; '' when none
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }

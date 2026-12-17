@@ -24,6 +24,14 @@ import (
 // These tests run against a real Postgres: `make test-integration`.
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	return newServerWith(t, config.Config{
+		DevLoginEnabled: true, PublicBaseURL: "http://test",
+		GoogleClientID: "test-client", GarminKeySecret: strings.Repeat("0f", 32),
+	})
+}
+
+func newServerWith(t *testing.T, cfg config.Config) *httptest.Server {
+	t.Helper()
 	if os.Getenv("INTEGRATION") == "" {
 		t.Skip("set INTEGRATION=1 and DATABASE_URL (make test-integration)")
 	}
@@ -36,11 +44,11 @@ func newServer(t *testing.T) *httptest.Server {
 	if err := store.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{
-		DevLoginEnabled: true, PublicBaseURL: "http://test",
-		GoogleClientID: "test-client", GarminKeySecret: strings.Repeat("0f", 32),
+	api := httpapi.New(cfg, pool, ai.Fake{Points: 10})
+	if cfg.GoogleClientID != "" {
+		api = api.WithGoogle(fakeGoogle{})
 	}
-	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{Points: 10}).WithGoogle(fakeGoogle{}).Handler())
+	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -85,6 +93,9 @@ func (c client) raw(method, path string) string {
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK {
+		c.t.Fatalf("%s %s: status %d: %s", method, path, res.StatusCode, b)
+	}
 	return string(b)
 }
 

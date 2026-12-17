@@ -31,18 +31,20 @@ func New(hexKey string) (*Box, error) {
 	return &Box{aead: aead}, nil
 }
 
-// Seal returns nonce followed by ciphertext.
-func (b *Box) Seal(plain []byte) []byte {
+// Seal returns nonce followed by ciphertext. owner (e.g. the user id) is
+// bound to it: the value opens only for the same owner, so ciphertexts
+// cannot be swapped between users.
+func (b *Box) Seal(plain, owner []byte) []byte {
 	nonce := make([]byte, b.aead.NonceSize())
 	_, _ = rand.Read(nonce)
-	return b.aead.Seal(nonce, nonce, plain, nil)
+	return b.aead.Seal(nonce, nonce, plain, owner)
 }
 
-// Open reverses Seal.
-func (b *Box) Open(sealed []byte) ([]byte, error) {
+// Open reverses Seal for the same owner.
+func (b *Box) Open(sealed, owner []byte) ([]byte, error) {
 	n := b.aead.NonceSize()
 	if len(sealed) < n {
 		return nil, fmt.Errorf("secret: sealed value too short")
 	}
-	return b.aead.Open(nil, sealed[:n], sealed[n:], nil)
+	return b.aead.Open(nil, sealed[:n], sealed[n:], owner)
 }

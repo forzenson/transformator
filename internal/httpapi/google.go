@@ -91,10 +91,8 @@ func (s *Server) googleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthenticated", "Google could not confirm this sign-in")
 		return
 	}
+	// The name is public (Rating, share pages), so never derive it from the email.
 	name := strings.TrimSpace(id.Name)
-	if name == "" {
-		name, _, _ = strings.Cut(id.Email, "@")
-	}
 	if name == "" {
 		name = "Participant"
 	}

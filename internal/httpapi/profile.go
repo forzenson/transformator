@@ -74,7 +74,7 @@ func (s *Server) setGarminKey(w http.ResponseWriter, r *http.Request, u db.User)
 		return
 	}
 	user, err := s.q.SetGarminKey(r.Context(), db.SetGarminKeyParams{
-		ID: u.ID, GarminKeyEnc: s.garmin.Seal([]byte(key)), GarminKeyLast4: key[len(key)-4:],
+		ID: u.ID, GarminKeyEnc: s.garmin.Seal([]byte(key), u.ID[:]), GarminKeyLast4: key[len(key)-4:],
 	})
 	if err != nil {
 		internalError(w, r, err)

@@ -86,7 +86,6 @@ resource "google_secret_manager_secret" "database_url" {
   depends_on = [google_project_service.this]
 }
 
-# Cloud Run mounts the instance's unix socket under /cloudsql.
 # Encrypts participants' Garmin keys. Generated once: replacing it makes
 # saved keys unreadable.
 resource "random_id" "garmin_key" {
@@ -106,6 +105,7 @@ resource "google_secret_manager_secret_version" "garmin_key" {
   secret_data = random_id.garmin_key.hex
 }
 
+# Cloud Run mounts the instance's unix socket under /cloudsql.
 resource "google_secret_manager_secret_version" "database_url" {
   secret      = google_secret_manager_secret.database_url.id
   secret_data = "postgres://${google_sql_user.app.name}:${random_password.db.result}@/${google_sql_database.app.name}?host=/cloudsql/${google_sql_database_instance.db.connection_name}"

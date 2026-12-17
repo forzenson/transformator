@@ -31,10 +31,11 @@ Screenshots from a real run are in [screenshots/](screenshots/).
 `GOOGLE_CLIENT_ID` is set; the dev form (a name and Continue) only when
 `DEV_LOGIN_ENABLED=true`. Returns to `?from=` after.
 
-- API: `POST /api/auth/dev-login` (`useDevLogin`), then the user goes straight
-  into the `me` cache.
-- TODO: real sign-in (e.g. Google) once the API has it; remove the dev notice.
-  Every dev sign-in creates a new user, so signing out loses access to your data.
+- API: `GET /api/config` (`usePublicConfig`), `POST /api/auth/google`
+  (`useGoogleLogin`), `POST /api/auth/dev-login` (`useDevLogin`); then the user
+  goes straight into the `me` cache.
+- Dev sign-in creates a new user every time, so signing out loses access to
+  that user's data; keep it off in production.
 
 ## Chat — `/` and `/chat/:conversationId`
 

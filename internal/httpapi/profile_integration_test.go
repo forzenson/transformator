@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/httpapi"
 	"github.com/forzenson/transformator/internal/store"
 )
@@ -70,6 +71,7 @@ func TestProfileValidation(t *testing.T) {
 	c := signIn(t, srv.URL, "Ann "+rand.Text())
 	c.do("PATCH", "/api/me", map[string]any{"display_name": "  "}, 400)
 	c.do("PATCH", "/api/me", map[string]any{"about": strings.Repeat("a", 501)}, 400)
+	c.do("PATCH", "/api/me", map[string]any{"city": strings.Repeat("я", 81)}, 400)
 	c.do("PATCH", "/api/me", map[string]any{"email": "x@example.com"}, 400)
 	me := c.do("PATCH", "/api/me", map[string]any{"city": "  Lviv  "}, 200)
 	if me["city"] != "Lviv" || !strings.HasPrefix(me["display_name"].(string), "Ann ") {
@@ -88,10 +90,23 @@ func TestGarminKeyIsEncryptedAndMasked(t *testing.T) {
 	if g["connected"] != true || g["last4"] != key[len(key)-4:] {
 		t.Fatalf("garmin: %v", g)
 	}
-	for _, path := range []string{"/api/me", "/api/rating"} {
-		body := ann.raw("GET", path)
-		if strings.Contains(body, key) {
-			t.Fatalf("%s returns the key: %s", path, body)
+	if body := ann.raw("GET", "/api/me"); strings.Contains(body, key) {
+		t.Fatalf("/api/me returns the key: %s", body)
+	}
+	// In the Rating Ann shows only her name and photo: no key, email, city or about.
+	city := "City" + rand.Text()[:8]
+	ann.do("PATCH", "/api/me", map[string]any{"city": city, "about": "about-" + city}, 200)
+	scored := chatGoal(t, ann, "I want to read 2 books")
+	ann.do("PATCH", "/api/goals/"+scored["id"].(string), map[string]string{"status": "done"}, 200)
+	for _, path := range []string{"/api/rating", "/api/rating/" + me["id"].(string)} {
+		body := bob.raw("GET", path)
+		if !strings.Contains(body, me["display_name"].(string)) {
+			t.Fatalf("%s does not list Ann: %s", path, body)
+		}
+		for _, private := range []string{key, key[len(key)-4:] + `"`, city, "ann@"} {
+			if strings.Contains(body, private) {
+				t.Fatalf("%s leaks %q: %s", path, private, body)
+			}
 		}
 	}
 	// At rest it is ciphertext.
@@ -120,4 +135,11 @@ func TestGarminKeyIsEncryptedAndMasked(t *testing.T) {
 	if gone["connected"] != false || gone["last4"] != "" {
 		t.Fatalf("after delete: %v", gone)
 	}
+}
+
+func TestGarminKeyNeedsTheServerKey(t *testing.T) {
+	srv := newServerWith(t, config.Config{DevLoginEnabled: true})
+	c := signIn(t, srv.URL, "Ann "+rand.Text())
+	c.do("PUT", "/api/me/garmin", map[string]string{"api_key": "garmin-" + rand.Text()}, 503)
+	c.do("POST", "/api/auth/google", map[string]string{"credential": "ok:1:a@b.c:A"}, 404)
 }
