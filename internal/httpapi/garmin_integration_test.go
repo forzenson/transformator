@@ -11,6 +11,7 @@ import (
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/garmin"
+	"github.com/forzenson/transformator/internal/garmin/garmintest"
 	"github.com/forzenson/transformator/internal/httpapi"
 	"github.com/forzenson/transformator/internal/store"
 )
@@ -29,7 +30,7 @@ func TestTheCoachSeesGarminData(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := "garmin-key-" + rand.Text()
-	fake := garmin.NewFake(key)
+	fake := garmintest.NewFake(key)
 	t.Cleanup(fake.Close)
 	var seen []ai.Request
 	busy := false
@@ -58,8 +59,11 @@ func TestTheCoachSeesGarminData(t *testing.T) {
 	if act := ann.do("GET", "/api/me/garmin/activity", nil, 200); len(act["activities"].([]any)) != 1 {
 		t.Fatalf("activity for Profile: %v", act)
 	}
-	// Bob has no key and sees nothing of Ann's.
+	// Bob has no key and sees nothing of Ann's; with a key Garmin refuses he
+	// still gets nothing of hers.
 	bob.do("GET", "/api/me/garmin/activity", nil, 404)
+	bob.do("PUT", "/api/me/garmin", map[string]string{"api_key": "bobs-key-" + rand.Text()}, 200)
+	bob.do("GET", "/api/me/garmin/activity", nil, 409)
 	bob.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages", map[string]string{"content": "x"}, 404)
 
 	// Garmin refuses the key: the chat still works, the coach goes without,

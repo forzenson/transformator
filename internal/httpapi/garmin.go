@@ -13,8 +13,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// How long a participant's Garmin data is reused before it is read again.
-const garminFresh = 30 * time.Minute
+// How long a participant's Garmin data is reused before it is read again,
+// and how long a failed read is remembered so a struggling Garmin does not
+// slow every chat message.
+const (
+	garminFresh   = 30 * time.Minute
+	garminBackoff = 5 * time.Minute
+)
 
 // garminCache keeps each participant's last Garmin snapshot, tied to the key
 // it was read with.
@@ -27,6 +32,7 @@ type garminEntry struct {
 	key  string // the sealed key, so a new key reads afresh
 	at   time.Time
 	snap garmin.Snapshot
+	err  error // a failed read, kept for garminBackoff
 }
 
 // garminSnapshot reads the participant's recent Garmin data, from the cache
@@ -40,8 +46,13 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 	s.garminCache.mu.Lock()
 	e, hit := s.garminCache.m[u.ID]
 	s.garminCache.mu.Unlock()
-	if hit && e.key == sealed && time.Since(e.at) < garminFresh {
-		return e.snap, true, nil
+	if hit && e.key == sealed {
+		if e.err != nil && time.Since(e.at) < garminBackoff {
+			return garmin.Snapshot{}, false, e.err
+		}
+		if e.err == nil && time.Since(e.at) < garminFresh {
+			return e.snap, true, nil
+		}
 	}
 	key, err := s.garmin.Open(u.GarminKeyEnc, u.ID[:])
 	if err != nil {
@@ -55,6 +66,9 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 		return garmin.Snapshot{}, false, err
 	}
 	if err != nil {
+		s.garminCache.mu.Lock()
+		s.garminCache.m[u.ID] = garminEntry{key: sealed, at: time.Now(), err: err}
+		s.garminCache.mu.Unlock()
 		return garmin.Snapshot{}, false, err
 	}
 	s.garminCache.mu.Lock()
@@ -66,7 +80,7 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 // coachGarmin is the Garmin data for the coach, or nil. It never fails the
 // chat: Garmin trouble is logged and the coach goes without.
 func (s *Server) coachGarmin(ctx context.Context, u db.User) any {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	snap, ok, err := s.garminSnapshot(ctx, u)
 	if err != nil {

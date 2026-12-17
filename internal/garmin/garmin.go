@@ -28,7 +28,8 @@ import (
 // DefaultBaseURL is where the Personal API lives.
 const DefaultBaseURL = "https://personal.connectapi.garmin.com"
 
-const tokenPath = "/personalapitoken-service/personal-api/personal-api-key/token"
+// TokenPath is where a personal API key is exchanged for a bearer token.
+const TokenPath = "/personalapitoken-service/personal-api/personal-api-key/token"
 
 // ErrKeyRejected means Garmin refused the key: expired, deleted or wrong.
 var ErrKeyRejected = errors.New("garmin rejected the personal API key")
@@ -70,7 +71,7 @@ func (c *Client) token(ctx context.Context, key string) (string, error) {
 	if ok && t.expires.Sub(c.now()) > time.Hour {
 		return t.value, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+tokenPath, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+TokenPath, nil)
 	if err != nil {
 		return "", err
 	}
@@ -83,12 +84,17 @@ func (c *Client) token(ctx context.Context, key string) (string, error) {
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	switch {
-	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
+	case res.StatusCode == http.StatusUnauthorized:
+		// Only a 401 from the exchange says the key itself is bad; a 403 may
+		// be a firewall in front of Garmin.
 		return "", ErrKeyRejected
 	case res.StatusCode != http.StatusOK:
 		return "", fmt.Errorf("garmin token: status %d", res.StatusCode)
 	}
 	value := strings.TrimSpace(string(body))
+	if strings.ContainsAny(value, "\" \t\r\n") {
+		return "", errors.New("garmin token: not a bare JWT")
+	}
 	exp, err := jwtExpiry(value)
 	if err != nil {
 		return "", fmt.Errorf("garmin token: %w", err)
@@ -119,7 +125,25 @@ func jwtExpiry(jwt string) (time.Time, error) {
 	return time.Unix(int64(claims.Exp), 0), nil
 }
 
+// get reads one endpoint. A 401 drops the cached token and tries once more
+// with a fresh one: only the exchange decides that the key is bad.
 func (c *Client) get(ctx context.Context, key, path string, q url.Values) (any, error) {
+	out, err := c.getOnce(ctx, key, path, q)
+	if errors.Is(err, errStaleToken) {
+		c.mu.Lock()
+		delete(c.tokens, sha256.Sum256([]byte(key)))
+		c.mu.Unlock()
+		out, err = c.getOnce(ctx, key, path, q)
+		if errors.Is(err, errStaleToken) {
+			return nil, fmt.Errorf("garmin %s: refused a fresh token", path)
+		}
+	}
+	return out, err
+}
+
+var errStaleToken = errors.New("garmin refused the bearer token")
+
+func (c *Client) getOnce(ctx context.Context, key, path string, q url.Values) (any, error) {
 	tok, err := c.token(ctx, key)
 	if err != nil {
 		return nil, err
@@ -140,11 +164,7 @@ func (c *Client) get(ctx context.Context, key, path string, q url.Values) (any, 
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusUnauthorized {
-		// The key was deleted or expired since the token was issued.
-		c.mu.Lock()
-		delete(c.tokens, sha256.Sum256([]byte(key)))
-		c.mu.Unlock()
-		return nil, ErrKeyRejected
+		return nil, errStaleToken
 	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("garmin %s: status %d", path, res.StatusCode)

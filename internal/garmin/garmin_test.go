@@ -1,14 +1,17 @@
-package garmin
+package garmin_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 	"time"
+
+	. "github.com/forzenson/transformator/internal/garmin"
+	"github.com/forzenson/transformator/internal/garmin/garmintest"
 )
 
 func TestSnapshotReadsActivitiesAndSteps(t *testing.T) {
-	f := NewFake("my-personal-key-123")
+	f := garmintest.NewFake("my-personal-key-123")
 	defer f.Close()
 	c := New(f.URL)
 	today := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
@@ -30,8 +33,8 @@ func TestSnapshotReadsActivitiesAndSteps(t *testing.T) {
 	if s.DailySteps[0]["totalSteps"] != 9120.0 || s.DailySteps[0]["values"] != nil {
 		t.Fatalf("steps: %v", s.DailySteps[0])
 	}
-	if want := "/activitylist-service/activities/search/activities?endDate=2026-12-17&limit=40&start=0&startDate=2026-11-20"; f.LastQueries[0] != want {
-		t.Fatalf("query %q, want %q", f.LastQueries[0], want)
+	if want := "/activitylist-service/activities/search/activities?endDate=2026-12-17&limit=40&start=0&startDate=2026-11-20"; f.FirstQuery() != want {
+		t.Fatalf("query %q, want %q", f.FirstQuery(), want)
 	}
 
 	// The token is reused.
@@ -44,7 +47,7 @@ func TestSnapshotReadsActivitiesAndSteps(t *testing.T) {
 }
 
 func TestRejectedKey(t *testing.T) {
-	f := NewFake("good-key-0000000")
+	f := garmintest.NewFake("good-key-0000000")
 	defer f.Close()
 	_, err := New(f.URL).Snapshot(context.Background(), "wrong-key-000000", time.Now())
 	if !errors.Is(err, ErrKeyRejected) {
@@ -52,18 +55,18 @@ func TestRejectedKey(t *testing.T) {
 	}
 }
 
-func TestTrimFallsBackToTellingFields(t *testing.T) {
-	got := trim(map[string]any{"sportName": "cycling", "distanceKm": 40.0, "blob": map[string]any{"x": 1}, "id": 7.0}, activityFields)
-	if got["sportName"] != "cycling" || got["distanceKm"] != 40.0 || len(got) != 2 {
-		t.Fatalf("fallback: %v", got)
+func TestAStaleTokenIsRenewedNotTheKeyRejected(t *testing.T) {
+	f := garmintest.NewFake("my-personal-key-123")
+	defer f.Close()
+	c := New(f.URL)
+	if _, err := c.Snapshot(context.Background(), "my-personal-key-123", time.Now()); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestJWTExpiry(t *testing.T) {
-	if _, err := jwtExpiry("not-a-jwt"); err == nil {
-		t.Fatal("accepted a non-JWT")
+	f.RevokeToken.Store(true)
+	if _, err := c.Snapshot(context.Background(), "my-personal-key-123", time.Now()); err != nil {
+		t.Fatalf("one refused token must be renewed: %v", err)
 	}
-	if _, err := jwtExpiry("a.eyJmb28iOjF9.c"); err == nil {
-		t.Fatal("accepted a JWT without exp")
+	if n := f.TokenCalls.Load(); n != 2 {
+		t.Fatalf("token calls: %d, want 2", n)
 	}
 }

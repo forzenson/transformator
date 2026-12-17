@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { request } from '../client'
+import { isApiError, request } from '../client'
 import { keys } from '../keys'
 import type { DevLoginResponse, GarminSnapshot, PublicConfig, User } from '../types'
 
@@ -73,9 +73,18 @@ export function useClearAvatar() {
 
 /** The participant's recent Garmin data, as the coach gets it. */
 export function useGarminActivity(enabled: boolean) {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: keys.garminActivity,
-    queryFn: ({ signal }) => request<GarminSnapshot>('/api/me/garmin/activity', { signal }),
+    queryFn: async ({ signal }) => {
+      try {
+        return await request<GarminSnapshot>('/api/me/garmin/activity', { signal })
+      } catch (e) {
+        // The key was just refused: reload the profile so it says so.
+        if (isApiError(e, 409)) void qc.invalidateQueries({ queryKey: keys.me })
+        throw e
+      }
+    },
     enabled,
     staleTime: 5 * 60_000,
     retry: false,

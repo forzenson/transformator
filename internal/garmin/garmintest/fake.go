@@ -1,4 +1,5 @@
-package garmin
+// Package garmintest is a stand-in Garmin Personal API for tests.
+package garmintest
 
 import (
 	"encoding/base64"
@@ -6,18 +7,37 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/forzenson/transformator/internal/garmin"
 )
 
 // Fake is a stand-in Personal API for tests: it accepts Key, issues tokens,
 // and answers activities and steps with fixed records.
 type Fake struct {
 	*httptest.Server
-	Key         string
-	TokenCalls  atomic.Int32
-	Activities  []map[string]any
-	LastQueries []string
+	Key        string
+	TokenCalls atomic.Int32
+	Activities []map[string]any
+
+	mu      sync.Mutex
+	queries []string
+	// Token is the bearer token it issues; RevokeToken makes data calls
+	// refuse it once, as after a key rotation.
+	Token       string
+	RevokeToken atomic.Bool
+}
+
+// FirstQuery is the request URI of the first data call.
+func (f *Fake) FirstQuery() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.queries) == 0 {
+		return ""
+	}
+	return f.queries[0]
 }
 
 func NewFake(key string) *Fake {
@@ -29,7 +49,8 @@ func NewFake(key string) *Fake {
 	tok := "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(
 		[]byte(`{"exp":`+jsonNum(time.Now().Add(24*time.Hour).Unix())+`}`)) + ".sig"
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+tokenPath, func(w http.ResponseWriter, r *http.Request) {
+	f.Token = tok
+	mux.HandleFunc("POST "+garmin.TokenPath, func(w http.ResponseWriter, r *http.Request) {
 		f.TokenCalls.Add(1)
 		if r.Header.Get("Authorization") != "ApiKey "+f.Key {
 			http.Error(w, "", http.StatusUnauthorized)
@@ -40,11 +61,13 @@ func NewFake(key string) *Fake {
 	})
 	authed := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("Authorization") != "Bearer "+tok {
+			if r.Header.Get("Authorization") != "Bearer "+tok || f.RevokeToken.CompareAndSwap(true, false) {
 				http.Error(w, "", http.StatusUnauthorized)
 				return
 			}
-			f.LastQueries = append(f.LastQueries, r.URL.RequestURI())
+			f.mu.Lock()
+			f.queries = append(f.queries, r.URL.RequestURI())
+			f.mu.Unlock()
 			h(w, r)
 		}
 	}
