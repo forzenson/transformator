@@ -58,12 +58,12 @@ export function GoalsScreen() {
           </Chip>
         ))}
       </div>
-      {categories.data && categories.data.length > 0 ? (
+      {category || (categories.data && categories.data.length > 0) ? (
         <div className="flex gap-2 overflow-x-auto px-4 pt-2" role="group" aria-label="Filter by category">
           <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
             Every category
           </Chip>
-          {categories.data.map((c) => (
+          {categories.data?.map((c) => (
             <Chip key={c} selected={category.toLowerCase() === c.toLowerCase()} onClick={() => setFilters({ category: c })}>
               {c}
             </Chip>

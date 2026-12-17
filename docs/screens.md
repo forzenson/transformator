@@ -80,7 +80,7 @@ target date / category with Save changes, Share read-only link, Delete
 
 ## Rating — `/rating` and `/rating/:userId`
 
-`screens/rating/RatingScreen.tsx`: every participant with a goal, ranked by the
+`screens/rating/RatingScreen.tsx`: every participant with a scored goal, ranked by the
 points of their done goals (medals for the top three, ties share a place, the
 signed-in user highlighted). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with place, points, goals in progress (count only) and
@@ -142,8 +142,9 @@ export only components).
 
 ## Open product questions
 
-- Points come only from the assistant; a goal added by hand stays at 0, and
-  points cannot be edited.
+- Points come only from the assistant; a goal added by hand stays at 0, stays
+  out of the Rating, and points cannot be edited. Editing the title,
+  description or deadline of a scored goal drops its points to 0.
 - There is no endpoint listing a user's shares, so the UI can revoke only the
   link it just created.
 - `GET /api/conversations/{id}/messages` does not say which goals a message

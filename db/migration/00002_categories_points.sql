@@ -7,7 +7,7 @@ ALTER TABLE goals
     ADD COLUMN points       int  NOT NULL DEFAULT 0 CHECK (points BETWEEN 0 AND 100),
     ADD COLUMN completed_at timestamptz;
 
-UPDATE goals g SET category = left(f.name, 60) FROM folders f WHERE g.folder_id = f.id;
+UPDATE goals g SET category = btrim(left(f.name, 60)) FROM folders f WHERE g.folder_id = f.id;
 UPDATE goals SET completed_at = updated_at WHERE status = 'done';
 
 -- Folder links have nothing left to show.
@@ -36,4 +36,8 @@ CREATE INDEX goals_folder_id_idx ON goals (folder_id);
 ALTER TABLE shares ALTER COLUMN goal_id DROP NOT NULL;
 ALTER TABLE shares ADD COLUMN folder_id uuid REFERENCES folders (id) ON DELETE CASCADE;
 ALTER TABLE shares ADD CONSTRAINT shares_check CHECK ((goal_id IS NULL) <> (folder_id IS NULL));
+-- Categories go back to being folders; deleted folder links stay gone.
+INSERT INTO folders (owner_id, name)
+SELECT DISTINCT owner_id, category FROM goals WHERE category <> '';
+UPDATE goals g SET folder_id = f.id FROM folders f WHERE f.owner_id = g.owner_id AND f.name = g.category;
 ALTER TABLE goals DROP COLUMN completed_at, DROP COLUMN points, DROP COLUMN category;

@@ -26,7 +26,7 @@ type Goal = {
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   points: number              // sum of points of done goals
-  completed: number; active: number
+  completed: number; active: number  // scored goals only
 }
 type Achievement = { id: string; title: string; category: string; points: number; completed_at: string | null }
 type Conversation = { id: string; title: string; created_at: string }
@@ -46,11 +46,11 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
-| PATCH | `/api/goals/{id}` | any of `title, description, status, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable |
+| PATCH | `/api/goals/{id}` | any of `title, description, status, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 |
 | DELETE | `/api/goals/{id}` | | 204 |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
-| GET | `/api/rating` | | `{participants: Participant[]}` every user with a goal, by points |
-| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done goals, newest first; 404 for a user with no goals |
+| GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
+| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first; 404 for a user with no scored goals |
 | POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
 | DELETE | `/api/shares/{token}` | | 204 (revoked) |
 | GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |

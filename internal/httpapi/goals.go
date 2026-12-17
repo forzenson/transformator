@@ -118,7 +118,8 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 
 // updateGoal applies a partial update. For target_date an explicit null
 // clears the value and a missing key leaves it alone. Points are not
-// editable: the coach sets them.
+// editable: the coach sets them, and changing the title, description or
+// deadline of a scored goal drops them to 0.
 func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {

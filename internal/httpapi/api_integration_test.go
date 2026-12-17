@@ -130,15 +130,21 @@ func participant(t *testing.T, c client, id string) map[string]any {
 	return nil
 }
 
+func chatGoal(t *testing.T, c client, content string) map[string]any {
+	t.Helper()
+	conv := c.do("POST", "/api/conversations", map[string]any{}, 201)
+	return c.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
+		map[string]string{"content": content}, 200)["created_goals"].([]any)[0].(map[string]any)
+}
+
 func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 	srv := newServer(t)
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 	bob := signIn(t, srv.URL, "Bob "+rand.Text())
 	annID := ann.do("GET", "/api/me", nil, 200)["id"].(string)
 
-	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
-	chatGoal := ann.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
-		map[string]string{"content": "I want to read 3 books"}, 200)["created_goals"].([]any)[0].(map[string]any)
+	books := chatGoal(t, ann, "I want to read 3 books")
+	run := chatGoal(t, ann, "I want to run 5 km")
 	handGoal := ann.do("POST", "/api/goals", map[string]string{"title": "Secret plan", "description": "private"}, 201)
 	if handGoal["points"] != float64(0) {
 		t.Fatalf("a goal added by hand must earn nothing: %v", handGoal)
@@ -149,28 +155,28 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 		t.Fatalf("Ann before: %v", p)
 	}
 
-	done := ann.do("PATCH", "/api/goals/"+chatGoal["id"].(string), map[string]string{"status": "done"}, 200)
+	done := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "done"}, 200)
 	if done["completed_at"] == nil {
 		t.Fatalf("done goal has no completed_at: %v", done)
 	}
 	ann.do("PATCH", "/api/goals/"+handGoal["id"].(string), map[string]string{"status": "done"}, 200)
 
 	p = participant(t, bob, annID)
-	if p == nil || p["points"] != float64(10) || p["completed"] != float64(2) {
+	if p == nil || p["points"] != float64(10) || p["completed"] != float64(1) || p["active"] != float64(1) {
 		t.Fatalf("Ann after: %v", p)
 	}
 	card := bob.do("GET", "/api/rating/"+annID, nil, 200)
 	achievements := card["achievements"].([]any)
-	if len(achievements) != 2 {
+	// Only the done, scored goal: not the active one, not the one added by hand.
+	if len(achievements) != 1 || achievements[0].(map[string]any)["id"] != books["id"] {
 		t.Fatalf("Ann's achievements: %v", card)
 	}
-	for _, a := range achievements {
-		if _, leaked := a.(map[string]any)["description"]; leaked {
-			t.Fatalf("an achievement leaks its description: %v", a)
-		}
+	if _, leaked := achievements[0].(map[string]any)["description"]; leaked {
+		t.Fatalf("an achievement leaks its description: %v", achievements[0])
 	}
+	_ = run
 
-	reopened := ann.do("PATCH", "/api/goals/"+chatGoal["id"].(string), map[string]string{"status": "active"}, 200)
+	reopened := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "active"}, 200)
 	if reopened["completed_at"] != nil {
 		t.Fatalf("reopened goal keeps completed_at: %v", reopened)
 	}
@@ -179,6 +185,40 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 	}
 
 	bob.do("GET", "/api/rating/"+uuid.NewString(), nil, 404)
+}
+
+func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	g := chatGoal(t, ann, "I want to run a marathon")
+	id := g["id"].(string)
+
+	kept := ann.do("PATCH", "/api/goals/"+id, map[string]any{"category": "Sport", "status": "done", "title": g["title"]}, 200)
+	if kept["points"] != float64(10) {
+		t.Fatalf("category, status or an unchanged title must keep the points: %v", kept)
+	}
+	if got := ann.do("PATCH", "/api/goals/"+id, map[string]string{"title": "Walk to the shop"}, 200); got["points"] != float64(0) {
+		t.Fatalf("a new title must drop the points: %v", got)
+	}
+	for _, patch := range []map[string]any{{"description": "easier"}, {"target_date": "2030-01-01"}} {
+		g := chatGoal(t, ann, "I want to swim 1 km")
+		if got := ann.do("PATCH", "/api/goals/"+g["id"].(string), patch, 200); got["points"] != float64(0) {
+			t.Fatalf("%v must drop the points: %v", patch, got)
+		}
+	}
+}
+
+func TestCategoriesIgnoreCase(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	ann.do("POST", "/api/goals", map[string]string{"title": "a", "category": "Health"}, 201)
+	ann.do("POST", "/api/goals", map[string]string{"title": "b", "category": "health"}, 201)
+	ann.do("POST", "/api/goals", map[string]string{"title": "c", "category": "Career"}, 201)
+	cats := ann.do("GET", "/api/categories", nil, 200)["categories"].([]any)
+	if len(cats) != 2 || cats[0] != "Career" || cats[1] != "Health" {
+		t.Fatalf("categories: %v", cats)
+	}
+	ann.do("POST", "/api/shares", map[string]any{}, 400)
 }
 
 func TestUsersCannotTouchEachOthersData(t *testing.T) {

@@ -36,14 +36,26 @@ WHERE owner_id = $1
   AND (sqlc.narg(category)::text IS NULL OR lower(category) = lower(sqlc.narg(category)))
 ORDER BY created_at DESC;
 
+-- One spelling per category, ignoring case, as the filter does.
 -- name: ListCategories :many
-SELECT DISTINCT category FROM goals WHERE owner_id = $1 AND category <> '' ORDER BY category;
+SELECT category FROM (
+    SELECT DISTINCT ON (lower(category)) category FROM goals
+    WHERE owner_id = $1 AND category <> ''
+    ORDER BY lower(category), created_at
+) c ORDER BY lower(category);
 
 -- name: GetGoal :one
 SELECT * FROM goals WHERE id = $1 AND owner_id = $2;
 
+-- Changing what a scored goal asks for (title, description, deadline) drops
+-- its points: they were given for the goal as the coach checked it.
 -- name: UpdateGoal :one
 UPDATE goals SET
+    points       = CASE WHEN
+        coalesce(sqlc.narg(title)::text <> title, false) OR
+        coalesce(sqlc.narg(description)::text <> description, false) OR
+        (sqlc.arg(set_target_date)::bool AND sqlc.narg(target_date)::date IS DISTINCT FROM target_date)
+        THEN 0 ELSE points END,
     title        = coalesce(sqlc.narg(title), title),
     description  = coalesce(sqlc.narg(description), description),
     category     = coalesce(sqlc.narg(category), category),
@@ -75,17 +87,18 @@ SELECT * FROM goals WHERE id = $1;
 -- name: SetConversationTitleIfEmpty :exec
 UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 
--- Rating: every participant with at least one goal, by points earned on done goals.
+-- Rating: every participant with a scored goal, by points earned on done goals.
+-- Goals added by hand (0 points) stay private and do not count.
 -- name: ListRating :many
 SELECT u.id, u.display_name,
        coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE g.status = 'done')::int AS completed,
        count(*) FILTER (WHERE g.status = 'active')::int AS active
-FROM users u JOIN goals g ON g.owner_id = u.id
+FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
 GROUP BY u.id, u.display_name
 ORDER BY points DESC, completed DESC, u.display_name, u.id;
 
 -- name: ListAchievements :many
 SELECT id, title, category, points, completed_at FROM goals
-WHERE owner_id = $1 AND status = 'done'
+WHERE owner_id = $1 AND status = 'done' AND points > 0
 ORDER BY completed_at DESC NULLS LAST, created_at DESC;

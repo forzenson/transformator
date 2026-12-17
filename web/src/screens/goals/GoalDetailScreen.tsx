@@ -52,8 +52,19 @@ function GoalEditor({ goal }: { goal: Goal }) {
     targetDate !== (goal.target_date ?? '') ||
     category.trim() !== goal.category
 
+  const changesAsk =
+    title.trim() !== goal.title || description !== goal.description || targetDate !== (goal.target_date ?? '')
+
   function onSave(e: FormEvent) {
     e.preventDefault()
+    if (
+      goal.points > 0 &&
+      changesAsk &&
+      !window.confirm(
+        `Changing the title, description or date drops this goal's ${goal.points} points to 0. To keep points, set a new goal with the coach. Save anyway?`,
+      )
+    )
+      return
     update.mutate({ title: title.trim(), description, target_date: targetDate || null, category: category.trim() })
   }
 

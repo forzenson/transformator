@@ -21,13 +21,17 @@ func newShareToken() string {
 // Anyone with the link sees it until the owner revokes it.
 func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		GoalID uuid.UUID `json:"goal_id"`
+		GoalID *uuid.UUID `json:"goal_id"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
+	if in.GoalID == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "goal_id is required")
+		return
+	}
 	ctx := r.Context()
-	if _, err := s.q.GetGoal(ctx, db.GetGoalParams{ID: in.GoalID, OwnerID: u.ID}); err != nil {
+	if _, err := s.q.GetGoal(ctx, db.GetGoalParams{ID: *in.GoalID, OwnerID: u.ID}); err != nil {
 		if isNotFound(err) {
 			writeError(w, http.StatusNotFound, "not_found", "no such goal")
 		} else {
@@ -36,7 +40,7 @@ func (s *Server) createShare(w http.ResponseWriter, r *http.Request, u db.User) 
 		return
 	}
 	sh, err := s.q.CreateShare(ctx, db.CreateShareParams{
-		Token: newShareToken(), OwnerID: u.ID, GoalID: in.GoalID,
+		Token: newShareToken(), OwnerID: u.ID, GoalID: *in.GoalID,
 	})
 	if err != nil {
 		internalError(w, r, err)

@@ -281,7 +281,7 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 
 const listAchievements = `-- name: ListAchievements :many
 SELECT id, title, category, points, completed_at FROM goals
-WHERE owner_id = $1 AND status = 'done'
+WHERE owner_id = $1 AND status = 'done' AND points > 0
 ORDER BY completed_at DESC NULLS LAST, created_at DESC
 `
 
@@ -320,9 +320,14 @@ func (q *Queries) ListAchievements(ctx context.Context, ownerID uuid.UUID) ([]Li
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT DISTINCT category FROM goals WHERE owner_id = $1 AND category <> '' ORDER BY category
+SELECT category FROM (
+    SELECT DISTINCT ON (lower(category)) category FROM goals
+    WHERE owner_id = $1 AND category <> ''
+    ORDER BY lower(category), created_at
+) c ORDER BY lower(category)
 `
 
+// One spelling per category, ignoring case, as the filter does.
 func (q *Queries) ListCategories(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listCategories, ownerID)
 	if err != nil {
@@ -452,7 +457,7 @@ SELECT u.id, u.display_name,
        coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE g.status = 'done')::int AS completed,
        count(*) FILTER (WHERE g.status = 'active')::int AS active
-FROM users u JOIN goals g ON g.owner_id = u.id
+FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
 GROUP BY u.id, u.display_name
 ORDER BY points DESC, completed DESC, u.display_name, u.id
 `
@@ -465,7 +470,8 @@ type ListRatingRow struct {
 	Active      int32     `json:"active"`
 }
 
-// Rating: every participant with at least one goal, by points earned on done goals.
+// Rating: every participant with a scored goal, by points earned on done goals.
+// Goals added by hand (0 points) stay private and do not count.
 func (q *Queries) ListRating(ctx context.Context) ([]ListRatingRow, error) {
 	rows, err := q.db.Query(ctx, listRating)
 	if err != nil {
@@ -525,15 +531,20 @@ func (q *Queries) SetConversationTitleIfEmpty(ctx context.Context, arg SetConver
 
 const updateGoal = `-- name: UpdateGoal :one
 UPDATE goals SET
+    points       = CASE WHEN
+        coalesce($1::text <> title, false) OR
+        coalesce($2::text <> description, false) OR
+        ($3::bool AND $4::date IS DISTINCT FROM target_date)
+        THEN 0 ELSE points END,
     title        = coalesce($1, title),
     description  = coalesce($2, description),
-    category     = coalesce($3, category),
-    status       = coalesce($4, status),
+    category     = coalesce($5, category),
+    status       = coalesce($6, status),
     completed_at = CASE
-        WHEN $4::text IS NULL THEN completed_at
-        WHEN $4::text = 'done' THEN coalesce(completed_at, now())
+        WHEN $6::text IS NULL THEN completed_at
+        WHEN $6::text = 'done' THEN coalesce(completed_at, now())
         ELSE NULL END,
-    target_date  = CASE WHEN $5::bool THEN $6::date ELSE target_date END,
+    target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
     updated_at   = now()
 WHERE id = $7 AND owner_id = $8
 RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
@@ -542,22 +553,24 @@ RETURNING id, owner_id, title, description, status, target_date, source_message_
 type UpdateGoalParams struct {
 	Title         *string    `json:"title"`
 	Description   *string    `json:"description"`
-	Category      *string    `json:"category"`
-	Status        *string    `json:"status"`
 	SetTargetDate bool       `json:"set_target_date"`
 	TargetDate    *time.Time `json:"target_date"`
+	Category      *string    `json:"category"`
+	Status        *string    `json:"status"`
 	ID            uuid.UUID  `json:"id"`
 	OwnerID       uuid.UUID  `json:"owner_id"`
 }
 
+// Changing what a scored goal asks for (title, description, deadline) drops
+// its points: they were given for the goal as the coach checked it.
 func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, updateGoal,
 		arg.Title,
 		arg.Description,
-		arg.Category,
-		arg.Status,
 		arg.SetTargetDate,
 		arg.TargetDate,
+		arg.Category,
+		arg.Status,
 		arg.ID,
 		arg.OwnerID,
 	)
