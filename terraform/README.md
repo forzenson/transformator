@@ -10,7 +10,7 @@ You need `gcloud` (signed in: `gcloud auth login && gcloud auth application-defa
 GCP project with billing. Terraform is pinned and installed by make into `bin/`.
 
 ```bash
-PROJECT=my-goal-tracker-project
+PROJECT=my-transformator-project
 gcloud config set project $PROJECT
 
 # 1. a bucket for the Terraform state (once)

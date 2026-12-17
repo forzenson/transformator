@@ -30,7 +30,7 @@ export function ProfileScreen() {
         <Button variant="secondary" onClick={signOut}>
           Sign out
         </Button>
-        <p className="text-center text-xs text-slate-400">Goal Tracker v{__APP_VERSION__}</p>
+        <p className="text-center text-xs text-slate-400">TRANSFORMATOR v{__APP_VERSION__}</p>
       </div>
     </>
   )

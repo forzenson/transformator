@@ -35,7 +35,7 @@ export function SignInScreen() {
     <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-8 bg-white px-6 py-[calc(2rem+env(safe-area-inset-top))]">
       <div className="text-center">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 size-16" />
-        <h1 className="text-2xl font-bold">Goal Tracker</h1>
+        <h1 className="text-2xl font-bold">TRANSFORMATOR</h1>
         <p className="mt-1 text-sm text-slate-500">Talk it through. Leave with goals.</p>
       </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">

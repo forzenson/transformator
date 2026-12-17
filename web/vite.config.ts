@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Goal Tracker',
-        short_name: 'Goals',
+        name: 'TRANSFORMATOR',
+        short_name: 'TRANSFORMATOR',
         description: 'Chat with an assistant that turns the conversation into goals.',
         start_url: '/',
         scope: '/',

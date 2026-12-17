@@ -9,10 +9,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/yatsinaba/goal-tracker/internal/ai"
-	"github.com/yatsinaba/goal-tracker/internal/config"
-	"github.com/yatsinaba/goal-tracker/internal/httpapi"
-	"github.com/yatsinaba/goal-tracker/internal/store"
+	"github.com/forzenson/transformator/internal/ai"
+	"github.com/forzenson/transformator/internal/config"
+	"github.com/forzenson/transformator/internal/httpapi"
+	"github.com/forzenson/transformator/internal/store"
 )
 
 // These tests run against a real Postgres: `make test-integration`.

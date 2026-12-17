@@ -12,7 +12,7 @@ variable "region" {
 variable "github_repo" {
   description = "owner/name of the GitHub repo whose Actions may deploy (Workload Identity Federation)."
   type        = string
-  default     = "yatsinaba/goal-tracker"
+  default     = "forzenson/transformator"
 }
 
 variable "image" {

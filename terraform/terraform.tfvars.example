@@ -1,4 +1,4 @@
-project_id = "my-goal-tracker-project"
+project_id = "my-transformator-project"
 region     = "europe-west1"
-# github_repo     = "yatsinaba/goal-tracker"
+# github_repo     = "forzenson/transformator"
 # public_base_url = "https://goals.example.com"

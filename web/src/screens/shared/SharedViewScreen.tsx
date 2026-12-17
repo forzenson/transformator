@@ -15,7 +15,7 @@ export function SharedViewScreen() {
     <div className="mx-auto flex min-h-full max-w-md flex-col bg-slate-50">
       <header className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <img src="/favicon.svg" alt="" className="size-6" />
-        <span className="font-semibold">Goal Tracker</span>
+        <span className="font-semibold">TRANSFORMATOR</span>
         <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Read-only</span>
       </header>
       <main className="flex-1 p-4">

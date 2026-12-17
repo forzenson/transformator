@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/yatsinaba/goal-tracker/internal/db"
+	"github.com/forzenson/transformator/internal/db"
 )
 
 func newShareToken() string {
