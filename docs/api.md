@@ -44,7 +44,10 @@ type Participant = {          // a row of the Rating; ties share a rank
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }
-type Achievement = { id: string; title: string; category: string; points: number; completed_at: string | null }
+type Achievement = {
+  id: string; title: string; category: string; points: number; completed_at: string | null
+  reactions: { up: number; poop: number; mine: '' | 'up' | 'poop' }  // others' reactions; never change points
+}
 type Conversation = { id: string; title: string; created_at: string }
 type Message = { id: string; role: 'user' | 'assistant'; content: string; created_at: string }
 ```
@@ -75,6 +78,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
 | GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first (none for others when `goals_private`); 404 for a user with no scored goals |
+| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own, a private participant's, or one not done and scored (taking back always works) |
 | POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
 | DELETE | `/api/shares/{token}` | | 204 (revoked) |
 | GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |

@@ -91,6 +91,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/rating", auth(s.listRating))
 	mux.Handle("GET /api/rating/{id}", auth(s.getParticipant))
+	mux.Handle("PUT /api/achievements/{id}/reaction", auth(s.setReaction))
 
 	mux.Handle("POST /api/shares", auth(s.createShare))
 	mux.Handle("DELETE /api/shares/{token}", auth(s.revokeShare))

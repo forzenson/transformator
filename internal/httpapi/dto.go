@@ -82,6 +82,14 @@ type Achievement struct {
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
+	Reactions   Reactions  `json:"reactions"`
+}
+
+// Reactions to an achievement: counts, and the viewer's own (” | up | poop).
+type Reactions struct {
+	Up   int32  `json:"up"`
+	Poop int32  `json:"poop"`
+	Mine string `json:"mine"`
 }
 
 type Conversation struct {

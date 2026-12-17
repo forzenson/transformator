@@ -88,7 +88,9 @@ target date / category with Save changes, Share read-only link, Delete
 points of their done goals (medals for the top three, ties share a place, the
 signed-in user highlighted). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with place, points, goals in progress (count only) and
-their finished achievements (hidden from others when the participant made them private).
+their finished achievements (hidden from others when the participant made them private),
+each with 👍 big up and 💩 counts; on someone else's achievement a tap gives,
+switches or takes back your reaction (`ReactionBar`, `useReact`).
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`).

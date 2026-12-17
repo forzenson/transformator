@@ -46,6 +46,13 @@ type Message struct {
 	CreatedAt      time.Time `json:"created_at"`
 }
 
+type Reaction struct {
+	GoalID    uuid.UUID `json:"goal_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Kind      string    `json:"kind"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Session struct {
 	TokenHash []byte    `json:"token_hash"`
 	UserID    uuid.UUID `json:"user_id"`
