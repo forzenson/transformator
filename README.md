@@ -76,6 +76,7 @@ Or run the parts separately: `make db`, `make api`, `make web`.
 | `GARMIN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`); encrypts participants' Garmin keys. Changing it makes saved keys unreadable |
 | `GARMIN_API_URL` | Optional; the Garmin Personal API base URL (default `https://personal.connectapi.garmin.com`), for tests |
 | `MIGRATE_ON_START` | apply migrations when the API starts |
+| `TRANSLATE_GOALS` | one-off (#23): `dry` logs goals with Cyrillic put into English by Claude, `apply` also writes them (points, status and dates stay); remove it afterwards |
 | `AI_PROVIDER` | `claude` (needs `ANTHROPIC_API_KEY`) or `fake` (default) |
 | `ANTHROPIC_API_KEY` | Anthropic API key, for `AI_PROVIDER=claude` |
 | `AI_MODEL` | Claude model; default `claude-sonnet-5-5` |

@@ -772,6 +772,47 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, e
 	return items, nil
 }
 
+const listGoalsToTranslate = `-- name: ListGoalsToTranslate :many
+SELECT id, owner_id, title, description, category FROM goals
+WHERE title ~ '[\u0400-\u04FF]' OR description ~ '[\u0400-\u04FF]' OR category ~ '[\u0400-\u04FF]'
+ORDER BY created_at
+`
+
+type ListGoalsToTranslateRow struct {
+	ID          uuid.UUID `json:"id"`
+	OwnerID     uuid.UUID `json:"owner_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Category    string    `json:"category"`
+}
+
+// Goals written before goals were kept in English (#23): any Cyrillic left.
+func (q *Queries) ListGoalsToTranslate(ctx context.Context) ([]ListGoalsToTranslateRow, error) {
+	rows, err := q.db.Query(ctx, listGoalsToTranslate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGoalsToTranslateRow
+	for rows.Next() {
+		var i ListGoalsToTranslateRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Title,
+			&i.Description,
+			&i.Category,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMessages = `-- name: ListMessages :many
 SELECT id, conversation_id, role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at
 `
@@ -1067,6 +1108,43 @@ func (q *Queries) SetGarminKey(ctx context.Context, arg SetGarminKeyParams) (Use
 		&i.GarminKeyRejectedAt,
 	)
 	return i, err
+}
+
+const translateGoal = `-- name: TranslateGoal :execrows
+UPDATE goals SET title = $1, description = $2,
+    category = $3, updated_at = now()
+WHERE id = $4 AND owner_id = $5
+  AND title = $6 AND description = $7 AND category = $8
+`
+
+type TranslateGoalParams struct {
+	NewTitle       string    `json:"new_title"`
+	NewDescription string    `json:"new_description"`
+	NewCategory    string    `json:"new_category"`
+	ID             uuid.UUID `json:"id"`
+	OwnerID        uuid.UUID `json:"owner_id"`
+	OldTitle       string    `json:"old_title"`
+	OldDescription string    `json:"old_description"`
+	OldCategory    string    `json:"old_category"`
+}
+
+// Writes a translation, only if the goal is as it was read. Points, status
+// and dates stay.
+func (q *Queries) TranslateGoal(ctx context.Context, arg TranslateGoalParams) (int64, error) {
+	result, err := q.db.Exec(ctx, translateGoal,
+		arg.NewTitle,
+		arg.NewDescription,
+		arg.NewCategory,
+		arg.ID,
+		arg.OwnerID,
+		arg.OldTitle,
+		arg.OldDescription,
+		arg.OldCategory,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateGoal = `-- name: UpdateGoal :one

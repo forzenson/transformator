@@ -216,3 +216,17 @@ LIMIT 50;
 
 -- name: DeleteMessage :exec
 DELETE FROM messages WHERE id = $1 AND conversation_id = $2;
+
+-- Goals written before goals were kept in English (#23): any Cyrillic left.
+-- name: ListGoalsToTranslate :many
+SELECT id, owner_id, title, description, category FROM goals
+WHERE title ~ '[\u0400-\u04FF]' OR description ~ '[\u0400-\u04FF]' OR category ~ '[\u0400-\u04FF]'
+ORDER BY created_at;
+
+-- Writes a translation, only if the goal is as it was read. Points, status
+-- and dates stay.
+-- name: TranslateGoal :execrows
+UPDATE goals SET title = sqlc.arg(new_title), description = sqlc.arg(new_description),
+    category = sqlc.arg(new_category), updated_at = now()
+WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id)
+  AND title = sqlc.arg(old_title) AND description = sqlc.arg(old_description) AND category = sqlc.arg(old_category);
