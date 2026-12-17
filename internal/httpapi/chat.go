@@ -152,6 +152,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 }
 
 // clampPoints keeps the model's points inside what the database accepts.
+// clampPoints keeps the contract's 10-100; anything below 10 scores nothing.
 func clampPoints(p int) int32 {
-	return int32(min(max(p, 0), 100))
+	if p < 10 {
+		return 0
+	}
+	return int32(min(p, 100))
 }

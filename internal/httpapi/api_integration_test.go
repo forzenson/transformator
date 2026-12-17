@@ -203,6 +203,19 @@ func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
 	if got := ann.do("PATCH", "/api/goals/"+id, map[string]string{"title": "Walk to the shop"}, 200); got["points"] != float64(0) {
 		t.Fatalf("a new title must drop the points: %v", got)
 	}
+	// A status-only change keeps the points of a goal with a date.
+	dated := chatGoal(t, ann, "I want to cycle 50 km")
+	pool, err := store.Open(context.Background(), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(context.Background(), "UPDATE goals SET target_date = '2030-06-01' WHERE id = $1", dated["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if got := ann.do("PATCH", "/api/goals/"+dated["id"].(string), map[string]string{"status": "done"}, 200); got["points"] != float64(10) {
+		t.Fatalf("a status change must keep the points of a dated goal: %v", got)
+	}
 	for _, patch := range []map[string]any{{"description": "easier"}, {"target_date": "2030-01-01"}} {
 		g := chatGoal(t, ann, "I want to swim 1 km")
 		if got := ann.do("PATCH", "/api/goals/"+g["id"].(string), patch, 200); got["points"] != float64(0) {

@@ -42,18 +42,20 @@ function GoalEditor({ goal }: { goal: Goal }) {
   const remove = useDeleteGoal(goal.id)
   const navigate = useNavigate()
   const [title, setTitle] = useState(goal.title)
-  const [description, setDescription] = useState(goal.description)
+  // A textarea turns \r\n into \n; compare like with like.
+  const savedDescription = goal.description.replace(/\r\n/g, '\n')
+  const [description, setDescription] = useState(savedDescription)
   const [targetDate, setTargetDate] = useState(goal.target_date ?? '')
   const [category, setCategory] = useState(goal.category)
 
   const dirty =
     title.trim() !== goal.title ||
-    description !== goal.description ||
+    description !== savedDescription ||
     targetDate !== (goal.target_date ?? '') ||
     category.trim() !== goal.category
 
   const changesAsk =
-    title.trim() !== goal.title || description !== goal.description || targetDate !== (goal.target_date ?? '')
+    title.trim() !== goal.title || description !== savedDescription || targetDate !== (goal.target_date ?? '')
 
   function onSave(e: FormEvent) {
     e.preventDefault()
