@@ -49,9 +49,9 @@ export function ConversationScreen() {
           <button
             type="button"
             aria-label="Delete chat"
-            disabled={remove.isPending}
+            disabled={remove.isPending || send.isPending}
             onClick={onDelete}
-            className="rounded-lg px-2 py-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+            className="min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
           >
             🗑
           </button>

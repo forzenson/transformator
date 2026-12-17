@@ -31,7 +31,8 @@ export function useDeleteConversation() {
     mutationFn: (id: string) => request<void>(`/api/conversations/${id}`, { method: 'DELETE' }),
     onSuccess: (_, id) => {
       qc.setQueryData<Conversation[]>(keys.conversations, (old) => old?.filter((c) => c.id !== id))
-      qc.removeQueries({ queryKey: keys.messages(id) })
+      // The thread may still be on screen until it navigates away; its
+      // messages are left to the cache's own clean-up so it does not refetch.
       qc.removeQueries({ queryKey: keys.createdGoals(id) })
     },
   })

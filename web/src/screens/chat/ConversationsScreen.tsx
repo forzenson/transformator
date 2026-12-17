@@ -46,7 +46,7 @@ export function ConversationsScreen() {
                   aria-label={`Delete chat ${c.title || 'New chat'}`}
                   disabled={remove.isPending}
                   onClick={() => confirmDelete(c) && remove.mutate(c.id)}
-                  className="mr-2 rounded-lg px-3 py-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  className="mr-2 min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                 >
                   🗑
                 </button>
