@@ -27,5 +27,5 @@ export function plural(n: number, one: string, many = one + 's'): string {
 export const statusLabel: Record<GoalStatus, string> = {
   active: 'Active',
   done: 'Done',
-  archived: 'Archived',
+  abandoned: 'Abandoned',
 }

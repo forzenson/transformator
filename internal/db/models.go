@@ -46,6 +46,14 @@ type Message struct {
 	CreatedAt      time.Time `json:"created_at"`
 }
 
+type Proof struct {
+	GoalID    uuid.UUID `json:"goal_id"`
+	Text      string    `json:"text"`
+	Photo     []byte    `json:"photo"`
+	PhotoType string    `json:"photo_type"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Reaction struct {
 	GoalID    uuid.UUID `json:"goal_id"`
 	UserID    uuid.UUID `json:"user_id"`

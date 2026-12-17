@@ -5,6 +5,7 @@ import { useParticipant, useReact } from '../../api/hooks/rating'
 import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
+import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { formatDay, plural } from '../../lib/format'
@@ -69,6 +70,11 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
               <p className="mt-1 text-xs text-slate-500">
                 {[a.category, a.completed_at ? formatDay(a.completed_at) : ''].filter(Boolean).join(' · ')}
               </p>
+              {a.proof ? (
+                <div className="mt-3">
+                  <ProofView goalId={a.id} proof={a.proof} tapToLoad />
+                </div>
+              ) : null}
               <ReactionBar ownerId={p.id} achievement={a} />
             </li>
           ))}

@@ -34,3 +34,29 @@ export async function squareJpeg(file: File): Promise<Blob> {
     bitmap.close()
   }
 }
+
+/** Longest side of a proof photo the app uploads. */
+export const PROOF_SIDE = 1280
+
+/** scaledJpeg shrinks an image file to PROOF_SIDE on its longest side, as a JPEG under 1 MB. */
+export async function scaledJpeg(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, PROOF_SIDE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('This browser cannot resize pictures.')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.85, 0.7, 0.5]) {
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+      if (blob && blob.size <= 1024 * 1024) return blob
+    }
+    throw new Error('This picture is too large.')
+  } finally {
+    bitmap.close()
+  }
+}

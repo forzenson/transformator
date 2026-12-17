@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { request } from '../client'
+import { isApiError, request, requestBlob } from '../client'
 import { keys } from '../keys'
 import type { CreateGoalInput, Goal, UpdateGoalInput } from '../types'
 
@@ -33,6 +33,14 @@ function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.rating })
 }
 
+// 409: the goal was finished elsewhere (another device); show it as it is.
+function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
+  if (isApiError(e, 409)) {
+    void qc.invalidateQueries({ queryKey: keys.goal(id), exact: true })
+    refreshLists(qc)
+  }
+}
+
 export function useCreateGoal() {
   const qc = useQueryClient()
   return useMutation({
@@ -54,6 +62,7 @@ export function useUpdateGoal(id: string) {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
+    onError: (e) => reloadIfFinished(qc, id, e),
   })
 }
 
@@ -65,5 +74,47 @@ export function useDeleteGoal(id: string) {
       qc.removeQueries({ queryKey: keys.goal(id), exact: true })
       refreshLists(qc)
     },
+  })
+}
+
+/** Marks an active goal done with its proof: text, and maybe a photo. */
+export function useCompleteGoal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ text, photo }: { text: string; photo: Blob | null }) => {
+      const form = new FormData()
+      form.set('text', text)
+      if (photo) form.set('photo', photo, 'proof.jpg')
+      return request<Goal>(`/api/goals/${id}/complete`, { method: 'POST', form })
+    },
+    onSuccess: (g) => {
+      qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+    onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** Gives up an active goal: no points, and no way back. */
+export function useAbandonGoal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<Goal>(`/api/goals/${id}/abandon`, { method: 'POST' }),
+    onSuccess: (g) => {
+      qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+    onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** A proof photo (it needs the token, so <img> cannot load it itself). */
+export function useProofPhoto(goalId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.goal(goalId), 'proof-photo'],
+    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo`, signal),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
   })
 }

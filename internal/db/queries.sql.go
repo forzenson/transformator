@@ -12,6 +12,37 @@ import (
 	"github.com/google/uuid"
 )
 
+const abandonGoal = `-- name: AbandonGoal :one
+UPDATE goals SET status = 'abandoned', updated_at = now()
+WHERE id = $1 AND owner_id = $2 AND status = 'active'
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+`
+
+type AbandonGoalParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+func (q *Queries) AbandonGoal(ctx context.Context, arg AbandonGoalParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, abandonGoal, arg.ID, arg.OwnerID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.TargetDate,
+		&i.SourceMessageID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
+	)
+	return i, err
+}
+
 const clearGarminKey = `-- name: ClearGarminKey :one
 UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL, garmin_key_rejected_at = NULL
 WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
@@ -40,6 +71,38 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+	)
+	return i, err
+}
+
+const completeGoal = `-- name: CompleteGoal :one
+UPDATE goals SET status = 'done', completed_at = now(), updated_at = now()
+WHERE id = $1 AND owner_id = $2 AND status = 'active'
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+`
+
+type CompleteGoalParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+// Statuses move one way: active to done or to abandoned, and then stay.
+func (q *Queries) CompleteGoal(ctx context.Context, arg CompleteGoalParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, completeGoal, arg.ID, arg.OwnerID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.TargetDate,
+		&i.SourceMessageID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
 	)
 	return i, err
 }
@@ -388,6 +451,54 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 	return i, err
 }
 
+const getProof = `-- name: GetProof :one
+SELECT p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals g ON g.id = p.goal_id
+WHERE p.goal_id = $1 AND g.owner_id = $2
+`
+
+type GetProofParams struct {
+	GoalID  uuid.UUID `json:"goal_id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+type GetProofRow struct {
+	Text     string `json:"text"`
+	HasPhoto bool   `json:"has_photo"`
+}
+
+// The owner's own proof, for their goal.
+func (q *Queries) GetProof(ctx context.Context, arg GetProofParams) (GetProofRow, error) {
+	row := q.db.QueryRow(ctx, getProof, arg.GoalID, arg.OwnerID)
+	var i GetProofRow
+	err := row.Scan(&i.Text, &i.HasPhoto)
+	return i, err
+}
+
+const getProofPhoto = `-- name: GetProofPhoto :one
+SELECT p.photo, p.photo_type FROM proofs p
+JOIN goals g ON g.id = p.goal_id JOIN users u ON u.id = g.owner_id
+WHERE p.goal_id = $1 AND p.photo IS NOT NULL
+  AND (g.owner_id = $2 OR (u.goals_public AND g.status = 'done' AND g.points > 0))
+`
+
+type GetProofPhotoParams struct {
+	GoalID uuid.UUID `json:"goal_id"`
+	Viewer uuid.UUID `json:"viewer"`
+}
+
+type GetProofPhotoRow struct {
+	Photo     []byte `json:"photo"`
+	PhotoType string `json:"photo_type"`
+}
+
+// A proof photo, for its owner or, when it shows in the Rating, anyone.
+func (q *Queries) GetProofPhoto(ctx context.Context, arg GetProofPhotoParams) (GetProofPhotoRow, error) {
+	row := q.db.QueryRow(ctx, getProofPhoto, arg.GoalID, arg.Viewer)
+	var i GetProofPhotoRow
+	err := row.Scan(&i.Photo, &i.PhotoType)
+	return i, err
+}
+
 const getReactable = `-- name: GetReactable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
 WHERE g.id = $1 AND g.status = 'done' AND g.points > 0
@@ -471,14 +582,36 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const insertProof = `-- name: InsertProof :exec
+INSERT INTO proofs (goal_id, text, photo, photo_type) VALUES ($1, $2, $3, $4)
+`
+
+type InsertProofParams struct {
+	GoalID    uuid.UUID `json:"goal_id"`
+	Text      string    `json:"text"`
+	Photo     []byte    `json:"photo"`
+	PhotoType string    `json:"photo_type"`
+}
+
+func (q *Queries) InsertProof(ctx context.Context, arg InsertProofParams) error {
+	_, err := q.db.Exec(ctx, insertProof,
+		arg.GoalID,
+		arg.Text,
+		arg.Photo,
+		arg.PhotoType,
+	)
+	return err
+}
+
 const listAchievements = `-- name: ListAchievements :many
 SELECT g.id, g.title, g.category, g.points, g.completed_at,
+       coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        count(r.user_id) FILTER (WHERE r.kind = 'up')::int   AS ups,
        count(r.user_id) FILTER (WHERE r.kind = 'poop')::int AS poops,
        coalesce(max(r.kind) FILTER (WHERE r.user_id = $1), '')::text AS mine
-FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id
+FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id LEFT JOIN proofs p ON p.goal_id = g.id
 WHERE g.owner_id = $2 AND g.status = 'done' AND g.points > 0
-GROUP BY g.id
+GROUP BY g.id, p.goal_id
 ORDER BY g.completed_at DESC NULLS LAST, g.created_at DESC
 `
 
@@ -493,6 +626,8 @@ type ListAchievementsRow struct {
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
+	ProofText   string     `json:"proof_text"`
+	ProofPhoto  bool       `json:"proof_photo"`
 	Ups         int32      `json:"ups"`
 	Poops       int32      `json:"poops"`
 	Mine        string     `json:"mine"`
@@ -514,6 +649,8 @@ func (q *Queries) ListAchievements(ctx context.Context, arg ListAchievementsPara
 			&i.Category,
 			&i.Points,
 			&i.CompletedAt,
+			&i.ProofText,
+			&i.ProofPhoto,
 			&i.Ups,
 			&i.Poops,
 			&i.Mine,
@@ -938,14 +1075,9 @@ UPDATE goals SET
     title        = coalesce($1, title),
     description  = coalesce($2, description),
     category     = coalesce($5, category),
-    status       = coalesce($6, status),
-    completed_at = CASE
-        WHEN $6::text IS NULL THEN completed_at
-        WHEN $6::text = 'done' THEN coalesce(completed_at, now())
-        ELSE NULL END,
     target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
     updated_at   = now()
-WHERE id = $7 AND owner_id = $8
+WHERE id = $6 AND owner_id = $7 AND status = 'active'
 RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
 `
 
@@ -955,7 +1087,6 @@ type UpdateGoalParams struct {
 	SetTargetDate bool       `json:"set_target_date"`
 	TargetDate    *time.Time `json:"target_date"`
 	Category      *string    `json:"category"`
-	Status        *string    `json:"status"`
 	ID            uuid.UUID  `json:"id"`
 	OwnerID       uuid.UUID  `json:"owner_id"`
 }
@@ -969,7 +1100,6 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		arg.SetTargetDate,
 		arg.TargetDate,
 		arg.Category,
-		arg.Status,
 		arg.ID,
 		arg.OwnerID,
 	)

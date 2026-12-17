@@ -5,7 +5,7 @@ import { statusLabel } from '../lib/format'
 const styles: Record<GoalStatus, string> = {
   active: 'bg-blue-50 text-blue-700',
   done: 'bg-emerald-50 text-emerald-700',
-  archived: 'bg-slate-100 text-slate-600',
+  abandoned: 'bg-slate-100 text-slate-600',
 }
 
 

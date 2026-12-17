@@ -31,12 +31,14 @@ type User = {
 type Goal = {
   id: string; category: string  // '' when none
   title: string; description: string
-  status: 'active' | 'done' | 'archived'; target_date: string | null
+  status: 'active' | 'done' | 'abandoned'; target_date: string | null  // one way: active → done or abandoned, then fixed
   points: number              // 0–100, set by the assistant; 0 for goals added by hand
-  completed_at: string | null // set when status becomes done, cleared when it leaves done
+  completed_at: string | null // set when the goal is done
   from_chat: boolean          // created by the assistant
   created_at: string; updated_at: string
+  proof?: Proof               // GET /api/goals/{id} of a done goal
 }
+type Proof = { text: string; has_photo: boolean }  // photo at GET /api/goals/{id}/proof/photo
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   avatar_url: string          // as in User
@@ -47,6 +49,7 @@ type Participant = {          // a row of the Rating; ties share a rank
 type Achievement = {
   id: string; title: string; category: string; points: number; completed_at: string | null
   reactions: { up: number; poop: number; mine: '' | 'up' | 'poop' }  // others' reactions; never change points
+  proof: Proof | null         // null for goals finished before proofs
 }
 type Conversation = { id: string; title: string; created_at: string }
 type Message = { id: string; role: 'user' | 'assistant'; content: string; created_at: string }
@@ -74,7 +77,10 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
-| PATCH | `/api/goals/{id}` | any of `title, description, status, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 |
+| PATCH | `/api/goals/{id}` | any of `title, description, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0; `status` is refused (400); 409 `not_active` for a done or abandoned goal |
+| POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo |
+| POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points |
+| GET | `/api/goals/{id}/proof/photo` | | the photo; for its owner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
 | DELETE | `/api/goals/{id}` | | 204 |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |

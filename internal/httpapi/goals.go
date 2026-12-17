@@ -113,7 +113,18 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toGoal(g))
+	out := toGoal(g)
+	if g.Status == "done" {
+		pr, err := s.q.GetProof(r.Context(), db.GetProofParams{GoalID: id, OwnerID: u.ID})
+		if err != nil && !isNotFound(err) {
+			internalError(w, r, err)
+			return
+		}
+		if err == nil {
+			out.Proof = &Proof{Text: pr.Text, HasPhoto: pr.HasPhoto}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // updateGoal applies a partial update. For target_date an explicit null
@@ -148,11 +159,8 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		case "description":
 			err = json.Unmarshal(val, &p.Description)
 		case "status":
-			err = json.Unmarshal(val, &p.Status)
-			if err == nil && p.Status != nil && *p.Status != "active" && *p.Status != "done" && *p.Status != "archived" {
-				writeError(w, http.StatusBadRequest, "invalid", "status must be active, done or archived")
-				return
-			}
+			writeError(w, http.StatusBadRequest, "invalid", "status changes only through /complete or /abandon")
+			return
 		case "target_date":
 			var d *string
 			if err = json.Unmarshal(val, &d); err == nil {
@@ -184,7 +192,7 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	}
 	g, err := s.q.UpdateGoal(r.Context(), p)
 	if isNotFound(err) {
-		writeError(w, http.StatusNotFound, "not_found", "no such goal")
+		s.notActive(w, r, id, u)
 		return
 	}
 	if err != nil {
@@ -192,6 +200,20 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toGoal(g))
+}
+
+// notActive answers a change to a goal that is not the user's (404) or no
+// longer active (409: done and abandoned goals stay as they are).
+func (s *Server) notActive(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User) {
+	_, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, OwnerID: u.ID})
+	switch {
+	case isNotFound(err):
+		writeError(w, http.StatusNotFound, "not_found", "no such goal")
+	case err != nil:
+		internalError(w, r, err)
+	default:
+		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
+	}
 }
 
 func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request, u db.User) {

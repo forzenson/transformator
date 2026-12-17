@@ -13,7 +13,7 @@ type Filter = GoalStatus | 'all'
 const filters: { value: Filter; label: string }[] = [
   { value: 'active', label: 'Active' },
   { value: 'done', label: 'Done' },
-  { value: 'archived', label: 'Archived' },
+  { value: 'abandoned', label: 'Abandoned' },
   { value: 'all', label: 'All' },
 ]
 

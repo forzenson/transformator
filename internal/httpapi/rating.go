@@ -75,6 +75,9 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 		})
+		if a.ProofText != "" {
+			out[len(out)-1].Proof = &Proof{Text: a.ProofText, HasPhoto: a.ProofPhoto}
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
 }

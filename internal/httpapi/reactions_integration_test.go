@@ -29,7 +29,7 @@ func TestReactionsToAchievements(t *testing.T) {
 
 	// Not done yet: nothing to react to.
 	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
-	ann.do("PATCH", "/api/goals/"+g["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, g["id"].(string))
 
 	if got := bob.do("PUT", path, map[string]string{"kind": "up"}, 200); got["up"] != float64(1) || got["mine"] != "up" {
 		t.Fatalf("Bob's big up: %v", got)

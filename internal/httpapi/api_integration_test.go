@@ -206,11 +206,11 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 		t.Fatalf("Ann before: %v", p)
 	}
 
-	done := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "done"}, 200)
+	done := complete(t, ann, books["id"].(string))
 	if done["completed_at"] == nil {
 		t.Fatalf("done goal has no completed_at: %v", done)
 	}
-	ann.do("PATCH", "/api/goals/"+handGoal["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, handGoal["id"].(string))
 
 	p = participant(t, bob, annID)
 	if p == nil || p["points"] != float64(10) || p["completed"] != float64(1) || p["active"] != float64(1) {
@@ -227,12 +227,11 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 	}
 	_ = run
 
-	reopened := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "active"}, 200)
-	if reopened["completed_at"] != nil {
-		t.Fatalf("reopened goal keeps completed_at: %v", reopened)
-	}
-	if p = participant(t, bob, annID); p["points"] != float64(0) {
-		t.Fatalf("Ann after reopening: %v", p)
+	// A done goal cannot be reopened.
+	ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "active"}, 400)
+	ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"title": "x"}, 409)
+	if p = participant(t, bob, annID); p["points"] != float64(10) {
+		t.Fatalf("Ann after trying to reopen: %v", p)
 	}
 
 	bob.do("GET", "/api/rating/"+uuid.NewString(), nil, 404)
@@ -246,10 +245,10 @@ func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
 
 	// The web app sends title, description and date on every save.
 	kept := ann.do("PATCH", "/api/goals/"+id, map[string]any{
-		"category": "Sport", "status": "done", "title": g["title"], "description": g["description"], "target_date": g["target_date"],
+		"category": "Sport", "title": g["title"], "description": g["description"], "target_date": g["target_date"],
 	}, 200)
 	if kept["points"] != float64(10) {
-		t.Fatalf("category, status or an unchanged title must keep the points: %v", kept)
+		t.Fatalf("category or an unchanged title must keep the points: %v", kept)
 	}
 	if got := ann.do("PATCH", "/api/goals/"+id, map[string]string{"title": "Walk to the shop"}, 200); got["points"] != float64(0) {
 		t.Fatalf("a new title must drop the points: %v", got)
@@ -264,7 +263,7 @@ func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), "UPDATE goals SET target_date = '2030-06-01' WHERE id = $1", dated["id"]); err != nil {
 		t.Fatal(err)
 	}
-	if got := ann.do("PATCH", "/api/goals/"+dated["id"].(string), map[string]string{"status": "done"}, 200); got["points"] != float64(10) {
+	if got := complete(t, ann, dated["id"].(string)); got["points"] != float64(10) {
 		t.Fatalf("a status change must keep the points of a dated goal: %v", got)
 	}
 	for _, patch := range []map[string]any{{"description": "easier"}, {"target_date": "2030-01-01"}} {
@@ -352,7 +351,7 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	book := "read book " + rand.Text()
 	chatGoal(t, ann, "I want to "+book)
 	done := chatGoal(t, ann, "I want to run 5 km")
-	ann.do("PATCH", "/api/goals/"+done["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, done["id"].(string))
 	chatGoal(t, bob, "I want to swim 1 km")
 
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
