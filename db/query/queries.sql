@@ -42,7 +42,8 @@ DELETE FROM avatars WHERE user_id = $1;
 UPDATE users SET avatar_set_at = NULL WHERE id = $1 RETURNING *;
 
 -- name: GetAvatar :one
-SELECT content_type, data FROM avatars WHERE user_id = $1;
+SELECT a.content_type, a.data, u.avatar_set_at FROM avatars a JOIN users u ON u.id = a.user_id
+WHERE a.user_id = $1;
 
 -- name: SetGarminKey :one
 UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now()

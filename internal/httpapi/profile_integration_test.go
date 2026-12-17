@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/httpapi"
@@ -199,7 +200,8 @@ func TestAvatarUpload(t *testing.T) {
 	got, _ := io.ReadAll(res.Body)
 	res.Body.Close()
 	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !bytes.Equal(got, pngBytes) ||
-		res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		res.Header.Get("X-Content-Type-Options") != "nosniff" || res.Header.Get("Content-Security-Policy") != "default-src 'none'" ||
+		!strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Fatalf("avatar: %d %v %d bytes", res.StatusCode, res.Header, len(got))
 	}
 	// The Rating shows it to others.
@@ -208,6 +210,20 @@ func TestAvatarUpload(t *testing.T) {
 	if p := participant(t, bob, me["id"].(string)); p["avatar_url"] != url {
 		t.Fatalf("rating avatar: %v, want %s", p["avatar_url"], url)
 	}
+
+	// Only the current version is served: a new upload retires the old URL.
+	if r, _ := http.Get(srv.URL + url + "1"); r.StatusCode != 404 {
+		t.Fatalf("a made-up version served: %d", r.StatusCode)
+	}
+	time.Sleep(5 * time.Millisecond) // the version is in milliseconds
+	again := ann.body("PUT", "/api/me/avatar", "image/png", pngBytes, 200)["avatar_url"].(string)
+	if again == url {
+		t.Fatal("a new upload must change the URL")
+	}
+	if r, _ := http.Get(srv.URL + url); r.StatusCode != 404 {
+		t.Fatalf("old version still served: %d", r.StatusCode)
+	}
+	url = again
 
 	// Not a picture: refused, whatever the header says.
 	ann.body("PUT", "/api/me/avatar", "image/png", []byte("<svg onload=alert(1)>"), 400)

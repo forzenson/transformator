@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -109,8 +110,13 @@ const maxAvatarBytes = 512 << 10
 // header.
 func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, u db.User) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAvatarBytes))
-	if err != nil {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
 		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "the picture must be at most 512 KB")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_body", "could not read the picture")
 		return
 	}
 	ct := http.DetectContentType(data)
@@ -143,12 +149,23 @@ func (s *Server) setAvatar(w http.ResponseWriter, r *http.Request, u db.User) {
 
 // clearAvatar goes back to the Google photo (or the initial).
 func (s *Server) clearAvatar(w http.ResponseWriter, r *http.Request, u db.User) {
-	if err := s.q.DeleteAvatar(r.Context(), u.ID); err != nil {
+	tx, err := s.pool.Begin(r.Context())
+	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	user, err := s.q.MarkAvatarCleared(r.Context(), u.ID)
+	defer tx.Rollback(r.Context())
+	q := s.q.WithTx(tx)
+	if err := q.DeleteAvatar(r.Context(), u.ID); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	user, err := q.MarkAvatarCleared(r.Context(), u.ID)
 	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -168,6 +185,11 @@ func (s *Server) getAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		internalError(w, r, err)
+		return
+	}
+	// Only the current version: an old URL must not cache the new picture.
+	if a.AvatarSetAt == nil || r.PathValue("version") != strconv.FormatInt(a.AvatarSetAt.UnixMilli(), 10) {
+		writeError(w, http.StatusNotFound, "not_found", "no such picture")
 		return
 	}
 	w.Header().Set("Content-Type", a.ContentType)

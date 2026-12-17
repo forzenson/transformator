@@ -184,6 +184,7 @@ function ProfileForm({ user }: { user: User }) {
         All fields are optional. Your name and picture show in the Rating; the rest stays private and helps the coach
         set goals that fit you.
       </p>
+      {badNumber ? <p className="text-sm text-red-700">Height, weight and age take whole numbers.</p> : null}
       <Button type="submit" loading={update.isPending} disabled={!changed || !patch.display_name || badNumber}>
         Save
       </Button>

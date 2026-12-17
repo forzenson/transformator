@@ -256,18 +256,20 @@ func (q *Queries) GetActiveShare(ctx context.Context, token string) (Share, erro
 }
 
 const getAvatar = `-- name: GetAvatar :one
-SELECT content_type, data FROM avatars WHERE user_id = $1
+SELECT a.content_type, a.data, u.avatar_set_at FROM avatars a JOIN users u ON u.id = a.user_id
+WHERE a.user_id = $1
 `
 
 type GetAvatarRow struct {
-	ContentType string `json:"content_type"`
-	Data        []byte `json:"data"`
+	ContentType string     `json:"content_type"`
+	Data        []byte     `json:"data"`
+	AvatarSetAt *time.Time `json:"avatar_set_at"`
 }
 
 func (q *Queries) GetAvatar(ctx context.Context, userID uuid.UUID) (GetAvatarRow, error) {
 	row := q.db.QueryRow(ctx, getAvatar, userID)
 	var i GetAvatarRow
-	err := row.Scan(&i.ContentType, &i.Data)
+	err := row.Scan(&i.ContentType, &i.Data, &i.AvatarSetAt)
 	return i, err
 }
 
