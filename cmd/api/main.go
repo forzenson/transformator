@@ -16,6 +16,8 @@ import (
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
+	"github.com/forzenson/transformator/internal/db"
+	"github.com/forzenson/transformator/internal/goaltranslate"
 	"github.com/forzenson/transformator/internal/httpapi"
 	"github.com/forzenson/transformator/internal/store"
 )
@@ -53,6 +55,22 @@ func run() error {
 	provider, err := ai.New(cfg.AIProvider, cfg.AIModel)
 	if err != nil {
 		return err
+	}
+	// A one-off: TRANSLATE_GOALS=dry logs goals put into English, =apply
+	// also writes them (#23). It runs beside the server; remove the variable
+	// afterwards.
+	if mode := os.Getenv("TRANSLATE_GOALS"); mode == "dry" || mode == "apply" {
+		if c, ok := provider.(*ai.Claude); ok {
+			go func() {
+				tctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)
+				defer cancel()
+				if _, err := goaltranslate.Run(tctx, db.New(pool), c, mode == "apply"); err != nil {
+					slog.Error("translate goals", "err", err)
+				}
+			}()
+		} else {
+			slog.Warn("TRANSLATE_GOALS needs AI_PROVIDER=claude")
+		}
 	}
 
 	srv := &http.Server{
