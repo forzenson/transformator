@@ -87,10 +87,11 @@ function toApiError(status: number, data: unknown): ApiError {
   return new ApiError(status, 'http_' + status, `Request failed (${status})`)
 }
 
-/** Fetches an image that needs the token, as a blob URL for <img>. */
-export async function requestBlobURL(path: string, signal?: AbortSignal): Promise<string> {
+/** Fetches an image that needs the token; the caller makes and revokes its object URL. */
+export async function requestBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const token = getToken()
   const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal })
+  if (res.status === 401 && token) clearToken()
   if (!res.ok) throw new ApiError(res.status, 'not_found', 'Could not load the photo.')
-  return URL.createObjectURL(await res.blob())
+  return res.blob()
 }

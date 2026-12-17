@@ -1,5 +1,6 @@
 import { useProofPhoto } from '../api/hooks/goals'
 import type { Proof } from '../api/types'
+import { BlobImage } from './BlobImage'
 
 /** The proof of a finished goal: the participant's text and, when there is one, the photo. */
 export function ProofView({ goalId, proof }: { goalId: string; proof: Proof }) {
@@ -10,7 +11,7 @@ export function ProofView({ goalId, proof }: { goalId: string; proof: Proof }) {
       <p className="text-sm whitespace-pre-wrap text-slate-800">{proof.text}</p>
       {proof.has_photo ? (
         photo.data ? (
-          <img src={photo.data} alt="Proof" className="max-h-80 w-full rounded-lg object-contain" />
+          <BlobImage blob={photo.data} alt="Proof" className="max-h-80 w-full rounded-lg object-contain" />
         ) : photo.isError ? (
           <p className="text-xs text-slate-500">The photo could not be loaded.</p>
         ) : (

@@ -8,8 +8,7 @@ const styles: Record<GoalStatus, string> = {
   abandoned: 'bg-slate-100 text-slate-600',
 }
 
+
 export function StatusBadge({ status }: { status: GoalStatus }) {
-  return (
-    <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', styles[status])}>{statusLabel[status]}</span>
-  )
+  return <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', styles[status])}>{statusLabel[status]}</span>
 }

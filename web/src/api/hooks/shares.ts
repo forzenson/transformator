@@ -11,7 +11,8 @@ export function useCreateShare() {
 
 export function useRevokeShare() {
   return useMutation({
-    mutationFn: (token: string) => request<void>(`/api/shares/${encodeURIComponent(token)}`, { method: 'DELETE' }),
+    mutationFn: (token: string) =>
+      request<void>(`/api/shares/${encodeURIComponent(token)}`, { method: 'DELETE' }),
   })
 }
 

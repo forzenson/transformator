@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { request, requestBlobURL } from '../client'
+import { request, requestBlob } from '../client'
 import { keys } from '../keys'
 import type { CreateGoalInput, Goal, UpdateGoalInput } from '../types'
 
@@ -94,11 +94,11 @@ export function useAbandonGoal(id: string) {
   })
 }
 
-/** A proof photo as a blob URL (it needs the token). */
+/** A proof photo (it needs the token, so <img> cannot load it itself). */
 export function useProofPhoto(goalId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...keys.goal(goalId), 'proof-photo'],
-    queryFn: ({ signal }) => requestBlobURL(`/api/goals/${goalId}/proof/photo`, signal),
+    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo`, signal),
     enabled,
     staleTime: Infinity,
     gcTime: 10 * 60_000,

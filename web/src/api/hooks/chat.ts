@@ -7,7 +7,9 @@ export function useConversations() {
   return useQuery({
     queryKey: keys.conversations,
     queryFn: ({ signal }) =>
-      request<{ conversations: Conversation[] }>('/api/conversations', { signal }).then((r) => r.conversations),
+      request<{ conversations: Conversation[] }>('/api/conversations', { signal }).then(
+        (r) => r.conversations,
+      ),
   })
 }
 

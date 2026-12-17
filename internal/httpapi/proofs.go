@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/forzenson/transformator/internal/db"
 )
@@ -35,7 +36,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	}
 	defer r.MultipartForm.RemoveAll()
 	text := strings.TrimSpace(r.FormValue("text"))
-	if text == "" || len([]rune(text)) > maxProofText {
+	if text == "" || len([]rune(text)) > maxProofText || !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
 		writeError(w, http.StatusBadRequest, "invalid", "describe how you did it (1–1000 characters)")
 		return
 	}

@@ -3,6 +3,7 @@ import { useCompleteGoal } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
 import { Button } from '../../components/Button'
 import { TextArea } from '../../components/Input'
+import { BlobImage } from '../../components/BlobImage'
 import { Sheet } from '../../components/Sheet'
 import { ErrorText } from '../../components/States'
 import { scaledJpeg } from '../../lib/avatar'
@@ -23,7 +24,7 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
   const complete = useCompleteGoal(goal.id)
   const [text, setText] = useState('')
   const [photo, setPhoto] = useState<Blob | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [processing, setProcessing] = useState(false)
   const [photoError, setPhotoError] = useState<Error | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -32,13 +33,13 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
     e.target.value = ''
     if (!file) return
     setPhotoError(null)
+    setProcessing(true)
     try {
-      const blob = await scaledJpeg(file)
-      setPhoto(blob)
-      if (preview) URL.revokeObjectURL(preview)
-      setPreview(URL.createObjectURL(blob))
+      setPhoto(await scaledJpeg(file))
     } catch {
       setPhotoError(new Error('Could not read this picture. Try a JPEG or PNG.'))
+    } finally {
+      setProcessing(false)
     }
   }
 
@@ -62,28 +63,28 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         onChange={(e) => setText(e.target.value)}
         placeholder="e.g. 10.2 km in 58 minutes on Sunday"
       />
-      {preview ? <img src={preview} alt="Proof photo" className="max-h-60 w-full rounded-lg object-contain" /> : null}
+      {photo ? (
+        <BlobImage blob={photo} alt="Proof photo" className="max-h-60 w-full rounded-lg object-contain" />
+      ) : null}
       <div className="flex gap-2">
-        <Button type="button" variant="secondary" className="min-h-9 px-3" onClick={() => input.current?.click()}>
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-9 px-3"
+          loading={processing}
+          onClick={() => input.current?.click()}
+        >
           {photo ? 'Change photo' : 'Add a photo'}
         </Button>
         {photo ? (
-          <Button
-            type="button"
-            variant="secondary"
-            className="min-h-9 px-3"
-            onClick={() => {
-              setPhoto(null)
-              setPreview(null)
-            }}
-          >
+          <Button type="button" variant="secondary" className="min-h-9 px-3" onClick={() => setPhoto(null)}>
             Remove photo
           </Button>
         ) : null}
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Proof photo" onChange={onPick} />
       <ErrorText error={photoError} />
-      <Button type="submit" disabled={!text.trim()} loading={complete.isPending}>
+      <Button type="submit" disabled={!text.trim() || processing} loading={complete.isPending}>
         Mark as done
       </Button>
       <ErrorText error={complete.error} />

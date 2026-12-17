@@ -72,6 +72,8 @@ func TestStatusesMoveOneWayAndDoneNeedsProof(t *testing.T) {
 	submitProof(t, ann, id, "\x00", nil, 400)
 	submitProof(t, ann, id, strings.Repeat("я", 1001), nil, 400)
 	submitProof(t, ann, id, "ran it", []byte("<svg onload=alert(1)>"), 400)
+	submitProof(t, ann, id, "ran\x00it", nil, 400)
+	submitProof(t, ann, id, "ran \xff it", nil, 400)
 	ann.do("PATCH", "/api/goals/"+id, map[string]string{"status": "done"}, 400)
 	// Bob cannot finish Ann's goal.
 	submitProof(t, bob, id, "it was me", nil, 404)
@@ -97,6 +99,12 @@ func TestStatusesMoveOneWayAndDoneNeedsProof(t *testing.T) {
 	}
 	if code, b := photoOf(t, bob, id); code != 200 || !bytes.Equal(b, pngBytes) {
 		t.Fatalf("Bob gets the photo: %d", code)
+	}
+	// A goal added by hand is not on the card, and neither is its photo.
+	hand := ann.do("POST", "/api/goals", map[string]string{"title": "Walk the dog"}, 201)
+	submitProof(t, ann, hand["id"].(string), "walked", pngBytes, 200)
+	if code, _ := photoOf(t, bob, hand["id"].(string)); code != 404 {
+		t.Fatalf("Bob gets the photo of a goal added by hand: %d", code)
 	}
 	// Private: only Ann sees her photo.
 	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
