@@ -65,7 +65,14 @@ func parseGoalText(s string, orig GoalText) (GoalText, error) {
 	if err := json.Unmarshal([]byte(s), &out); err != nil {
 		return GoalText{}, fmt.Errorf("ai: translate: not JSON: %w", err)
 	}
-	out.Title, out.Description, out.Category = strings.TrimSpace(out.Title), strings.TrimSpace(out.Description), strings.TrimSpace(out.Category)
+	// Only fields with Cyrillic change; the rest stay exactly as written.
+	keep := func(orig, got string) string {
+		if !cyrillic(orig) {
+			return orig
+		}
+		return strings.TrimSpace(got)
+	}
+	out.Title, out.Description, out.Category = keep(orig.Title, out.Title), keep(orig.Description, out.Description), keep(orig.Category, out.Category)
 	switch {
 	case out.Title == "" || len([]rune(out.Title)) > 200:
 		return GoalText{}, errors.New("ai: translate: bad title")
@@ -75,4 +82,8 @@ func parseGoalText(s string, orig GoalText) (GoalText, error) {
 		return GoalText{}, errors.New("ai: translate: bad category")
 	}
 	return out, nil
+}
+
+func cyrillic(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool { return r >= 0x400 && r <= 0x4FF }) >= 0
 }

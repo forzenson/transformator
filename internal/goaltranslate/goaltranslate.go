@@ -5,6 +5,7 @@ package goaltranslate
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/db"
@@ -39,10 +40,11 @@ func Run(ctx context.Context, q *db.Queries, t Translator, apply bool) (Result, 
 			slog.WarnContext(ctx, "translate goal", "id", g.ID, "err", err)
 			continue
 		}
-		if c, ok := categories[g.Category]; ok {
+		// Categories are grouped ignoring case, so translate them that way.
+		if c, ok := categories[strings.ToLower(g.Category)]; ok {
 			after.Category = c
 		} else {
-			categories[g.Category] = after.Category
+			categories[strings.ToLower(g.Category)] = after.Category
 		}
 		res.Translated++
 		written := false
