@@ -61,7 +61,11 @@ func TestReactionsToAchievements(t *testing.T) {
 	// Private achievements take no reactions.
 	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
 	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
-	// Cat can still take hers back.
+	// Taking back works, but shows no counts of a private achievement:
+	// Cat's poop is still there.
+	if got := bob.do("PUT", path, map[string]string{"kind": ""}, 200); got["poop"] != float64(0) || got["up"] != float64(0) {
+		t.Fatalf("counts of a private achievement: %v", got)
+	}
 	if got := cat.do("PUT", path, map[string]string{"kind": ""}, 200); got["poop"] != float64(0) {
 		t.Fatalf("taking back on a private achievement: %v", got)
 	}

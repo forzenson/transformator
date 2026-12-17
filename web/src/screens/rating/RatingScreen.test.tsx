@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { mockFetch } from '../../test/fetch'
@@ -156,7 +156,7 @@ it('shows reaction counts on your own achievements without buttons', async () =>
     completed: 1,
     active: 0,
   }
-  mockFetch({
+  const fetch = mockFetch({
     'GET /api/me': { body: userFixture({ id: 'u1' }) },
     'GET /api/rating/u1': {
       body: {
@@ -177,6 +177,9 @@ it('shows reaction counts on your own achievements without buttons', async () =>
 
   renderApp('/rating/u1', { token: 't' })
   expect(await screen.findByLabelText('Big up: 4')).toBeInTheDocument()
+  // Only once /api/me says who is looking do others get buttons.
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === '/api/me')).toBe(true))
+  await act(async () => {})
   expect(screen.getByLabelText('Poop: 1')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Big up/ })).not.toBeInTheDocument()
 })

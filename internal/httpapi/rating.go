@@ -94,29 +94,34 @@ func (s *Server) setReaction(w http.ResponseWriter, r *http.Request, u db.User) 
 	if !decode(w, r, &in) {
 		return
 	}
-	switch in.Kind {
-	case "":
+	if in.Kind != "" && in.Kind != "up" && in.Kind != "poop" {
+		writeError(w, http.StatusBadRequest, "invalid", "kind must be up, poop or empty")
+		return
+	}
+	_, err := s.q.GetReactable(r.Context(), db.GetReactableParams{GoalID: id, Reactor: u.ID})
+	visible := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		internalError(w, r, err)
+		return
+	}
+	switch {
+	case in.Kind == "":
 		if err := s.q.DeleteReaction(r.Context(), db.DeleteReactionParams{GoalID: id, UserID: u.ID}); err != nil {
 			internalError(w, r, err)
 			return
 		}
-	case "up", "poop":
-		_, err := s.q.GetReactable(r.Context(), db.GetReactableParams{GoalID: id, Reactor: u.ID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "not_found", "no such achievement to react to")
+		if !visible { // taken back, but its counts are not the user's to see
+			writeJSON(w, http.StatusOK, Reactions{})
 			return
 		}
-		if err != nil {
-			internalError(w, r, err)
-			return
-		}
+	case !visible:
+		writeError(w, http.StatusNotFound, "not_found", "no such achievement to react to")
+		return
+	default:
 		if err := s.q.PutReaction(r.Context(), db.PutReactionParams{GoalID: id, UserID: u.ID, Kind: in.Kind}); err != nil {
 			internalError(w, r, err)
 			return
 		}
-	default:
-		writeError(w, http.StatusBadRequest, "invalid", "kind must be up, poop or empty")
-		return
 	}
 	c, err := s.q.CountReactions(r.Context(), db.CountReactionsParams{Viewer: u.ID, GoalID: id})
 	if err != nil {

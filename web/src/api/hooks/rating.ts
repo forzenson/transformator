@@ -34,5 +34,7 @@ export function useReact(ownerId: string) {
           },
       )
     },
+    // The achievement may have gone private or back to active: reload the card.
+    onError: () => qc.invalidateQueries({ queryKey: keys.participant(ownerId) }),
   })
 }
