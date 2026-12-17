@@ -175,21 +175,21 @@ ORDER BY points DESC, completed DESC, u.display_name, u.id;
 
 -- An achievement with its reaction counts and the viewer's own reaction.
 -- name: ListAchievements :many
-SELECT g.id, g.title, g.category, g.points, g.completed_at,
+SELECT g.id, g.title, g.category, g.points, g.status, g.target_date, g.completed_at,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        count(r.user_id) FILTER (WHERE r.kind = 'up')::int   AS ups,
        count(r.user_id) FILTER (WHERE r.kind = 'poop')::int AS poops,
        coalesce(max(r.kind) FILTER (WHERE r.user_id = sqlc.arg(viewer)), '')::text AS mine
 FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id LEFT JOIN proofs p ON p.goal_id = g.id
-WHERE g.owner_id = sqlc.arg(owner_id) AND g.status = 'done' AND g.points > 0
+WHERE g.owner_id = sqlc.arg(owner_id) AND g.status IN ('active', 'done') AND g.points > 0
 GROUP BY g.id, p.goal_id
-ORDER BY g.completed_at DESC NULLS LAST, g.created_at DESC;
+ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC;
 
--- An achievement someone else may react to: done, scored, not the
--- reactor's own, and its owner shows their achievements.
+-- An achievement someone else may react to: scored, in progress or done
+-- (not abandoned), not the reactor's own, and its owner shows their goals.
 -- name: GetReactable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
-WHERE g.id = sqlc.arg(goal_id) AND g.status = 'done' AND g.points > 0
+WHERE g.id = sqlc.arg(goal_id) AND g.status IN ('active', 'done') AND g.points > 0
   AND g.owner_id <> sqlc.arg(reactor) AND u.goals_public;
 
 -- name: PutReaction :exec

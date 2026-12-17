@@ -37,8 +37,8 @@ func toParticipants(rows []db.ListRatingRow) []Participant {
 }
 
 // getParticipant shows one participant's card: their place in the Rating and
-// their done goals. Active goals stay private, and so do all achievements of
-// a participant who made their goals private (except to themselves).
+// their scored goals, in progress first, then done. A participant who made
+// their goals private shows none of them (except to themselves).
 func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -72,9 +72,13 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 	}
 	for _, a := range as {
 		out = append(out, Achievement{
-			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, CompletedAt: a.CompletedAt,
+			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 		})
+		if a.TargetDate != nil {
+			d := a.TargetDate.Format(dateLayout)
+			out[len(out)-1].TargetDate = &d
+		}
 		if a.ProofText != "" {
 			out[len(out)-1].Proof = &Proof{Text: a.ProofText, HasPhoto: a.ProofPhoto}
 		}

@@ -89,13 +89,15 @@ link, Delete (confirm).
 `screens/rating/RatingScreen.tsx`: every participant with a scored goal, ranked by the
 points of their done goals (medals for the top three, ties share a place, the
 signed-in user highlighted). `screens/rating/ParticipantScreen.tsx`: a
-participant's card with place, points, goals in progress (count only) and
-their finished achievements (hidden from others when the participant made them private),
-each with 👍 big up and 💩 counts; on someone else's achievement a tap gives,
-switches or takes back your reaction (`ReactionBar`, `useReact`).
+participant's card with place, points and the number of goals in progress,
+then an In progress section (scored goals not yet done, ⏳) and the
+achievements (🏅, with proof; the photo loads on a tap). Both are hidden from
+others when the participant made their goals private. Each goal has 👍 big up
+and 💩 counts; on someone else's a tap gives, switches or takes back your
+reaction (`ReactionBar`, `useReact`).
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
-  (`useParticipant`).
+  (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).
 - TODO: periods (this month / all time), pagination.
 
 ## Shared link — `/s/:token`

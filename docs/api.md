@@ -25,7 +25,7 @@ type User = {
   country: string; city: string; about: string
   height_cm: number | null; weight_kg: number | null; age: number | null
   sex: '' | 'male' | 'female' | 'other'
-  goals_public: boolean       // false: others see points and rank, no achievements
+  goals_public: boolean       // true: others see scored goals in progress and done, with proof; false: only points and rank
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }  // rejected: Garmin refused the key
 }
 type Goal = {
@@ -42,12 +42,14 @@ type Proof = { text: string; has_photo: boolean }  // photo at GET /api/goals/{i
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   avatar_url: string          // as in User
-  goals_private: boolean      // achievements hidden from others
+  goals_private: boolean      // goals and proofs hidden from others
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }
 type Achievement = {
-  id: string; title: string; category: string; points: number; completed_at: string | null
+  id: string; title: string; category: string; points: number
+  status: 'active' | 'done'   // in progress or reached; abandoned goals leave the card
+  target_date: string | null; completed_at: string | null
   reactions: { up: number; poop: number; mine: '' | 'up' | 'poop' }  // others' reactions; never change points
   proof: Proof | null         // null for goals finished before proofs
 }
@@ -84,8 +86,8 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | DELETE | `/api/goals/{id}` | | 204 |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
-| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first (none for others when `goals_private`); 404 for a user with no scored goals |
-| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own, a private participant's, or one not done and scored (taking back always works) |
+| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` scored goals in progress, then done ones newest first (none for others when `goals_private`); 404 for a user with no scored goals |
+| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own, a private participant's, an abandoned one or one added by hand (taking back always works) |
 | POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
 | DELETE | `/api/shares/{token}` | | 204 (revoked) |
 | GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |

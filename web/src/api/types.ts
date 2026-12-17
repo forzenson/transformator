@@ -71,6 +71,9 @@ export type Achievement = {
   title: string
   category: string
   points: number
+  /** active: still in progress; done: reached. */
+  status: 'active' | 'done'
+  target_date: string | null
   completed_at: string | null
   reactions: Reactions
   /** null for goals finished before proofs existed. */

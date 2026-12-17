@@ -54,7 +54,7 @@ function GoalEditor({ goal }: { goal: Goal }) {
           : goal.points > 0
             ? goal.status === 'done'
               ? `Done: ${goal.points} points earned. It shows on your Rating card.`
-              : `Worth ${goal.points} points once it is done; then it shows on your Rating card.`
+              : `Worth ${goal.points} points once it is done. It shows on your Rating card now, as in progress.`
             : goal.status === 'done'
               ? 'Done. Added by hand, so it earns no points.'
               : 'Added by hand: earns no points. Set goals with the coach in Chat to score them.'}

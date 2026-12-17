@@ -54,16 +54,22 @@ it('ranks participants and opens a card with their achievements', async () => {
             title: 'Read 3 books',
             category: 'Learning',
             points: 30,
+            status: 'done',
+            target_date: null,
             completed_at: '2026-12-10T10:00:00Z',
             reactions: none,
+            proof: null,
           },
           {
             id: 'g2',
             title: 'Run a 10k',
             category: 'Health',
             points: 50,
-            completed_at: '2026-12-01T10:00:00Z',
+            status: 'active',
+            target_date: '2027-03-01',
+            completed_at: null,
             reactions: none,
+            proof: null,
           },
         ],
       },
@@ -78,8 +84,11 @@ it('ranks participants and opens a card with their achievements', async () => {
   expect(await within(rows[1]!).findByText('(you)')).toBeInTheDocument()
 
   await userEvent.click(within(rows[0]!).getByRole('link'))
-  expect(await screen.findByText('🏅 Read 3 books')).toBeInTheDocument()
-  expect(screen.getByText('🏅 Run a 10k')).toBeInTheDocument()
+  const done = await screen.findByRole('region', { name: '1 achievement' })
+  expect(within(done).getByText('🏅 Read 3 books')).toBeInTheDocument()
+  const inProgress = screen.getByRole('region', { name: 'In progress' })
+  expect(within(inProgress).getByText('⏳ Run a 10k')).toBeInTheDocument()
+  expect(within(inProgress).getByText('Health · by 1 Mar 2027')).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Rating')
   expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveTextContent('Folders')
 })
@@ -123,7 +132,19 @@ it("gives, switches and takes back a reaction on someone else's achievement", as
     'GET /api/rating/u1': () => ({
       body: {
         participant: ann,
-        achievements: [{ id: 'g1', title: 'Read 3 books', category: '', points: 30, completed_at: null, reactions }],
+        achievements: [
+          {
+            id: 'g1',
+            title: 'Read 3 books',
+            category: '',
+            points: 30,
+            status: 'active',
+            target_date: null,
+            completed_at: null,
+            reactions,
+            proof: null,
+          },
+        ],
       },
     }),
     'PUT /api/achievements/g1/reaction': (body) => {
@@ -167,8 +188,11 @@ it('shows reaction counts on your own achievements without buttons', async () =>
             title: 'Read',
             category: '',
             points: 30,
+            status: 'done',
+            target_date: null,
             completed_at: null,
             reactions: { up: 4, poop: 1, mine: '' },
+            proof: null,
           },
         ],
       },
