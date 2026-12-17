@@ -57,7 +57,7 @@ under the reply and links to the goal.
   would need e.g. `created_goal_ids` on assistant messages. Also: streaming
   replies, retry of a failed send, rename/delete conversation (no API yet).
 
-## Goals — `/goals?status=active|done|archived|all&category=`
+## Goals — `/goals?status=active|done|abandoned|all&category=`
 
 `screens/goals/GoalsScreen.tsx`. Status chips (Active by default) and, once the
 user has categories, category chips; both filters are in the URL. Goal cards
@@ -70,17 +70,19 @@ target date, category with suggestions); goals added by hand earn no points.
 
 ## Goal — `/goals/:goalId`
 
-`screens/goals/GoalDetailScreen.tsx`. A points note (worth / earned / none),
-status toggle (Active / Done / Archived, saved at once), title / description /
-target date / category with Save changes, Share read-only link, Delete
-(confirm).
+`screens/goals/GoalDetailScreen.tsx`. A points note (worth / earned / none).
+An active goal has Mark as done (opens `CompleteGoalSheet`: proof text required,
+photo optional, resized to 1280 px JPEG) and Abandon (confirm), and the
+title / description / target date / category form. A done or abandoned goal is
+read only and shows its proof (`components/ProofView.tsx`). Share read-only
+link, Delete (confirm).
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
-  `useDeleteGoal`), `POST/DELETE /api/shares`. Every goal change refreshes the
-  goal list, categories and the Rating.
-- TODO: the form is keyed on `updated_at`, so a status change resets unsaved
-  text edits; a nicer confirm than `window.confirm`; the chat message that
-  created the goal.
+  `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
+  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `POST/DELETE /api/shares`.
+  Every goal change refreshes the goal list, categories and the Rating.
+- TODO: a nicer confirm than `window.confirm`; the chat message that created
+  the goal.
 
 ## Rating — `/rating` and `/rating/:userId`
 
