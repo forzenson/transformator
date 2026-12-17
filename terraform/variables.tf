@@ -34,7 +34,13 @@ variable "public_base_url" {
 }
 
 variable "dev_login_enabled" {
-  description = "Allow password-less dev sign-in. Turn off once real sign-in exists."
+  description = "Allow password-less dev sign-in (anyone can create users). For local testing only."
   type        = bool
-  default     = true
+  default     = false
+}
+
+variable "google_client_id" {
+  description = "OAuth 2.0 web client id for Sign in with Google; its authorized JavaScript origins must include the app's URL. Empty = no Google sign-in."
+  type        = string
+  default     = ""
 }

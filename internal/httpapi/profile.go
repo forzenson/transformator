@@ -69,8 +69,8 @@ func (s *Server) setGarminKey(w http.ResponseWriter, r *http.Request, u db.User)
 		return
 	}
 	key := strings.TrimSpace(in.APIKey)
-	if len(key) < 8 || len(key) > 512 || strings.ContainsAny(key, " \t\r\n") {
-		writeError(w, http.StatusBadRequest, "invalid", "api_key must be 8–512 characters without spaces")
+	if len(key) < 16 || len(key) > 512 || !printableASCII(key) {
+		writeError(w, http.StatusBadRequest, "invalid", "api_key must be 16–512 printable ASCII characters without spaces")
 		return
 	}
 	user, err := s.q.SetGarminKey(r.Context(), db.SetGarminKeyParams{
@@ -90,4 +90,13 @@ func (s *Server) clearGarminKey(w http.ResponseWriter, r *http.Request, u db.Use
 		return
 	}
 	writeJSON(w, http.StatusOK, toUser(user))
+}
+
+func printableASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] <= ' ' || s[i] > '~' {
+			return false
+		}
+	}
+	return true
 }

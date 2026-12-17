@@ -32,8 +32,12 @@ type oidcGoogle struct{ v *oidc.IDTokenVerifier }
 // (our client id), expiry and issuer.
 func newGoogleVerifier(clientID string) GoogleVerifier {
 	keys := oidc.NewRemoteKeySet(context.Background(), "https://www.googleapis.com/oauth2/v3/certs")
+	return verifierWithKeys(clientID, keys, time.Now)
+}
+
+func verifierWithKeys(clientID string, keys oidc.KeySet, now func() time.Time) GoogleVerifier {
 	// Google issues tokens as either of two issuers, so the check is ours.
-	v := oidc.NewVerifier("https://accounts.google.com", keys, &oidc.Config{ClientID: clientID, SkipIssuerCheck: true})
+	v := oidc.NewVerifier("https://accounts.google.com", keys, &oidc.Config{ClientID: clientID, SkipIssuerCheck: true, Now: now})
 	return oidcGoogle{v: v}
 }
 

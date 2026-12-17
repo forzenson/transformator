@@ -29,9 +29,9 @@ it('edits the profile and saves a Garmin key it never shows again', async () => 
 
   const key = screen.getByLabelText('Personal API key')
   expect(key).toHaveAttribute('type', 'password')
-  await userEvent.type(key, 'secret-key-WXYZ')
+  await userEvent.type(key, 'secret-garmin-key-WXYZ')
   await userEvent.click(screen.getByRole('button', { name: 'Save key' }))
   expect(await screen.findByTestId('garmin-saved')).toHaveTextContent('…WXYZ')
   expect(screen.getByLabelText('Replace the key')).toHaveValue('')
-  expect(document.body).not.toHaveTextContent('secret-key')
+  expect(document.body).not.toHaveTextContent('secret-garmin')
 })

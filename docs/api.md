@@ -8,7 +8,8 @@ proxies `/api` to `localhost:8080`).
   `GET /api/public/shares/{token}`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
   HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
-  `503 unavailable` (the AI coach is busy), `500 internal`).
+  `503 unavailable` when the server lacks a setting or the AI coach is busy,
+  `500 internal`).
 - Ids are UUIDs, times RFC 3339, `target_date` is `YYYY-MM-DD` or `null`.
 
 ## Shapes
@@ -49,7 +50,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
 | PATCH | `/api/me` | `{display_name?, city?, about?}` (1–80, ≤80, ≤500) | `User` |
-| PUT | `/api/me/garmin` | `{api_key}` (8–512, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
+| PUT | `/api/me/garmin` | `{api_key}` (16–512 printable ASCII, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
 | DELETE | `/api/me/garmin` | | `User` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |

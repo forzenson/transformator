@@ -118,7 +118,7 @@ function GarminSection({ user }: { user: User }) {
           Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. Activities are
           not imported yet.
         </p>
-        <Button type="submit" loading={save.isPending} disabled={key.trim().length < 8}>
+        <Button type="submit" loading={save.isPending} disabled={key.trim().length < 16}>
           Save key
         </Button>
       </form>

@@ -113,7 +113,8 @@ func TestGarminKeyIsEncryptedAndMasked(t *testing.T) {
 	if ann.do("GET", "/api/me", nil, 200)["garmin"].(map[string]any)["connected"] != true {
 		t.Fatal("Bob removed Ann's key")
 	}
-	ann.do("PUT", "/api/me/garmin", map[string]string{"api_key": "short"}, 400)
+	ann.do("PUT", "/api/me/garmin", map[string]string{"api_key": "short-key-123"}, 400)
+	ann.do("PUT", "/api/me/garmin", map[string]string{"api_key": "ключ-ключ-ключ-ключ"}, 400)
 	ann.do("PUT", "/api/me/garmin", map[string]string{"api_key": "has space inside"}, 400)
 	gone := ann.do("DELETE", "/api/me/garmin", nil, 200)["garmin"].(map[string]any)
 	if gone["connected"] != false || gone["last4"] != "" {

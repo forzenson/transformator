@@ -14,6 +14,7 @@ const SCRIPT = 'https://accounts.google.com/gsi/client'
 let loading: Promise<void> | null = null
 
 function loadScript() {
+  if (window.google?.accounts.id) return Promise.resolve()
   loading ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script')
     s.src = SCRIPT

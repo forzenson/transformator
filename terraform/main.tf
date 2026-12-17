@@ -87,6 +87,25 @@ resource "google_secret_manager_secret" "database_url" {
 }
 
 # Cloud Run mounts the instance's unix socket under /cloudsql.
+# Encrypts participants' Garmin keys. Generated once: replacing it makes
+# saved keys unreadable.
+resource "random_id" "garmin_key" {
+  byte_length = 32
+}
+
+resource "google_secret_manager_secret" "garmin_key" {
+  secret_id = "${local.name}-garmin-encryption-key"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.this]
+}
+
+resource "google_secret_manager_secret_version" "garmin_key" {
+  secret      = google_secret_manager_secret.garmin_key.id
+  secret_data = random_id.garmin_key.hex
+}
+
 resource "google_secret_manager_secret_version" "database_url" {
   secret      = google_secret_manager_secret.database_url.id
   secret_data = "postgres://${google_sql_user.app.name}:${random_password.db.result}@/${google_sql_database.app.name}?host=/cloudsql/${google_sql_database_instance.db.connection_name}"
@@ -103,6 +122,12 @@ resource "google_project_iam_member" "run_sql" {
   project = var.project_id
   role    = "roles/cloudsql.client"
   member  = "serviceAccount:${google_service_account.run.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "run_garmin_key" {
+  secret_id = google_secret_manager_secret.garmin_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.run.email}"
 }
 
 resource "google_secret_manager_secret_iam_member" "run_database_url" {
@@ -160,6 +185,19 @@ resource "google_cloud_run_v2_service" "app" {
         value = tostring(var.dev_login_enabled)
       }
       env {
+        name  = "GOOGLE_CLIENT_ID"
+        value = var.google_client_id
+      }
+      env {
+        name = "GARMIN_ENCRYPTION_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.garmin_key.secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
         name  = "PUBLIC_BASE_URL"
         value = var.public_base_url
       }
@@ -185,6 +223,8 @@ resource "google_cloud_run_v2_service" "app" {
     google_project_iam_member.run_sql,
     google_secret_manager_secret_iam_member.run_database_url,
     google_secret_manager_secret_version.database_url,
+    google_secret_manager_secret_iam_member.run_garmin_key,
+    google_secret_manager_secret_version.garmin_key,
   ]
 }
 
