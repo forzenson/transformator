@@ -69,9 +69,10 @@ export function useSendMessage(conversationId: string) {
           [assistant.id]: created_goals,
         }))
         for (const g of created_goals) qc.setQueryData(keys.goal(g.id), g)
-        // New goals, and maybe a new folder the assistant filed them into.
+        // New goals, maybe in a new category.
         void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
-        void qc.invalidateQueries({ queryKey: keys.folders })
+        void qc.invalidateQueries({ queryKey: keys.categories })
+        void qc.invalidateQueries({ queryKey: keys.rating })
       }
     },
   })

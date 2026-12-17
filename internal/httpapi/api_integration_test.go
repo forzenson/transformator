@@ -3,11 +3,14 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
@@ -31,7 +34,7 @@ func newServer(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 	cfg := config.Config{DevLoginEnabled: true, PublicBaseURL: "http://test"}
-	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{}).Handler())
+	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{Points: 10}).Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -72,9 +75,9 @@ func signIn(t *testing.T, base, name string) client {
 	return c
 }
 
-func TestChatCreatesGoalAndFolderShare(t *testing.T) {
+func TestChatCreatesGoalAndShare(t *testing.T) {
 	srv := newServer(t)
-	ann := signIn(t, srv.URL, "Ann")
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
 	reply := ann.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
@@ -83,42 +86,172 @@ func TestChatCreatesGoalAndFolderShare(t *testing.T) {
 	if len(goals) != 1 {
 		t.Fatalf("want 1 created goal, got %v", reply)
 	}
-	goalID := goals[0].(map[string]any)["id"].(string)
-
-	folder := ann.do("POST", "/api/folders", map[string]string{"name": "Health"}, 201)
-	folderID := folder["id"].(string)
-	ann.do("PATCH", "/api/goals/"+goalID, map[string]any{"folder_id": folderID}, 200)
-	renamed := ann.do("PATCH", "/api/folders/"+folderID, map[string]string{"name": "Health & sport"}, 200)
-	if renamed["goal_count"] != float64(1) {
-		t.Fatalf("renamed folder goal_count: %v", renamed)
+	goal := goals[0].(map[string]any)
+	goalID := goal["id"].(string)
+	if goal["points"] != float64(10) || goal["from_chat"] != true {
+		t.Fatalf("chat goal: %v", goal)
 	}
 
-	share := ann.do("POST", "/api/shares", map[string]string{"folder_id": folderID}, 201)
+	ann.do("PATCH", "/api/goals/"+goalID, map[string]any{"category": "  Health "}, 200)
+	cats := ann.do("GET", "/api/categories", nil, 200)["categories"].([]any)
+	if len(cats) != 1 || cats[0] != "Health" {
+		t.Fatalf("categories: %v", cats)
+	}
+	if n := len(ann.do("GET", "/api/goals?category=health", nil, 200)["goals"].([]any)); n != 1 {
+		t.Fatalf("goals in health: %d", n)
+	}
+	if n := len(ann.do("GET", "/api/goals?category=Career", nil, 200)["goals"].([]any)); n != 0 {
+		t.Fatalf("goals in career: %d", n)
+	}
+	ann.do("PATCH", "/api/goals/"+goalID, map[string]any{"points": 100}, 400)
+
+	share := ann.do("POST", "/api/shares", map[string]string{"goal_id": goalID}, 201)
 	token := share["token"].(string)
 	anon := client{t: t, base: srv.URL}
 	pub := anon.do("GET", "/api/public/shares/"+token, nil, 200)
-	if pub["kind"] != "folder" || len(pub["goals"].([]any)) != 1 || pub["owner"] != "Ann" {
+	if pub["kind"] != "goal" || pub["goal"].(map[string]any)["id"] != goalID {
 		t.Fatalf("public share: %v", pub)
+	}
+	if _, leaked := pub["goal"].(map[string]any)["owner_id"]; leaked {
+		t.Fatalf("public share leaks the owner id: %v", pub)
 	}
 
 	ann.do("DELETE", "/api/shares/"+token, nil, 204)
 	anon.do("GET", "/api/public/shares/"+token, nil, 404)
 }
 
+func participant(t *testing.T, c client, id string) map[string]any {
+	t.Helper()
+	for _, p := range c.do("GET", "/api/rating", nil, 200)["participants"].([]any) {
+		if p := p.(map[string]any); p["id"] == id {
+			return p
+		}
+	}
+	return nil
+}
+
+func chatGoal(t *testing.T, c client, content string) map[string]any {
+	t.Helper()
+	conv := c.do("POST", "/api/conversations", map[string]any{}, 201)
+	return c.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
+		map[string]string{"content": content}, 200)["created_goals"].([]any)[0].(map[string]any)
+}
+
+func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	bob := signIn(t, srv.URL, "Bob "+rand.Text())
+	annID := ann.do("GET", "/api/me", nil, 200)["id"].(string)
+
+	books := chatGoal(t, ann, "I want to read 3 books")
+	run := chatGoal(t, ann, "I want to run 5 km")
+	handGoal := ann.do("POST", "/api/goals", map[string]string{"title": "Secret plan", "description": "private"}, 201)
+	if handGoal["points"] != float64(0) {
+		t.Fatalf("a goal added by hand must earn nothing: %v", handGoal)
+	}
+
+	p := participant(t, bob, annID)
+	if p == nil || p["points"] != float64(0) || p["active"] != float64(2) || p["completed"] != float64(0) {
+		t.Fatalf("Ann before: %v", p)
+	}
+
+	done := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "done"}, 200)
+	if done["completed_at"] == nil {
+		t.Fatalf("done goal has no completed_at: %v", done)
+	}
+	ann.do("PATCH", "/api/goals/"+handGoal["id"].(string), map[string]string{"status": "done"}, 200)
+
+	p = participant(t, bob, annID)
+	if p == nil || p["points"] != float64(10) || p["completed"] != float64(1) || p["active"] != float64(1) {
+		t.Fatalf("Ann after: %v", p)
+	}
+	card := bob.do("GET", "/api/rating/"+annID, nil, 200)
+	achievements := card["achievements"].([]any)
+	// Only the done, scored goal: not the active one, not the one added by hand.
+	if len(achievements) != 1 || achievements[0].(map[string]any)["id"] != books["id"] {
+		t.Fatalf("Ann's achievements: %v", card)
+	}
+	if _, leaked := achievements[0].(map[string]any)["description"]; leaked {
+		t.Fatalf("an achievement leaks its description: %v", achievements[0])
+	}
+	_ = run
+
+	reopened := ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "active"}, 200)
+	if reopened["completed_at"] != nil {
+		t.Fatalf("reopened goal keeps completed_at: %v", reopened)
+	}
+	if p = participant(t, bob, annID); p["points"] != float64(0) {
+		t.Fatalf("Ann after reopening: %v", p)
+	}
+
+	bob.do("GET", "/api/rating/"+uuid.NewString(), nil, 404)
+}
+
+func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	g := chatGoal(t, ann, "I want to run a marathon")
+	id := g["id"].(string)
+
+	// The web app sends title, description and date on every save.
+	kept := ann.do("PATCH", "/api/goals/"+id, map[string]any{
+		"category": "Sport", "status": "done", "title": g["title"], "description": g["description"], "target_date": g["target_date"],
+	}, 200)
+	if kept["points"] != float64(10) {
+		t.Fatalf("category, status or an unchanged title must keep the points: %v", kept)
+	}
+	if got := ann.do("PATCH", "/api/goals/"+id, map[string]string{"title": "Walk to the shop"}, 200); got["points"] != float64(0) {
+		t.Fatalf("a new title must drop the points: %v", got)
+	}
+	// A status-only change keeps the points of a goal with a date.
+	dated := chatGoal(t, ann, "I want to cycle 50 km")
+	pool, err := store.Open(context.Background(), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(context.Background(), "UPDATE goals SET target_date = '2030-06-01' WHERE id = $1", dated["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if got := ann.do("PATCH", "/api/goals/"+dated["id"].(string), map[string]string{"status": "done"}, 200); got["points"] != float64(10) {
+		t.Fatalf("a status change must keep the points of a dated goal: %v", got)
+	}
+	for _, patch := range []map[string]any{{"description": "easier"}, {"target_date": "2030-01-01"}} {
+		g := chatGoal(t, ann, "I want to swim 1 km")
+		if got := ann.do("PATCH", "/api/goals/"+g["id"].(string), patch, 200); got["points"] != float64(0) {
+			t.Fatalf("%v must drop the points: %v", patch, got)
+		}
+	}
+}
+
+func TestCategoriesIgnoreCase(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	ann.do("POST", "/api/goals", map[string]string{"title": "a", "category": "Health"}, 201)
+	ann.do("POST", "/api/goals", map[string]string{"title": "b", "category": "health"}, 201)
+	ann.do("POST", "/api/goals", map[string]string{"title": "c", "category": "Career"}, 201)
+	cats := ann.do("GET", "/api/categories", nil, 200)["categories"].([]any)
+	if len(cats) != 2 || cats[0] != "Career" || cats[1] != "Health" {
+		t.Fatalf("categories: %v", cats)
+	}
+	ann.do("POST", "/api/shares", map[string]any{}, 400)
+}
+
 func TestUsersCannotTouchEachOthersData(t *testing.T) {
 	srv := newServer(t)
-	ann := signIn(t, srv.URL, "Ann")
-	bob := signIn(t, srv.URL, "Bob")
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	bob := signIn(t, srv.URL, "Bob "+rand.Text())
 
-	goal := ann.do("POST", "/api/goals", map[string]string{"title": "Ann's goal"}, 201)
-	annFolder := ann.do("POST", "/api/folders", map[string]string{"name": "Ann's"}, 201)
-	bobGoal := bob.do("POST", "/api/goals", map[string]string{"title": "Bob's goal"}, 201)
+	goal := ann.do("POST", "/api/goals", map[string]string{"title": "Ann's goal", "category": "Ann only"}, 201)
 
 	bob.do("GET", "/api/goals/"+goal["id"].(string), nil, 404)
 	bob.do("PATCH", "/api/goals/"+goal["id"].(string), map[string]string{"title": "x"}, 404)
 	bob.do("DELETE", "/api/goals/"+goal["id"].(string), nil, 404)
-	bob.do("GET", "/api/folders/"+annFolder["id"].(string), nil, 404)
-	// Filing his goal into Ann's folder would leak it through her folder share.
-	bob.do("PATCH", "/api/goals/"+bobGoal["id"].(string), map[string]string{"folder_id": annFolder["id"].(string)}, 400)
 	bob.do("POST", "/api/shares", map[string]string{"goal_id": goal["id"].(string)}, 404)
+	if n := len(bob.do("GET", "/api/goals?category=Ann%20only", nil, 200)["goals"].([]any)); n != 0 {
+		t.Fatalf("Bob sees Ann's goals by category: %d", n)
+	}
+	if n := len(bob.do("GET", "/api/categories", nil, 200)["categories"].([]any)); n != 0 {
+		t.Fatalf("Bob sees Ann's categories: %d", n)
+	}
 }

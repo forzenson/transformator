@@ -17,17 +17,9 @@ type Conversation struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-type Folder struct {
-	ID        uuid.UUID `json:"id"`
-	OwnerID   uuid.UUID `json:"owner_id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
 type Goal struct {
 	ID              uuid.UUID  `json:"id"`
 	OwnerID         uuid.UUID  `json:"owner_id"`
-	FolderID        *uuid.UUID `json:"folder_id"`
 	Title           string     `json:"title"`
 	Description     string     `json:"description"`
 	Status          string     `json:"status"`
@@ -35,6 +27,9 @@ type Goal struct {
 	SourceMessageID *uuid.UUID `json:"source_message_id"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+	Category        string     `json:"category"`
+	Points          int32      `json:"points"`
+	CompletedAt     *time.Time `json:"completed_at"`
 }
 
 type Message struct {
@@ -55,8 +50,7 @@ type Session struct {
 type Share struct {
 	Token     string     `json:"token"`
 	OwnerID   uuid.UUID  `json:"owner_id"`
-	GoalID    *uuid.UUID `json:"goal_id"`
-	FolderID  *uuid.UUID `json:"folder_id"`
+	GoalID    uuid.UUID  `json:"goal_id"`
 	CreatedAt time.Time  `json:"created_at"`
 	RevokedAt *time.Time `json:"revoked_at"`
 }

@@ -2,12 +2,12 @@ import type { RouteObject } from 'react-router'
 import { RequireAuth } from '../auth/RequireAuth'
 import { ConversationScreen } from '../screens/chat/ConversationScreen'
 import { ConversationsScreen } from '../screens/chat/ConversationsScreen'
-import { FolderDetailScreen } from '../screens/folders/FolderDetailScreen'
-import { FoldersScreen } from '../screens/folders/FoldersScreen'
 import { GoalDetailScreen } from '../screens/goals/GoalDetailScreen'
 import { GoalsScreen } from '../screens/goals/GoalsScreen'
 import { NotFoundScreen } from '../screens/NotFoundScreen'
 import { ProfileScreen } from '../screens/profile/ProfileScreen'
+import { ParticipantScreen } from '../screens/rating/ParticipantScreen'
+import { RatingScreen } from '../screens/rating/RatingScreen'
 import { RouteErrorScreen } from '../screens/RouteErrorScreen'
 import { SharedViewScreen } from '../screens/shared/SharedViewScreen'
 import { SignInScreen } from '../screens/SignInScreen'
@@ -33,8 +33,8 @@ export const routes: RouteObject[] = [
               { path: 'chat/:conversationId', element: <ConversationScreen /> },
               { path: 'goals', element: <GoalsScreen /> },
               { path: 'goals/:goalId', element: <GoalDetailScreen /> },
-              { path: 'folders', element: <FoldersScreen /> },
-              { path: 'folders/:folderId', element: <FolderDetailScreen /> },
+              { path: 'rating', element: <RatingScreen /> },
+              { path: 'rating/:userId', element: <ParticipantScreen /> },
               { path: 'profile', element: <ProfileScreen /> },
             ],
           },

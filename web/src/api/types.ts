@@ -7,19 +7,41 @@ export type GoalStatus = 'active' | 'done' | 'archived'
 
 export type Goal = {
   id: string
-  folder_id: string | null
+  /** A theme such as Health or Career; '' when none. */
+  category: string
   title: string
   description: string
   status: GoalStatus
   /** YYYY-MM-DD */
   target_date: string | null
+  /** 0–100, set by the coach; earned in the Rating when the goal is done. */
+  points: number
+  completed_at: string | null
   /** Created by the assistant. */
   from_chat: boolean
   created_at: string
   updated_at: string
 }
 
-export type Folder = { id: string; name: string; goal_count: number; created_at: string }
+/** A row of the Rating. Ties share a rank. */
+export type Participant = {
+  id: string
+  display_name: string
+  rank: number
+  points: number
+  completed: number
+  active: number
+}
+
+export type Achievement = {
+  id: string
+  title: string
+  category: string
+  points: number
+  completed_at: string | null
+}
+
+export type ParticipantCard = { participant: Participant; achievements: Achievement[] }
 
 export type Conversation = { id: string; title: string; created_at: string }
 
@@ -40,20 +62,16 @@ export type CreateGoalInput = {
   title: string
   description?: string
   target_date?: string | null
-  folder_id?: string | null
+  category?: string
 }
 
-/** A missing key leaves the field alone; `null` clears target_date / folder_id. */
+/** A missing key leaves the field alone; `null` clears target_date. */
 export type UpdateGoalInput = Partial<
-  Pick<Goal, 'title' | 'description' | 'status' | 'target_date' | 'folder_id'>
+  Pick<Goal, 'title' | 'description' | 'status' | 'target_date' | 'category'>
 >
 
-export type FolderWithGoals = { folder: Folder; goals: Goal[] }
-
-export type ShareTarget = { goal_id: string } | { folder_id: string }
+export type ShareTarget = { goal_id: string }
 
 export type Share = { token: string; url: string }
 
-export type PublicShare =
-  | { kind: 'goal'; owner: string; goal: Goal }
-  | { kind: 'folder'; owner: string; folder: Folder; goals: Goal[] }
+export type PublicShare = { kind: 'goal'; owner: string; goal: Goal }

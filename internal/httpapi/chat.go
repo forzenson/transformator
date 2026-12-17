@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/db"
 )
@@ -67,7 +65,7 @@ func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u db.User)
 }
 
 // postMessage stores the user's message, asks the model for a reply and
-// creates the goals it proposed, filed into folders by name.
+// creates the goals it proposed with the category and points it chose.
 func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) {
 	c, ok := s.conversation(w, r, u)
 	if !ok {
@@ -128,20 +126,13 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	created := make([]Goal, 0, len(reply.Goals))
 	for _, d := range reply.Goals {
-		var folderID *uuid.UUID
-		if name := strings.TrimSpace(d.Folder); name != "" {
-			f, err := q.GetFolderByName(ctx, db.GetFolderByNameParams{OwnerID: u.ID, Name: name})
-			if isNotFound(err) {
-				f, err = q.CreateFolder(ctx, db.CreateFolderParams{OwnerID: u.ID, Name: name})
-			}
-			if err != nil {
-				internalError(w, r, err)
-				return
-			}
-			folderID = &f.ID
+		category := d.Category
+		if rs := []rune(category); len(rs) > 60 {
+			category = string(rs[:60])
 		}
+		category, _ = cleanCategory(category)
 		g, err := q.CreateGoal(ctx, db.CreateGoalParams{
-			OwnerID: u.ID, FolderID: folderID, Title: d.Title, Description: d.Description,
+			OwnerID: u.ID, Category: category, Points: clampPoints(d.Points), Title: d.Title, Description: d.Description,
 			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID,
 		})
 		if err != nil {
@@ -158,4 +149,13 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		"messages":      []Message{toMessage(userMsg), toMessage(assistantMsg)},
 		"created_goals": created,
 	})
+}
+
+// clampPoints keeps the model's points inside what the database accepts.
+// clampPoints keeps the contract's 10-100; anything below 10 scores nothing.
+func clampPoints(p int) int32 {
+	if p < 10 {
+		return 0
+	}
+	return int32(min(p, 100))
 }

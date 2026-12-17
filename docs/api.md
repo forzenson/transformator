@@ -15,12 +15,20 @@ proxies `/api` to `localhost:8080`).
 ```ts
 type User = { id: string; display_name: string }
 type Goal = {
-  id: string; folder_id: string | null; title: string; description: string
+  id: string; category: string  // '' when none
+  title: string; description: string
   status: 'active' | 'done' | 'archived'; target_date: string | null
+  points: number              // 0–100, set by the assistant; 0 for goals added by hand
+  completed_at: string | null // set when status becomes done, cleared when it leaves done
   from_chat: boolean          // created by the assistant
   created_at: string; updated_at: string
 }
-type Folder = { id: string; name: string; goal_count: number; created_at: string }
+type Participant = {          // a row of the Rating; ties share a rank
+  id: string; display_name: string; rank: number
+  points: number              // sum of points of done goals
+  completed: number; active: number  // scored goals only
+}
+type Achievement = { id: string; title: string; category: string; points: number; completed_at: string | null }
 type Conversation = { id: string; title: string; created_at: string }
 type Message = { id: string; role: 'user' | 'assistant'; content: string; created_at: string }
 ```
@@ -35,25 +43,23 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |
 | POST | `/api/conversations/{id}/messages` | `{content}` | `{messages: [user, assistant], created_goals: Goal[]}` |
-| GET | `/api/goals?folder_id=` | | `{goals: Goal[]}` newest first |
-| POST | `/api/goals` | `{title, description?, target_date?, folder_id?}` | `Goal` (201) |
+| GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
+| POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
-| PATCH | `/api/goals/{id}` | any of `title, description, status, target_date, folder_id` | `Goal`; `null` clears `target_date`/`folder_id` |
+| PATCH | `/api/goals/{id}` | any of `title, description, status, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 |
 | DELETE | `/api/goals/{id}` | | 204 |
-| GET | `/api/folders` | | `{folders: Folder[]}` by name |
-| POST | `/api/folders` | `{name}` | `Folder` (201) |
-| GET | `/api/folders/{id}` | | `{folder: Folder, goals: Goal[]}` |
-| PATCH | `/api/folders/{id}` | `{name}` | `Folder` |
-| DELETE | `/api/folders/{id}` | | 204; its goals stay, without a folder |
-| POST | `/api/shares` | `{goal_id}` or `{folder_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
+| GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
+| GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
+| GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` done scored goals, newest first; 404 for a user with no scored goals |
+| POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
 | DELETE | `/api/shares/{token}` | | 204 (revoked) |
-| GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` or `{kind:'folder', owner, folder, goals}` |
+| GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |
 | GET | `/healthz` | | `ok` when the database answers |
 
 ## The chat
 
 `POST /api/conversations/{id}/messages` stores the message, sends the whole
 conversation to the AI provider (`internal/ai`), stores its reply and creates
-the goals it proposed — filed into a folder by name, created if missing.
+the goals it proposed, with the category and points it chose.
 With `AI_PROVIDER=fake` (the only one yet) a message like "I want to …",
 "Goal: …" or "Хочу …" becomes a goal; anything else gets a follow-up question.

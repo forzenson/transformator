@@ -17,7 +17,9 @@ export function GoalCard({ goal, to }: Props) {
         <StatusBadge status={goal.status} />
       </div>
       {goal.description ? <p className="mt-1 line-clamp-2 text-sm text-slate-600">{goal.description}</p> : null}
-      <div className="mt-2 flex gap-3 text-xs text-slate-500">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+        {goal.points > 0 ? <span className="font-medium text-amber-700">{goal.points} pts</span> : null}
+        {goal.category ? <span>{goal.category}</span> : null}
         {goal.target_date ? <span>Target {formatDate(goal.target_date)}</span> : null}
         {goal.from_chat ? <span>From chat</span> : null}
       </div>

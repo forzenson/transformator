@@ -1,29 +1,28 @@
 import { useState, type FormEvent } from 'react'
-import { useFolders } from '../../api/hooks/folders'
 import { useCreateGoal } from '../../api/hooks/goals'
 import { Button } from '../../components/Button'
-import { Input, Select, TextArea } from '../../components/Input'
+import { CategoryInput } from '../../components/CategoryInput'
+import { Input, TextArea } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
 import { ErrorText } from '../../components/States'
 
-type Props = { open: boolean; onClose: () => void; folderId?: string }
+type Props = { open: boolean; onClose: () => void; category?: string }
 
-export function AddGoalSheet({ open, onClose, folderId }: Props) {
+export function AddGoalSheet({ open, onClose, category }: Props) {
   return (
     <Sheet open={open} title="New goal" onClose={onClose}>
       {/* Mounted only while open, so the form starts empty each time. */}
-      <AddGoalForm onDone={onClose} folderId={folderId} />
+      <AddGoalForm onDone={onClose} initialCategory={category} />
     </Sheet>
   )
 }
 
-function AddGoalForm({ onDone, folderId = '' }: { onDone: () => void; folderId?: string }) {
+function AddGoalForm({ onDone, initialCategory = '' }: { onDone: () => void; initialCategory?: string }) {
   const create = useCreateGoal()
-  const folders = useFolders()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [targetDate, setTargetDate] = useState('')
-  const [folder, setFolder] = useState(folderId)
+  const [category, setCategory] = useState(initialCategory)
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -32,7 +31,7 @@ function AddGoalForm({ onDone, folderId = '' }: { onDone: () => void; folderId?:
         title: title.trim(),
         description: description.trim(),
         target_date: targetDate || null,
-        folder_id: folder || null,
+        category: category.trim(),
       },
       { onSuccess: onDone },
     )
@@ -43,14 +42,10 @@ function AddGoalForm({ onDone, folderId = '' }: { onDone: () => void; folderId?:
       <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
       <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
       <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-      <Select label="Folder" value={folder} onChange={(e) => setFolder(e.target.value)}>
-        <option value="">No folder</option>
-        {folders.data?.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </Select>
+      <CategoryInput value={category} onChange={setCategory} />
+      <p className="text-xs text-slate-500">
+        Goals added here earn no points. To score one in the Rating, set it with the coach in Chat.
+      </p>
       <ErrorText error={create.error} />
       <Button type="submit" block loading={create.isPending} disabled={!title.trim()}>
         Add goal

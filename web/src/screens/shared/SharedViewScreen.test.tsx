@@ -16,15 +16,10 @@ it('says the link no longer works when the share was revoked', async () => {
   expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
 })
 
-it('shows a shared folder read-only, without signing in', async () => {
+it('shows a shared goal read-only, without signing in', async () => {
   mockFetch({
     'GET /api/public/shares/ok': {
-      body: {
-        kind: 'folder',
-        owner: 'Alex',
-        folder: { id: 'f1', name: 'Health', goal_count: 1, created_at: '2026-12-16T10:00:00Z' },
-        goals: [goal()],
-      },
+      body: { kind: 'goal', owner: 'Alex', goal: goal({ category: 'Health' }) },
     },
   })
   renderApp('/s/ok')

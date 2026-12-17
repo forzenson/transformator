@@ -4,7 +4,6 @@ import { usePublicShare } from '../../api/hooks/shares'
 import type { PublicShare } from '../../api/types'
 import { GoalCard } from '../../components/GoalCard'
 import { EmptyState, ErrorState, Loading } from '../../components/States'
-import { plural } from '../../lib/format'
 
 /** Public, read-only page behind /s/:token. No sign-in, no tab bar. */
 export function SharedViewScreen() {
@@ -48,27 +47,7 @@ function SharedContent({ share }: { share: PublicShare }) {
       <p className="text-sm text-slate-500">
         Shared by <span className="font-medium text-slate-800">{share.owner}</span>
       </p>
-      {share.kind === 'goal' ? (
-        <GoalCard goal={share.goal} />
-      ) : (
-        <>
-          <div>
-            <h1 className="text-xl font-semibold">📁 {share.folder.name}</h1>
-            <p className="text-sm text-slate-500">{plural(share.goals.length, 'goal')}</p>
-          </div>
-          {share.goals.length === 0 ? (
-            <EmptyState title="No goals in this folder yet" />
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {share.goals.map((g) => (
-                <li key={g.id}>
-                  <GoalCard goal={g} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      <GoalCard goal={share.goal} />
     </div>
   )
 }

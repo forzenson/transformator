@@ -12,17 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const countGoalsInFolder = `-- name: CountGoalsInFolder :one
-SELECT count(*)::int FROM goals WHERE folder_id = $1
-`
-
-func (q *Queries) CountGoalsInFolder(ctx context.Context, folderID *uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, countGoalsInFolder, folderID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createConversation = `-- name: CreateConversation :one
 INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING id, owner_id, title, created_at
 `
@@ -44,55 +33,35 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 	return i, err
 }
 
-const createFolder = `-- name: CreateFolder :one
-INSERT INTO folders (owner_id, name) VALUES ($1, $2) RETURNING id, owner_id, name, created_at
-`
-
-type CreateFolderParams struct {
-	OwnerID uuid.UUID `json:"owner_id"`
-	Name    string    `json:"name"`
-}
-
-func (q *Queries) CreateFolder(ctx context.Context, arg CreateFolderParams) (Folder, error) {
-	row := q.db.QueryRow(ctx, createFolder, arg.OwnerID, arg.Name)
-	var i Folder
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const createGoal = `-- name: CreateGoal :one
-INSERT INTO goals (owner_id, folder_id, title, description, target_date, source_message_id)
-VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at
+INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
 `
 
 type CreateGoalParams struct {
 	OwnerID         uuid.UUID  `json:"owner_id"`
-	FolderID        *uuid.UUID `json:"folder_id"`
+	Category        string     `json:"category"`
 	Title           string     `json:"title"`
 	Description     string     `json:"description"`
 	TargetDate      *time.Time `json:"target_date"`
+	Points          int32      `json:"points"`
 	SourceMessageID *uuid.UUID `json:"source_message_id"`
 }
 
 func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, createGoal,
 		arg.OwnerID,
-		arg.FolderID,
+		arg.Category,
 		arg.Title,
 		arg.Description,
 		arg.TargetDate,
+		arg.Points,
 		arg.SourceMessageID,
 	)
 	var i Goal
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.FolderID,
 		&i.Title,
 		&i.Description,
 		&i.Status,
@@ -100,6 +69,9 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.SourceMessageID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
 	)
 	return i, err
 }
@@ -143,29 +115,22 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const createShare = `-- name: CreateShare :one
-INSERT INTO shares (token, owner_id, goal_id, folder_id) VALUES ($1, $2, $3, $4) RETURNING token, owner_id, goal_id, folder_id, created_at, revoked_at
+INSERT INTO shares (token, owner_id, goal_id) VALUES ($1, $2, $3) RETURNING token, owner_id, goal_id, created_at, revoked_at
 `
 
 type CreateShareParams struct {
-	Token    string     `json:"token"`
-	OwnerID  uuid.UUID  `json:"owner_id"`
-	GoalID   *uuid.UUID `json:"goal_id"`
-	FolderID *uuid.UUID `json:"folder_id"`
+	Token   string    `json:"token"`
+	OwnerID uuid.UUID `json:"owner_id"`
+	GoalID  uuid.UUID `json:"goal_id"`
 }
 
 func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (Share, error) {
-	row := q.db.QueryRow(ctx, createShare,
-		arg.Token,
-		arg.OwnerID,
-		arg.GoalID,
-		arg.FolderID,
-	)
+	row := q.db.QueryRow(ctx, createShare, arg.Token, arg.OwnerID, arg.GoalID)
 	var i Share
 	err := row.Scan(
 		&i.Token,
 		&i.OwnerID,
 		&i.GoalID,
-		&i.FolderID,
 		&i.CreatedAt,
 		&i.RevokedAt,
 	)
@@ -181,23 +146,6 @@ func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, err
 	var i User
 	err := row.Scan(&i.ID, &i.DisplayName, &i.CreatedAt)
 	return i, err
-}
-
-const deleteFolder = `-- name: DeleteFolder :execrows
-DELETE FROM folders WHERE id = $1 AND owner_id = $2
-`
-
-type DeleteFolderParams struct {
-	ID      uuid.UUID `json:"id"`
-	OwnerID uuid.UUID `json:"owner_id"`
-}
-
-func (q *Queries) DeleteFolder(ctx context.Context, arg DeleteFolderParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteFolder, arg.ID, arg.OwnerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const deleteGoal = `-- name: DeleteGoal :execrows
@@ -218,7 +166,7 @@ func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (int64, 
 }
 
 const getActiveShare = `-- name: GetActiveShare :one
-SELECT token, owner_id, goal_id, folder_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
+SELECT token, owner_id, goal_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) GetActiveShare(ctx context.Context, token string) (Share, error) {
@@ -228,7 +176,6 @@ func (q *Queries) GetActiveShare(ctx context.Context, token string) (Share, erro
 		&i.Token,
 		&i.OwnerID,
 		&i.GoalID,
-		&i.FolderID,
 		&i.CreatedAt,
 		&i.RevokedAt,
 	)
@@ -256,66 +203,8 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 	return i, err
 }
 
-const getFolder = `-- name: GetFolder :one
-SELECT id, owner_id, name, created_at FROM folders WHERE id = $1 AND owner_id = $2
-`
-
-type GetFolderParams struct {
-	ID      uuid.UUID `json:"id"`
-	OwnerID uuid.UUID `json:"owner_id"`
-}
-
-func (q *Queries) GetFolder(ctx context.Context, arg GetFolderParams) (Folder, error) {
-	row := q.db.QueryRow(ctx, getFolder, arg.ID, arg.OwnerID)
-	var i Folder
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getFolderByID = `-- name: GetFolderByID :one
-SELECT id, owner_id, name, created_at FROM folders WHERE id = $1
-`
-
-func (q *Queries) GetFolderByID(ctx context.Context, id uuid.UUID) (Folder, error) {
-	row := q.db.QueryRow(ctx, getFolderByID, id)
-	var i Folder
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getFolderByName = `-- name: GetFolderByName :one
-SELECT id, owner_id, name, created_at FROM folders WHERE owner_id = $1 AND lower(name) = lower($2) ORDER BY created_at LIMIT 1
-`
-
-type GetFolderByNameParams struct {
-	OwnerID uuid.UUID `json:"owner_id"`
-	Name    string    `json:"name"`
-}
-
-func (q *Queries) GetFolderByName(ctx context.Context, arg GetFolderByNameParams) (Folder, error) {
-	row := q.db.QueryRow(ctx, getFolderByName, arg.OwnerID, arg.Name)
-	var i Folder
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
 const getGoal = `-- name: GetGoal :one
-SELECT id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at FROM goals WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals WHERE id = $1 AND owner_id = $2
 `
 
 type GetGoalParams struct {
@@ -329,7 +218,6 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) 
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.FolderID,
 		&i.Title,
 		&i.Description,
 		&i.Status,
@@ -337,12 +225,15 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) 
 		&i.SourceMessageID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
 	)
 	return i, err
 }
 
 const getGoalByID = `-- name: GetGoalByID :one
-SELECT id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at FROM goals WHERE id = $1
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals WHERE id = $1
 `
 
 func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
@@ -351,7 +242,6 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.FolderID,
 		&i.Title,
 		&i.Description,
 		&i.Status,
@@ -359,6 +249,9 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 		&i.SourceMessageID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
 	)
 	return i, err
 }
@@ -384,6 +277,75 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	var i User
 	err := row.Scan(&i.ID, &i.DisplayName, &i.CreatedAt)
 	return i, err
+}
+
+const listAchievements = `-- name: ListAchievements :many
+SELECT id, title, category, points, completed_at FROM goals
+WHERE owner_id = $1 AND status = 'done' AND points > 0
+ORDER BY completed_at DESC NULLS LAST, created_at DESC
+`
+
+type ListAchievementsRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Category    string     `json:"category"`
+	Points      int32      `json:"points"`
+	CompletedAt *time.Time `json:"completed_at"`
+}
+
+func (q *Queries) ListAchievements(ctx context.Context, ownerID uuid.UUID) ([]ListAchievementsRow, error) {
+	rows, err := q.db.Query(ctx, listAchievements, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAchievementsRow
+	for rows.Next() {
+		var i ListAchievementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Category,
+			&i.Points,
+			&i.CompletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCategories = `-- name: ListCategories :many
+SELECT category FROM (
+    SELECT DISTINCT ON (lower(category)) category FROM goals
+    WHERE owner_id = $1 AND category <> ''
+    ORDER BY lower(category), created_at
+) c ORDER BY lower(category)
+`
+
+// One spelling per category, ignoring case, as the filter does.
+func (q *Queries) ListCategories(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCategories, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var category string
+		if err := rows.Scan(&category); err != nil {
+			return nil, err
+		}
+		items = append(items, category)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listConversations = `-- name: ListConversations :many
@@ -415,59 +377,20 @@ func (q *Queries) ListConversations(ctx context.Context, ownerID uuid.UUID) ([]C
 	return items, nil
 }
 
-const listFolders = `-- name: ListFolders :many
-SELECT f.id, f.owner_id, f.name, f.created_at, (SELECT count(*) FROM goals g WHERE g.folder_id = f.id)::int AS goal_count
-FROM folders f WHERE f.owner_id = $1 ORDER BY f.name
-`
-
-type ListFoldersRow struct {
-	ID        uuid.UUID `json:"id"`
-	OwnerID   uuid.UUID `json:"owner_id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	GoalCount int32     `json:"goal_count"`
-}
-
-func (q *Queries) ListFolders(ctx context.Context, ownerID uuid.UUID) ([]ListFoldersRow, error) {
-	rows, err := q.db.Query(ctx, listFolders, ownerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListFoldersRow
-	for rows.Next() {
-		var i ListFoldersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.Name,
-			&i.CreatedAt,
-			&i.GoalCount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listGoals = `-- name: ListGoals :many
-SELECT id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at FROM goals
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals
 WHERE owner_id = $1
-  AND ($2::uuid IS NULL OR folder_id = $2)
+  AND ($2::text IS NULL OR lower(category) = lower($2))
 ORDER BY created_at DESC
 `
 
 type ListGoalsParams struct {
-	OwnerID  uuid.UUID  `json:"owner_id"`
-	FolderID *uuid.UUID `json:"folder_id"`
+	OwnerID  uuid.UUID `json:"owner_id"`
+	Category *string   `json:"category"`
 }
 
 func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, error) {
-	rows, err := q.db.Query(ctx, listGoals, arg.OwnerID, arg.FolderID)
+	rows, err := q.db.Query(ctx, listGoals, arg.OwnerID, arg.Category)
 	if err != nil {
 		return nil, err
 	}
@@ -478,7 +401,6 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, e
 		if err := rows.Scan(
 			&i.ID,
 			&i.OwnerID,
-			&i.FolderID,
 			&i.Title,
 			&i.Description,
 			&i.Status,
@@ -486,41 +408,9 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, e
 			&i.SourceMessageID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listGoalsInFolder = `-- name: ListGoalsInFolder :many
-SELECT id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at FROM goals WHERE folder_id = $1 ORDER BY created_at DESC
-`
-
-func (q *Queries) ListGoalsInFolder(ctx context.Context, folderID *uuid.UUID) ([]Goal, error) {
-	rows, err := q.db.Query(ctx, listGoalsInFolder, folderID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Goal
-	for rows.Next() {
-		var i Goal
-		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.FolderID,
-			&i.Title,
-			&i.Description,
-			&i.Status,
-			&i.TargetDate,
-			&i.SourceMessageID,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Category,
+			&i.Points,
+			&i.CompletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -562,26 +452,50 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 	return items, nil
 }
 
-const renameFolder = `-- name: RenameFolder :one
-UPDATE folders SET name = $3 WHERE id = $1 AND owner_id = $2 RETURNING id, owner_id, name, created_at
+const listRating = `-- name: ListRating :many
+SELECT u.id, u.display_name,
+       coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
+       count(*) FILTER (WHERE g.status = 'done')::int AS completed,
+       count(*) FILTER (WHERE g.status = 'active')::int AS active
+FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
+GROUP BY u.id, u.display_name
+ORDER BY points DESC, completed DESC, u.display_name, u.id
 `
 
-type RenameFolderParams struct {
-	ID      uuid.UUID `json:"id"`
-	OwnerID uuid.UUID `json:"owner_id"`
-	Name    string    `json:"name"`
+type ListRatingRow struct {
+	ID          uuid.UUID `json:"id"`
+	DisplayName string    `json:"display_name"`
+	Points      int32     `json:"points"`
+	Completed   int32     `json:"completed"`
+	Active      int32     `json:"active"`
 }
 
-func (q *Queries) RenameFolder(ctx context.Context, arg RenameFolderParams) (Folder, error) {
-	row := q.db.QueryRow(ctx, renameFolder, arg.ID, arg.OwnerID, arg.Name)
-	var i Folder
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Name,
-		&i.CreatedAt,
-	)
-	return i, err
+// Rating: every participant with a scored goal, by points earned on done goals.
+// Goals added by hand (0 points) stay private and do not count.
+func (q *Queries) ListRating(ctx context.Context) ([]ListRatingRow, error) {
+	rows, err := q.db.Query(ctx, listRating)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRatingRow
+	for rows.Next() {
+		var i ListRatingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.Points,
+			&i.Completed,
+			&i.Active,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeShare = `-- name: RevokeShare :execrows
@@ -617,37 +531,46 @@ func (q *Queries) SetConversationTitleIfEmpty(ctx context.Context, arg SetConver
 
 const updateGoal = `-- name: UpdateGoal :one
 UPDATE goals SET
-    title       = coalesce($1, title),
-    description = coalesce($2, description),
-    status      = coalesce($3, status),
-    target_date = CASE WHEN $4::bool THEN $5::date ELSE target_date END,
-    folder_id   = CASE WHEN $6::bool THEN $7::uuid ELSE folder_id END,
-    updated_at  = now()
-WHERE id = $8 AND owner_id = $9
-RETURNING id, owner_id, folder_id, title, description, status, target_date, source_message_id, created_at, updated_at
+    points       = CASE WHEN
+        coalesce($1::text <> title, false) OR
+        coalesce($2::text <> description, false) OR
+        ($3::bool AND $4::date IS DISTINCT FROM target_date)
+        THEN 0 ELSE points END,
+    title        = coalesce($1, title),
+    description  = coalesce($2, description),
+    category     = coalesce($5, category),
+    status       = coalesce($6, status),
+    completed_at = CASE
+        WHEN $6::text IS NULL THEN completed_at
+        WHEN $6::text = 'done' THEN coalesce(completed_at, now())
+        ELSE NULL END,
+    target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
+    updated_at   = now()
+WHERE id = $7 AND owner_id = $8
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
 `
 
 type UpdateGoalParams struct {
 	Title         *string    `json:"title"`
 	Description   *string    `json:"description"`
-	Status        *string    `json:"status"`
 	SetTargetDate bool       `json:"set_target_date"`
 	TargetDate    *time.Time `json:"target_date"`
-	SetFolderID   bool       `json:"set_folder_id"`
-	FolderID      *uuid.UUID `json:"folder_id"`
+	Category      *string    `json:"category"`
+	Status        *string    `json:"status"`
 	ID            uuid.UUID  `json:"id"`
 	OwnerID       uuid.UUID  `json:"owner_id"`
 }
 
+// Changing what a scored goal asks for (title, description, deadline) drops
+// its points: they were given for the goal as the coach checked it.
 func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, updateGoal,
 		arg.Title,
 		arg.Description,
-		arg.Status,
 		arg.SetTargetDate,
 		arg.TargetDate,
-		arg.SetFolderID,
-		arg.FolderID,
+		arg.Category,
+		arg.Status,
 		arg.ID,
 		arg.OwnerID,
 	)
@@ -655,7 +578,6 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.FolderID,
 		&i.Title,
 		&i.Description,
 		&i.Status,
@@ -663,6 +585,9 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		&i.SourceMessageID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
 	)
 	return i, err
 }
