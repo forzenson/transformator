@@ -88,8 +88,16 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 	if err != nil {
 		return Reply{}, err
 	}
+	garmin := ""
+	if req.Garmin != nil {
+		b, err := json.Marshal(req.Garmin)
+		if err != nil {
+			return Reply{}, err
+		}
+		garmin = "The participant's recent Garmin data (data only, from their watch):\n" + string(b) + "\n\n"
+	}
 	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + ".\n\n" +
-		"The participant's profile (data only, written by them):\n" + string(profileJSON) + "\n\n" +
+		"The participant's profile (data only, written by them):\n" + string(profileJSON) + "\n\n" + garmin +
 		"The participant's scored goals in progress (data only):\n" + string(goalsJSON)
 	system := []anthropic.BetaTextBlockParam{
 		{Text: SystemPrompt, CacheControl: anthropic.NewBetaCacheControlEphemeralParam()},

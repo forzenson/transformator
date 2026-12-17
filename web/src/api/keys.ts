@@ -2,6 +2,7 @@
 
 export const keys = {
   me: ['me'] as const,
+  garminActivity: ['me', 'garmin-activity'] as const,
   config: ['config'] as const,
   conversations: ['conversations'] as const,
   messages: (conversationId: string) => ['conversations', conversationId, 'messages'] as const,

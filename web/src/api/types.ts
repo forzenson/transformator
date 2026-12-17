@@ -20,7 +20,8 @@ export type User = {
   sex: Sex
   /** false: others see points and place, but no achievements. */
   goals_public: boolean
-  garmin: { connected: boolean; last4: string; set_at: string | null }
+  /** rejected: Garmin refused the key (expired or deleted). */
+  garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }
 }
 
 /** Which sign-in methods this server has on. */
@@ -104,3 +105,11 @@ export type ShareTarget = { goal_id: string }
 export type Share = { token: string; url: string }
 
 export type PublicShare = { kind: 'goal'; owner: string; goal: Goal }
+
+/** What the coach gets from Garmin: plain fields of each record, as Garmin names them. */
+export type GarminSnapshot = {
+  from: string
+  to: string
+  activities: Record<string, string | number | boolean>[]
+  daily_steps?: Record<string, string | number | boolean>[]
+}

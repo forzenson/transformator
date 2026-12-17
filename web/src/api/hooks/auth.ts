@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../client'
 import { keys } from '../keys'
-import type { DevLoginResponse, PublicConfig, User } from '../types'
+import type { DevLoginResponse, GarminSnapshot, PublicConfig, User } from '../types'
 
 export function useMe(enabled = true) {
   return useQuery({
@@ -51,8 +51,9 @@ function useMeMutation<V>(fn: (v: V) => Promise<User>) {
     mutationFn: fn,
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user)
-      // The Rating shows names.
+      // The Rating shows names; a new Garmin key means new data.
       void qc.invalidateQueries({ queryKey: keys.rating })
+      void qc.invalidateQueries({ queryKey: keys.garminActivity })
     },
   })
 }
@@ -68,6 +69,17 @@ export function useSetAvatar() {
 
 export function useClearAvatar() {
   return useMeMutation(() => request<User>('/api/me/avatar', { method: 'DELETE' }))
+}
+
+/** The participant's recent Garmin data, as the coach gets it. */
+export function useGarminActivity(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.garminActivity,
+    queryFn: ({ signal }) => request<GarminSnapshot>('/api/me/garmin/activity', { signal }),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
 }
 
 export function useSetGarminKey() {

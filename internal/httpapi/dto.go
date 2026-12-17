@@ -46,6 +46,8 @@ type Garmin struct {
 	Connected bool       `json:"connected"`
 	Last4     string     `json:"last4"`
 	SetAt     *time.Time `json:"set_at"`
+	// Rejected: Garmin refused the key (expired or deleted); save a new one.
+	Rejected bool `json:"rejected"`
 }
 
 type Goal struct {
@@ -113,7 +115,7 @@ func toUser(u db.User) User {
 		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
 		Country: u.Country, City: u.City, About: u.About,
 		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,
-		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt},
+		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt, Rejected: u.GarminKeyRejectedAt != nil},
 	}
 }
 

@@ -46,11 +46,16 @@ SELECT a.content_type, a.data, u.avatar_set_at FROM avatars a JOIN users u ON u.
 WHERE a.user_id = $1;
 
 -- name: SetGarminKey :one
-UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now()
+UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now(), garmin_key_rejected_at = NULL
 WHERE id = $1 RETURNING *;
 
+-- Only the key that was refused: a key saved meanwhile stays good.
+-- name: MarkGarminKeyRejected :exec
+UPDATE users SET garmin_key_rejected_at = now()
+WHERE id = $1 AND garmin_key_enc = $2 AND garmin_key_rejected_at IS NULL;
+
 -- name: ClearGarminKey :one
-UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL
+UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL, garmin_key_rejected_at = NULL
 WHERE id = $1 RETURNING *;
 
 -- name: CreateSession :exec
