@@ -51,6 +51,25 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, u db.User)
 	return c, true
 }
 
+// deleteConversation deletes one of the user's chats with its messages. The
+// goals the coach created in it stay, still marked as from the chat.
+func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	n, err := s.q.DeleteConversation(r.Context(), db.DeleteConversationParams{ID: id, OwnerID: u.ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		writeError(w, http.StatusNotFound, "not_found", "no such conversation")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u db.User) {
 	c, ok := s.conversation(w, r, u)
 	if !ok {

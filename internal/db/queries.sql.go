@@ -15,7 +15,7 @@ import (
 const abandonGoal = `-- name: AbandonGoal :one
 UPDATE goals SET status = 'abandoned', updated_at = now()
 WHERE id = $1 AND owner_id = $2 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat
 `
 
 type AbandonGoalParams struct {
@@ -39,6 +39,7 @@ func (q *Queries) AbandonGoal(ctx context.Context, arg AbandonGoalParams) (Goal,
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }
@@ -78,7 +79,7 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 const completeGoal = `-- name: CompleteGoal :one
 UPDATE goals SET status = 'done', completed_at = now(), updated_at = now()
 WHERE id = $1 AND owner_id = $2 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat
 `
 
 type CompleteGoalParams struct {
@@ -103,6 +104,7 @@ func (q *Queries) CompleteGoal(ctx context.Context, arg CompleteGoalParams) (Goa
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }
@@ -154,8 +156,8 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 }
 
 const createGoal = `-- name: CreateGoal :one
-INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat
 `
 
 type CreateGoalParams struct {
@@ -192,6 +194,7 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }
@@ -297,6 +300,24 @@ func (q *Queries) DeleteAvatar(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const deleteConversation = `-- name: DeleteConversation :execrows
+DELETE FROM conversations WHERE id = $1 AND owner_id = $2
+`
+
+type DeleteConversationParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+// Deletes a chat and its messages; goals created from it stay.
+func (q *Queries) DeleteConversation(ctx context.Context, arg DeleteConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteConversation, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteGoal = `-- name: DeleteGoal :execrows
 DELETE FROM goals WHERE id = $1 AND owner_id = $2
 `
@@ -399,7 +420,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 }
 
 const getGoal = `-- name: GetGoal :one
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat FROM goals WHERE id = $1 AND owner_id = $2
 `
 
 type GetGoalParams struct {
@@ -423,12 +444,13 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) 
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }
 
 const getGoalByID = `-- name: GetGoalByID :one
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals WHERE id = $1
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat FROM goals WHERE id = $1
 `
 
 func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
@@ -447,6 +469,7 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }
@@ -728,7 +751,7 @@ func (q *Queries) ListConversations(ctx context.Context, ownerID uuid.UUID) ([]C
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at FROM goals
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat FROM goals
 WHERE owner_id = $1
   AND ($2::text IS NULL OR lower(category) = lower($2))
 ORDER BY created_at DESC
@@ -761,6 +784,7 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, e
 			&i.Category,
 			&i.Points,
 			&i.CompletedAt,
+			&i.FromChat,
 		); err != nil {
 			return nil, err
 		}
@@ -1160,7 +1184,7 @@ UPDATE goals SET
     target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
     updated_at   = now()
 WHERE id = $6 AND owner_id = $7 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat
 `
 
 type UpdateGoalParams struct {
@@ -1199,6 +1223,7 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+		&i.FromChat,
 	)
 	return i, err
 }

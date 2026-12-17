@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
-import { useConversations, useCreatedGoals, useMessages, useSendMessage } from '../../api/hooks/chat'
+import { Link, useNavigate, useParams } from 'react-router'
+import {
+  useConversations,
+  useCreatedGoals,
+  useDeleteConversation,
+  useMessages,
+  useSendMessage,
+} from '../../api/hooks/chat'
+import { confirmDelete } from '../../lib/confirmDelete'
 import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
@@ -14,6 +21,10 @@ export function ConversationScreen() {
   const createdGoals = useCreatedGoals(conversationId).data ?? {}
   const send = useSendMessage(conversationId)
   const title = useConversations().data?.find((c) => c.id === conversationId)?.title || 'New chat'
+  const remove = useDeleteConversation()
+  const navigate = useNavigate()
+  const onDelete = () =>
+    confirmDelete({ title }) && remove.mutate(conversationId, { onSuccess: () => navigate('/', { replace: true }) })
   const [draft, setDraft] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -31,7 +42,22 @@ export function ConversationScreen() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={title} back="/" />
+      <PageHeader
+        title={title}
+        back="/"
+        actions={
+          <button
+            type="button"
+            aria-label="Delete chat"
+            disabled={remove.isPending || send.isPending}
+            onClick={onDelete}
+            className="min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+          >
+            🗑
+          </button>
+        }
+      />
+      <ErrorText error={remove.error} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.isPending ? (
           <Loading />

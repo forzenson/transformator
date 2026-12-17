@@ -74,6 +74,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/me/garmin/activity` | | `{from, to, activities: [...], daily_steps?: [...]}`: what the coach gets (activities of the last 4 weeks, steps of the last week; plain fields as Garmin names them); 404 without a key, 409 `garmin_rejected` when Garmin refused it, 502 when Garmin does not answer (remembered for 5 min), 503 when the server has no `GARMIN_ENCRYPTION_KEY` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
+| DELETE | `/api/conversations/{id}` | | 204; deletes the chat and its messages, the goals created in it stay (`from_chat` stays true); 404 if not yours |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |
 | POST | `/api/conversations/{id}/messages` | `{content}` | `{messages: [user, assistant], created_goals: Goal[]}` |
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |

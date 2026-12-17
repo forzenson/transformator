@@ -1,5 +1,5 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { request } from '../client'
+import { isApiError, request } from '../client'
 import { keys } from '../keys'
 import type { Conversation, Goal, Message, SendMessageResponse } from '../types'
 
@@ -20,6 +20,24 @@ export function useCreateConversation() {
     onSuccess: (c) => {
       qc.setQueryData<Conversation[]>(keys.conversations, (old) => (old ? [c, ...old] : [c]))
       qc.setQueryData<Message[]>(keys.messages(c.id), [])
+    },
+  })
+}
+
+/** Deletes a chat and its messages; the goals created in it stay. */
+export function useDeleteConversation() {
+  const qc = useQueryClient()
+  return useMutation({
+    // Already gone (deleted elsewhere) counts as deleted.
+    mutationFn: (id: string) =>
+      request<void>(`/api/conversations/${id}`, { method: 'DELETE' }).catch((e) => {
+        if (!isApiError(e, 404)) throw e
+      }),
+    onSuccess: (_, id) => {
+      qc.setQueryData<Conversation[]>(keys.conversations, (old) => old?.filter((c) => c.id !== id))
+      // The thread may still be on screen until it navigates away; its
+      // messages are left to the cache's own clean-up so it does not refetch.
+      qc.removeQueries({ queryKey: keys.createdGoals(id) })
     },
   })
 }

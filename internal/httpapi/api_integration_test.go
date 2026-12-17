@@ -197,6 +197,9 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 	books := chatGoal(t, ann, "I want to read 3 books")
 	run := chatGoal(t, ann, "I want to run 5 km")
 	handGoal := ann.do("POST", "/api/goals", map[string]string{"title": "Secret plan", "description": "private"}, 201)
+	if handGoal["from_chat"] != false {
+		t.Fatalf("a goal made by hand is marked as from the chat: %v", handGoal)
+	}
 	if handGoal["points"] != float64(0) {
 		t.Fatalf("a goal added by hand must earn nothing: %v", handGoal)
 	}
