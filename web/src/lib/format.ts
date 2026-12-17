@@ -1,10 +1,13 @@
 import type { GoalStatus } from '../api/types'
 
+/** The app speaks English whatever the browser's language. */
+export const LOCALE = 'en-GB'
+
 /** "2027-06-01" → "1 Jun 2027", read as a calendar date (no time-zone shift). */
 export function formatDate(ymd: string): string {
   const [y, m, d] = ymd.split('-').map(Number)
   if (!y || !m || !d) return ymd
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, {
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -14,7 +17,7 @@ export function formatDate(ymd: string): string {
 
 /** An RFC 3339 time → "1 Jun 2027" in the reader's time zone. */
 export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function plural(n: number, one: string, many = one + 's'): string {

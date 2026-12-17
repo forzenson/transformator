@@ -302,3 +302,12 @@ func TestNewClaudeNeedsAKey(t *testing.T) {
 		t.Fatalf("claude with a key: %v", err)
 	}
 }
+
+func TestGoalFieldsAreAskedInEnglish(t *testing.T) {
+	props := CreateGoalTool["input_schema"].(map[string]any)["properties"].(map[string]any)
+	for _, f := range []string{"title", "description", "category"} {
+		if d, _ := props[f].(map[string]any)["description"].(string); !strings.Contains(d, "English") {
+			t.Errorf("%s: the tool must ask for English, got %q", f, d)
+		}
+	}
+}
