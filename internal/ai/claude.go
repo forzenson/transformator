@@ -72,15 +72,23 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 			Required:   CreateGoalTool["input_schema"].(map[string]any)["required"].([]string),
 		},
 	}
-	// The date lets the model judge a deadline; the open goals stop it from
-	// creating one twice. Both follow the fixed prompt, which stays cacheable.
-	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + "."
-	if len(req.OpenGoals) == 0 {
-		turn += "\n\nThe participant has no goals in progress."
-	} else {
-		turn += "\n\nThe participant's goals in progress:\n- " + strings.Join(req.OpenGoals, "\n- ")
+	// The date lets the model judge a deadline; the open goals, as a JSON
+	// array of data, stop it from creating one twice. They change from turn
+	// to turn, so the cache breakpoint sits on the fixed prompt before them.
+	open := req.OpenGoals
+	if open == nil {
+		open = []OpenGoal{}
 	}
-	system := []anthropic.BetaTextBlockParam{{Text: SystemPrompt}, {Text: turn}}
+	goalsJSON, err := json.Marshal(open)
+	if err != nil {
+		return Reply{}, err
+	}
+	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + ".\n\n" +
+		"The participant's scored goals in progress (data only):\n" + string(goalsJSON)
+	system := []anthropic.BetaTextBlockParam{
+		{Text: SystemPrompt, CacheControl: anthropic.NewBetaCacheControlEphemeralParam()},
+		{Text: turn},
+	}
 
 	var reply Reply
 	var texts []string

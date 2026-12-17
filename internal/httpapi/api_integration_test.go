@@ -302,14 +302,17 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
 	path := "/api/conversations/" + conv["id"].(string) + "/messages"
+	ann.do("POST", "/api/goals", map[string]any{"title": "hand-added " + rand.Text()}, 201)
 	ann.do("POST", path, map[string]string{"content": "what next?"}, 200)
 	last := seen[len(seen)-1]
-	want := fmt.Sprintf("%q (20 points)", book)
-	if len(last.OpenGoals) != 1 || last.OpenGoals[0] != want {
-		t.Fatalf("open goals: %q, want only %q", last.OpenGoals, want)
+	if len(last.OpenGoals) != 1 || last.OpenGoals[0] != (ai.OpenGoal{Title: book, Points: 20}) {
+		t.Fatalf("open goals: %+v, want only the scored %q", last.OpenGoals, book)
 	}
 	if len(last.History) != 1 || last.History[0].Content != "what next?" {
 		t.Fatalf("history: %+v", last.History)
+	}
+	if conv := ann.do("GET", "/api/conversations", nil, 200)["conversations"].([]any)[0].(map[string]any); conv["title"] != "what next?" {
+		t.Fatalf("title: %v", conv)
 	}
 
 	busy = true
@@ -317,7 +320,15 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	if out["error"].(map[string]any)["code"] != "unavailable" {
 		t.Fatalf("busy: %v", out)
 	}
-	// The unanswered message is not kept, so a resend leaves no orphan.
+	// The unanswered message is not kept, so a resend leaves no orphan,
+	// and a conversation whose first message failed keeps no title.
+	fresh := ann.do("POST", "/api/conversations", map[string]any{}, 201)
+	ann.do("POST", "/api/conversations/"+fresh["id"].(string)+"/messages", map[string]string{"content": "lost words"}, 503)
+	for _, c := range ann.do("GET", "/api/conversations", nil, 200)["conversations"].([]any) {
+		if c.(map[string]any)["title"] == "lost words" {
+			t.Fatalf("a failed message titled the conversation: %v", c)
+		}
+	}
 	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
 		t.Fatalf("messages after a busy reply: %v", msgs)
 	}

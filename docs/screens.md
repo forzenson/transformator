@@ -39,7 +39,7 @@ is a dev sign-in. Returns to `?from=` after.
 New chat. `screens/chat/ConversationScreen.tsx`: the thread, message bubbles,
 the composer pinned to the bottom (Enter sends, Shift+Enter new line). While a
 message is in flight the user's bubble shows faded with "Assistant is
-thinking…". When the reply created goals, a "Goal created" card per goal sits
+thinking…". When the reply created goals, an "Achievement created · N pts" card per goal sits
 under the reply and links to the goal.
 
 - API: `GET/POST /api/conversations` (`useConversations`,
@@ -148,4 +148,4 @@ export only components).
 - There is no endpoint listing a user's shares, so the UI can revoke only the
   link it just created.
 - `GET /api/conversations/{id}/messages` does not say which goals a message
-  created, so the "Goal created" cards are gone after a reload.
+  created, so the "Achievement created" cards are gone after a reload.

@@ -468,7 +468,7 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 
 const listOpenGoals = `-- name: ListOpenGoals :many
 SELECT title, points, target_date FROM goals
-WHERE owner_id = $1 AND status = 'active'
+WHERE owner_id = $1 AND status = 'active' AND points > 0
 ORDER BY created_at DESC, id
 LIMIT 50
 `
@@ -479,7 +479,9 @@ type ListOpenGoalsRow struct {
 	TargetDate *time.Time `json:"target_date"`
 }
 
-// The participant's goals in progress, for the coach.
+// The participant's scored goals in progress, for the coach. A goal added or
+// retitled by hand has 0 points and is left out, so the coach may still
+// create a scored version of it.
 func (q *Queries) ListOpenGoals(ctx context.Context, ownerID uuid.UUID) ([]ListOpenGoalsRow, error) {
 	rows, err := q.db.Query(ctx, listOpenGoals, ownerID)
 	if err != nil {

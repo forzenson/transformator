@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -93,14 +92,6 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
-	title := []rune(content)
-	if len(title) > 60 {
-		title = append(title[:60], '…')
-	}
-	if err := s.q.SetConversationTitleIfEmpty(ctx, db.SetConversationTitleIfEmptyParams{ID: c.ID, Title: string(title)}); err != nil {
-		internalError(w, r, err)
-		return
-	}
 
 	ms, err := s.q.ListMessages(ctx, c.ID)
 	if err != nil {
@@ -133,6 +124,8 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		return
 	}
 
+	// The reply is paid for: store it even if the client has gone.
+	ctx = context.WithoutCancel(ctx)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		internalError(w, r, err)
@@ -140,6 +133,15 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	defer tx.Rollback(ctx)
 	q := s.q.WithTx(tx)
+	// The first answered message titles the conversation.
+	title := []rune(content)
+	if len(title) > 60 {
+		title = append(title[:60], '…')
+	}
+	if err := q.SetConversationTitleIfEmpty(ctx, db.SetConversationTitleIfEmptyParams{ID: c.ID, Title: string(title)}); err != nil {
+		internalError(w, r, err)
+		return
+	}
 	assistantMsg, err := q.CreateMessage(ctx, db.CreateMessageParams{ConversationID: c.ID, Role: "assistant", Content: reply.Text})
 	if err != nil {
 		internalError(w, r, err)
@@ -192,11 +194,11 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
 	}
 	for _, g := range open {
-		line := fmt.Sprintf("%q (%d points", g.Title, g.Points)
+		o := ai.OpenGoal{Title: g.Title, Points: int(g.Points)}
 		if g.TargetDate != nil {
-			line += ", by " + g.TargetDate.Format(dateLayout)
+			o.TargetDate = g.TargetDate.Format(dateLayout)
 		}
-		req.OpenGoals = append(req.OpenGoals, line+")")
+		req.OpenGoals = append(req.OpenGoals, o)
 	}
 	return req, nil
 }
