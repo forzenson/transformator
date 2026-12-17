@@ -192,7 +192,7 @@ const (
 )
 
 // Snapshot reads the activities of the last four weeks and the steps of the
-// last week. Steps are best effort: their failure leaves them out.
+// last week. Steps are best effort: Garmin failing them leaves them out.
 func (c *Client) Snapshot(ctx context.Context, key string, today time.Time) (Snapshot, error) {
 	day := func(t time.Time) string { return t.Format("2006-01-02") }
 	from := today.AddDate(0, 0, -activityDays+1)
@@ -211,7 +211,8 @@ func (c *Client) Snapshot(ctx context.Context, key string, today time.Time) (Sna
 		for _, rec := range records(raw, stepDays) {
 			s.DailySteps = append(s.DailySteps, trim(rec, stepFields))
 		}
-	} else if errors.Is(err, ErrKeyRejected) {
+	} else if errors.Is(err, ErrKeyRejected) || ctx.Err() != nil {
+		// A refused key, or no time left: not a snapshot worth keeping.
 		return Snapshot{}, err
 	}
 	return s, nil

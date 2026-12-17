@@ -45,15 +45,15 @@ export type ProfilePatch = Partial<
   Pick<User, 'display_name' | 'country' | 'city' | 'about' | 'height_cm' | 'weight_kg' | 'age' | 'sex' | 'goals_public'>
 >
 
-function useMeMutation<V>(fn: (v: V) => Promise<User>) {
+function useMeMutation<V>(fn: (v: V) => Promise<User>, garminKey = false) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user)
-      // The Rating shows names; a new Garmin key means new data.
+      // The Rating shows names; only a new Garmin key means new Garmin data.
       void qc.invalidateQueries({ queryKey: keys.rating })
-      void qc.invalidateQueries({ queryKey: keys.garminActivity })
+      if (garminKey) void qc.invalidateQueries({ queryKey: keys.garminActivity })
     },
   })
 }
@@ -92,11 +92,12 @@ export function useGarminActivity(enabled: boolean) {
 }
 
 export function useSetGarminKey() {
-  return useMeMutation((apiKey: string) =>
-    request<User>('/api/me/garmin', { method: 'PUT', body: { api_key: apiKey } }),
+  return useMeMutation(
+    (apiKey: string) => request<User>('/api/me/garmin', { method: 'PUT', body: { api_key: apiKey } }),
+    true,
   )
 }
 
 export function useClearGarminKey() {
-  return useMeMutation(() => request<User>('/api/me/garmin', { method: 'DELETE' }))
+  return useMeMutation(() => request<User>('/api/me/garmin', { method: 'DELETE' }), true)
 }

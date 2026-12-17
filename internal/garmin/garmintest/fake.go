@@ -32,6 +32,10 @@ type Fake struct {
 	TokenStatus atomic.Int32
 	// QuotedToken makes the exchange answer the token in JSON quotes.
 	QuotedToken atomic.Bool
+	// Stall delays every data call by this much (or until the caller gives up).
+	Stall atomic.Int64 // nanoseconds
+	// DataCalls counts data calls.
+	DataCalls atomic.Int32
 }
 
 // FirstQuery is the request URI of the first data call.
@@ -75,6 +79,14 @@ func NewFake(key string) *Fake {
 			if r.Header.Get("Authorization") != "Bearer "+tok || f.RevokeToken.CompareAndSwap(true, false) {
 				http.Error(w, "", http.StatusUnauthorized)
 				return
+			}
+			f.DataCalls.Add(1)
+			if d := time.Duration(f.Stall.Load()); d > 0 {
+				select {
+				case <-time.After(d):
+				case <-r.Context().Done():
+					return
+				}
 			}
 			f.mu.Lock()
 			f.queries = append(f.queries, r.URL.RequestURI())

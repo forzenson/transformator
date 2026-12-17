@@ -115,7 +115,9 @@ steps of the last 7 days are read and kept for 30 minutes per participant.
 The coach gets them as data with each message; Garmin trouble never fails the
 chat; a failed read is remembered for 5 minutes so a struggling Garmin does
 not slow every message. A key the token exchange refuses (401) is marked
-`rejected` until a new key is saved; a 403 or 5xx is a passing error. Garmin publishes no response schema, so known fields are kept and,
+`rejected` until a new key is saved, and so is a key the server can no longer
+read (sealed under another `GARMIN_ENCRYPTION_KEY`); a 403, a 5xx or a read
+slower than the chat's 4 s is a passing error. Garmin publishes no response schema, so known fields are kept and,
 failing those, a few plain fields with telling names.
 
 Garmin intends the Personal API for a person's own data, not for commercial

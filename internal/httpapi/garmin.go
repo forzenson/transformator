@@ -21,6 +21,13 @@ const (
 	garminBackoff = 5 * time.Minute
 )
 
+// errGarminSlow is the cause of our own deadline on a Garmin read.
+var errGarminSlow = errors.New("garmin took too long")
+
+// coachGarminWait is how long a chat message waits for Garmin data. A
+// variable so tests can shorten it.
+var coachGarminWait = 4 * time.Second
+
 // garminCache keeps each participant's last Garmin snapshot, tied to the key
 // it was read with.
 type garminCache struct {
@@ -56,9 +63,13 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 	}
 	key, err := s.garmin.Open(u.GarminKeyEnc, u.ID[:])
 	if err != nil {
-		return garmin.Snapshot{}, false, err
+		// Sealed under another GARMIN_ENCRYPTION_KEY: unusable until saved
+		// again, which Profile asks for as for a refused key.
+		slog.WarnContext(ctx, "opening a sealed Garmin key", "err", err)
+		err = garmin.ErrKeyRejected
+	} else {
+		snap, err = s.garminAPI.Snapshot(ctx, string(key), time.Now())
 	}
-	snap, err = s.garminAPI.Snapshot(ctx, string(key), time.Now())
 	if errors.Is(err, garmin.ErrKeyRejected) {
 		if mErr := s.q.MarkGarminKeyRejected(context.WithoutCancel(ctx), db.MarkGarminKeyRejectedParams{ID: u.ID, GarminKeyEnc: u.GarminKeyEnc}); mErr != nil {
 			slog.ErrorContext(ctx, "marking a rejected Garmin key", "err", mErr)
@@ -66,9 +77,9 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 		return garmin.Snapshot{}, false, err
 	}
 	if err != nil {
-		// Remember Garmin's trouble, not the caller giving up (a closed page,
-		// the chat's deadline).
-		if ctx.Err() == nil {
+		// Remember Garmin's trouble, including our own deadline running out,
+		// but not the caller giving up (a closed page).
+		if ctx.Err() == nil || errors.Is(context.Cause(ctx), errGarminSlow) {
 			s.garminCache.mu.Lock()
 			s.garminCache.m[u.ID] = garminEntry{key: sealed, at: time.Now(), err: err}
 			s.garminCache.mu.Unlock()
@@ -84,7 +95,7 @@ func (s *Server) garminSnapshot(ctx context.Context, u db.User) (snap garmin.Sna
 // coachGarmin is the Garmin data for the coach, or nil. It never fails the
 // chat: Garmin trouble is logged and the coach goes without.
 func (s *Server) coachGarmin(ctx context.Context, u db.User) any {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	ctx, cancel := context.WithTimeoutCause(ctx, coachGarminWait, errGarminSlow)
 	defer cancel()
 	snap, ok, err := s.garminSnapshot(ctx, u)
 	if err != nil {
@@ -102,7 +113,7 @@ func (s *Server) garminActivity(w http.ResponseWriter, r *http.Request, u db.Use
 		writeError(w, http.StatusNotFound, "not_found", "no Garmin key saved")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	ctx, cancel := context.WithTimeoutCause(r.Context(), 15*time.Second, errGarminSlow)
 	defer cancel()
 	snap, ok, err := s.garminSnapshot(ctx, u)
 	switch {

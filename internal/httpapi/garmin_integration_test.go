@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
@@ -102,4 +103,23 @@ func TestTheCoachSeesGarminData(t *testing.T) {
 	}
 	cat.do("PUT", "/api/me/garmin", map[string]string{"api_key": key}, 200)
 	cat.do("GET", "/api/me/garmin/activity", nil, 200)
+
+	// Garmin too slow for the chat: the chat waits once, then goes without
+	// for a while instead of waiting on every message.
+	t.Cleanup(httpapi.SetCoachGarminWait(300 * time.Millisecond))
+	fake.Stall.Store(int64(5 * time.Second))
+	t.Cleanup(func() { fake.Stall.Store(0) })
+	dan := signIn(t, srv.URL, "Dan "+rand.Text())
+	dan.do("PUT", "/api/me/garmin", map[string]string{"api_key": key}, 200)
+	danConv := dan.do("POST", "/api/conversations", map[string]any{}, 201)
+	danPath := "/api/conversations/" + danConv["id"].(string) + "/messages"
+	before := fake.DataCalls.Load()
+	dan.do("POST", danPath, map[string]string{"content": "one"}, 200)
+	dan.do("POST", danPath, map[string]string{"content": "two"}, 200)
+	if n := fake.DataCalls.Load() - before; n != 1 {
+		t.Fatalf("Garmin data calls for two messages while slow: %d, want 1", n)
+	}
+	if seen[len(seen)-1].Garmin != nil {
+		t.Fatalf("Garmin data although Garmin was too slow: %v", seen[len(seen)-1].Garmin)
+	}
 }
