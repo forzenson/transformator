@@ -107,15 +107,22 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
-	history, err := s.history(ctx, c, u, ms)
+	req, err := s.coachRequest(ctx, u, ms)
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
 	// Answer in time even when the provider is slow; the user can resend.
 	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	reply, err := s.ai.Reply(aiCtx, history)
+	reply, err := s.ai.Reply(aiCtx, req)
 	cancel()
+	if err != nil {
+		// No reply: forget the message too, so resending it does not leave a
+		// copy with no answer in the conversation.
+		if derr := s.q.DeleteMessage(context.WithoutCancel(ctx), db.DeleteMessageParams{ID: userMsg.ID, ConversationID: c.ID}); derr != nil {
+			slog.Error("delete unanswered message", "err", derr)
+		}
+	}
 	if errors.Is(err, ai.ErrUnavailable) {
 		slog.Warn("ai unavailable", "err", err)
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "The coach is busy right now. Try again in a minute.")
@@ -165,7 +172,6 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	})
 }
 
-// clampPoints keeps the model's points inside what the database accepts.
 // clampPoints keeps the contract's 10-100; anything below 10 scores nothing.
 func clampPoints(p int) int32 {
 	if p < 10 {
@@ -174,36 +180,23 @@ func clampPoints(p int) int32 {
 	return int32(min(p, 100))
 }
 
-// history is the conversation for the model. Stored messages hold only text,
-// so each assistant message is followed by a note of the goals created on
-// that turn: the model must not create them again.
-func (s *Server) history(ctx context.Context, c db.Conversation, u db.User, ms []db.Message) ([]ai.Message, error) {
-	gs, err := s.q.ListConversationGoals(ctx, db.ListConversationGoalsParams{ConversationID: c.ID, OwnerID: u.ID})
+// coachRequest is the conversation plus the user's goals in progress, so
+// the coach never creates one twice, in this conversation or another.
+func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (ai.Request, error) {
+	open, err := s.q.ListOpenGoals(ctx, u.ID)
 	if err != nil {
-		return nil, err
+		return ai.Request{}, err
 	}
-	created := map[string][]string{}
-	for _, g := range gs {
-		if g.SourceMessageID == nil {
-			continue
-		}
-		line := fmt.Sprintf("%q, %d points", g.Title, g.Points)
+	req := ai.Request{History: make([]ai.Message, 0, len(ms))}
+	for _, m := range ms {
+		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
+	}
+	for _, g := range open {
+		line := fmt.Sprintf("%q (%d points", g.Title, g.Points)
 		if g.TargetDate != nil {
 			line += ", by " + g.TargetDate.Format(dateLayout)
 		}
-		created[g.SourceMessageID.String()] = append(created[g.SourceMessageID.String()], line)
+		req.OpenGoals = append(req.OpenGoals, line+")")
 	}
-	out := make([]ai.Message, 0, len(ms))
-	var lastUser string
-	for _, m := range ms {
-		content := m.Content
-		if m.Role == "user" {
-			lastUser = m.ID.String()
-		} else if notes := created[lastUser]; len(notes) > 0 {
-			content += "\n\n[Goals created on this turn: " + strings.Join(notes, "; ") + "]"
-			delete(created, lastUser)
-		}
-		out = append(out, ai.Message{Role: ai.Role(m.Role), Content: content})
-	}
-	return out, nil
+	return req, nil
 }

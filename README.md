@@ -47,7 +47,7 @@ make dev                  # Postgres in Docker + API on :8080 + web on :5173
 ```
 
 Open http://localhost:5173 (if another app holds port 5173 on 127.0.0.1, stop it first; on a phone in the same network: `http://<your-ip>:5173`). Sign in with
-any name (dev sign-in), start a chat and write **"I want to run a 10k by June"**: the fake AI (the default without `ANTHROPIC_API_KEY`)
+any name (dev sign-in), start a chat and write **"I want to run a 10k by June"**: the fake AI (`AI_PROVIDER=fake`, the default)
 creates the goal. Migrations run on start (`MIGRATE_ON_START=true` in `.env`).
 
 Or run the parts separately: `make db`, `make api`, `make web`.

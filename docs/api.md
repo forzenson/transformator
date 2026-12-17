@@ -69,3 +69,9 @@ server checks every call (title, points range, date) and tells the model what
 was wrong. With `AI_PROVIDER=fake` (tests, local runs without a key) a message
 like "I want to …", "Goal: …" or "Хочу …" becomes a goal worth 10 points;
 anything else gets a follow-up question.
+
+The coach also gets the participant's goals in progress, so it never creates
+one twice. A reply has 90 seconds; when the provider is rate-limited,
+overloaded, unreachable or too slow the answer is `503` with code
+`unavailable`, and the message is not stored (the client keeps the draft to
+resend).

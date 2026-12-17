@@ -16,7 +16,7 @@ func TestFakeReply(t *testing.T) {
 		{"hello there", ""},
 	}
 	for _, c := range cases {
-		r, err := Fake{Points: 10}.Reply(context.Background(), []Message{{Role: RoleUser, Content: c.in}})
+		r, err := Fake{Points: 10}.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: c.in}}})
 		if err != nil {
 			t.Fatal(err)
 		}

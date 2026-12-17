@@ -165,6 +165,20 @@ func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const deleteMessage = `-- name: DeleteMessage :exec
+DELETE FROM messages WHERE id = $1 AND conversation_id = $2
+`
+
+type DeleteMessageParams struct {
+	ID             uuid.UUID `json:"id"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+}
+
+func (q *Queries) DeleteMessage(ctx context.Context, arg DeleteMessageParams) error {
+	_, err := q.db.Exec(ctx, deleteMessage, arg.ID, arg.ConversationID)
+	return err
+}
+
 const getActiveShare = `-- name: GetActiveShare :one
 SELECT token, owner_id, goal_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
 `
@@ -348,51 +362,6 @@ func (q *Queries) ListCategories(ctx context.Context, ownerID uuid.UUID) ([]stri
 	return items, nil
 }
 
-const listConversationGoals = `-- name: ListConversationGoals :many
-SELECT g.source_message_id, g.title, g.points, g.target_date FROM goals g
-JOIN messages m ON m.id = g.source_message_id
-WHERE m.conversation_id = $1 AND g.owner_id = $2
-ORDER BY g.created_at
-`
-
-type ListConversationGoalsParams struct {
-	ConversationID uuid.UUID `json:"conversation_id"`
-	OwnerID        uuid.UUID `json:"owner_id"`
-}
-
-type ListConversationGoalsRow struct {
-	SourceMessageID *uuid.UUID `json:"source_message_id"`
-	Title           string     `json:"title"`
-	Points          int32      `json:"points"`
-	TargetDate      *time.Time `json:"target_date"`
-}
-
-// Goals the assistant created in a conversation, by the user message they came from.
-func (q *Queries) ListConversationGoals(ctx context.Context, arg ListConversationGoalsParams) ([]ListConversationGoalsRow, error) {
-	rows, err := q.db.Query(ctx, listConversationGoals, arg.ConversationID, arg.OwnerID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListConversationGoalsRow
-	for rows.Next() {
-		var i ListConversationGoalsRow
-		if err := rows.Scan(
-			&i.SourceMessageID,
-			&i.Title,
-			&i.Points,
-			&i.TargetDate,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listConversations = `-- name: ListConversations :many
 SELECT id, owner_id, title, created_at FROM conversations WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100
 `
@@ -487,6 +456,40 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 			&i.Content,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenGoals = `-- name: ListOpenGoals :many
+SELECT title, points, target_date FROM goals
+WHERE owner_id = $1 AND status = 'active'
+ORDER BY created_at DESC, id
+LIMIT 50
+`
+
+type ListOpenGoalsRow struct {
+	Title      string     `json:"title"`
+	Points     int32      `json:"points"`
+	TargetDate *time.Time `json:"target_date"`
+}
+
+// The participant's goals in progress, for the coach.
+func (q *Queries) ListOpenGoals(ctx context.Context, ownerID uuid.UUID) ([]ListOpenGoalsRow, error) {
+	rows, err := q.db.Query(ctx, listOpenGoals, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenGoalsRow
+	for rows.Next() {
+		var i ListOpenGoalsRow
+		if err := rows.Scan(&i.Title, &i.Points, &i.TargetDate); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

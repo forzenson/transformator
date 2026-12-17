@@ -103,9 +103,12 @@ SELECT id, title, category, points, completed_at FROM goals
 WHERE owner_id = $1 AND status = 'done' AND points > 0
 ORDER BY completed_at DESC NULLS LAST, created_at DESC;
 
--- Goals the assistant created in a conversation, by the user message they came from.
--- name: ListConversationGoals :many
-SELECT g.source_message_id, g.title, g.points, g.target_date FROM goals g
-JOIN messages m ON m.id = g.source_message_id
-WHERE m.conversation_id = $1 AND g.owner_id = $2
-ORDER BY g.created_at;
+-- The participant's goals in progress, for the coach.
+-- name: ListOpenGoals :many
+SELECT title, points, target_date FROM goals
+WHERE owner_id = $1 AND status = 'active'
+ORDER BY created_at DESC, id
+LIMIT 50;
+
+-- name: DeleteMessage :exec
+DELETE FROM messages WHERE id = $1 AND conversation_id = $2;

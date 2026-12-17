@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -46,7 +47,8 @@ type goalInput struct {
 	Points      int    `json:"points"`
 }
 
-func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
+func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
+	history := req.History
 	messages := make([]anthropic.BetaMessageParam, 0, len(history)+2*maxToolRounds)
 	for _, m := range history {
 		block := anthropic.NewBetaTextBlock(m.Content)
@@ -70,8 +72,15 @@ func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
 			Required:   CreateGoalTool["input_schema"].(map[string]any)["required"].([]string),
 		},
 	}
-	// The date goes in the system prompt so the model can judge a deadline.
-	system := SystemPrompt + "\n\nToday is " + c.now().Format("Monday, 2 January 2006") + "."
+	// The date lets the model judge a deadline; the open goals stop it from
+	// creating one twice. Both follow the fixed prompt, which stays cacheable.
+	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + "."
+	if len(req.OpenGoals) == 0 {
+		turn += "\n\nThe participant has no goals in progress."
+	} else {
+		turn += "\n\nThe participant's goals in progress:\n- " + strings.Join(req.OpenGoals, "\n- ")
+	}
+	system := []anthropic.BetaTextBlockParam{{Text: SystemPrompt}, {Text: turn}}
 
 	var reply Reply
 	var texts []string
@@ -79,7 +88,7 @@ func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
 		resp, err := c.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 			Model:     c.model,
 			MaxTokens: 16000,
-			System:    []anthropic.BetaTextBlockParam{{Text: system}},
+			System:    system,
 			Messages:  messages,
 			Tools:     []anthropic.BetaToolUnionParam{{OfTool: &tool}},
 			// A chat reply needs little deliberation; low effort keeps it quick.
@@ -92,7 +101,8 @@ func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
 		})
 		if err != nil {
 			var apiErr *anthropic.Error
-			if errors.Is(err, context.DeadlineExceeded) ||
+			var netErr *url.Error
+			if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &netErr) ||
 				(errors.As(err, &apiErr) && (apiErr.StatusCode == 429 || apiErr.StatusCode >= 500)) {
 				return Reply{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 			}

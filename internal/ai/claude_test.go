@@ -64,7 +64,7 @@ func TestClaudeCreatesTheGoalsItCalls(t *testing.T) {
 			toolUse("tu_1", `{"title":"Read 3 books by Dec 21","description":"Unwind","target_date":"2026-12-21","category":" Learning ","points":30}`)),
 		message("end_turn", text("Added it to your Goals.")),
 	)
-	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "I want to read 3 books this week"}})
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "I want to read 3 books this week"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,8 @@ func TestClaudeCreatesTheGoalsItCalls(t *testing.T) {
 		t.Fatalf("fallbacks %v, cache_control %v", first["fallbacks"], first["cache_control"])
 	}
 	system, _ := json.Marshal(first["system"])
-	if !strings.Contains(string(system), "Today is Thursday, 17 December 2026.") {
+	if !strings.Contains(string(system), "Today is Thursday, 17 December 2026.") ||
+		!strings.Contains(string(system), "no goals in progress") {
 		t.Fatalf("system prompt lacks the date: %s", system)
 	}
 	// The second request carries the assistant turn and the tool result.
@@ -110,11 +111,11 @@ func TestClaudeTellsTheModelWhatIsWrongWithACall(t *testing.T) {
 		message("tool_use", toolUse("tu_1", `{"title":"Run 10000 km this week","points":500}`)),
 		message("end_turn", text("That is not realistic. How about 20 km this week?")),
 	)
-	r, err := c.Reply(context.Background(), []Message{
+	r, err := c.Reply(context.Background(), Request{History: []Message{
 		{Role: RoleUser, Content: "hi"},
 		{Role: RoleAssistant, Content: "Hi! What do you want to achieve?"},
 		{Role: RoleUser, Content: "Run 10000 km this week"},
-	})
+	}, OpenGoals: []string{`"Read 3 books" (30 points, by 2026-12-21)`}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +126,10 @@ func TestClaudeTellsTheModelWhatIsWrongWithACall(t *testing.T) {
 	last, _ := json.Marshal(msgs[len(msgs)-1])
 	if !strings.Contains(string(last), `"is_error":true`) || !strings.Contains(string(last), "points must be between 10 and 100") {
 		t.Fatalf("tool result: %s", last)
+	}
+	system, _ := json.Marshal((*got)[0]["system"])
+	if !strings.Contains(string(system), `goals in progress:\n- \"Read 3 books\" (30 points, by 2026-12-21)`) {
+		t.Fatalf("system lacks the open goals: %s", system)
 	}
 	var roles []string
 	for _, m := range (*got)[0]["messages"].([]any) {
@@ -142,7 +147,7 @@ func TestClaudeStopsAfterMaxRounds(t *testing.T) {
 		replies[i] = call
 	}
 	c, got := fakeAnthropic(t, replies...)
-	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +161,7 @@ func TestClaudeKeepsGoalsWhenALaterRoundIsRefused(t *testing.T) {
 		message("tool_use", toolUse("tu_1", `{"title":"Read 3 books","points":30}`)),
 		message("refusal"),
 	)
-	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +176,7 @@ func TestClaudeCreatesAGoalOncePerReply(t *testing.T) {
 		message("tool_use", toolUse("tu_2", `{"title":"read 3 books","points":30}`)),
 		message("end_turn", text("Done!")),
 	)
-	r, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,18 +190,43 @@ func TestClaudeCreatesAGoalOncePerReply(t *testing.T) {
 	}
 }
 
-func TestClaudeReportsOverloadAsUnavailable(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(529)
-		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
-	}))
+func TestClaudeReportsBusyAsUnavailable(t *testing.T) {
+	cases := map[string]func(w http.ResponseWriter, r *http.Request){
+		"overloaded": func(w http.ResponseWriter, r *http.Request) { apiError(w, 529, "overloaded_error") },
+		"rate limit": func(w http.ResponseWriter, r *http.Request) { apiError(w, 429, "rate_limit_error") },
+		"too slow": func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(time.Second):
+			}
+		},
+	}
+	for name, h := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(h))
+			t.Cleanup(srv.Close)
+			c := NewClaude("", option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			_, err := c.Reply(ctx, Request{History: []Message{{Role: RoleUser, Content: "go"}}})
+			if !errors.Is(err, ErrUnavailable) {
+				t.Fatalf("err: %v", err)
+			}
+		})
+	}
+	// A bad request is a bug, not "busy".
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { apiError(w, 400, "invalid_request_error") }))
 	t.Cleanup(srv.Close)
 	c := NewClaude("", option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
-	_, err := c.Reply(context.Background(), []Message{{Role: RoleUser, Content: "go"}})
-	if !errors.Is(err, ErrUnavailable) {
-		t.Fatalf("err: %v", err)
+	if _, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}}); err == nil || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("400 must be a plain error: %v", err)
 	}
+}
+
+func apiError(w http.ResponseWriter, status int, typ string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, `{"type":"error","error":{"type":"`+typ+`","message":"x"}}`)
 }
 
 func TestDraftFrom(t *testing.T) {
