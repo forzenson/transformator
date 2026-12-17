@@ -31,6 +31,6 @@ export const userFixture = (over: Partial<User> = {}): User => ({
   age: null,
   sex: '',
   goals_public: true,
-  garmin: { connected: false, last4: '', set_at: null },
+  garmin: { connected: false, last4: '', set_at: null, rejected: false },
   ...over,
 })

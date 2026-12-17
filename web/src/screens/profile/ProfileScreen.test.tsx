@@ -17,8 +17,16 @@ it('edits the profile and saves a Garmin key it never shows again', async () => 
       user = { ...user, ...(body as object) }
       return { body: user }
     },
+    'GET /api/me/garmin/activity': {
+      body: {
+        from: '2026-11-20',
+        to: '2026-12-17',
+        activities: [{ activityType: 'running' }, { activityType: 'running' }, { activityType: 'lap_swimming' }],
+        daily_steps: [{ totalSteps: 8000 }, { totalSteps: 10000 }],
+      },
+    },
     'PUT /api/me/garmin': () => {
-      user = { ...user, garmin: { connected: true, last4: 'WXYZ', set_at: '2026-12-17T10:00:00Z' } }
+      user = { ...user, garmin: { connected: true, last4: 'WXYZ', set_at: '2026-12-17T10:00:00Z', rejected: false } }
       return { body: user }
     },
   })
@@ -38,6 +46,37 @@ it('edits the profile and saves a Garmin key it never shows again', async () => 
   expect(await screen.findByTestId('garmin-saved')).toHaveTextContent('…WXYZ')
   expect(screen.getByLabelText('Replace the key')).toHaveValue('')
   expect(document.body).not.toHaveTextContent('secret-garmin')
+  const seen = await screen.findByTestId('garmin-activity')
+  expect(seen).toHaveTextContent('3 activities since 20 Nov 2026: running ×2, lap swimming ×1')
+  expect(seen).toHaveTextContent('9,000 steps a day')
+})
+
+it('says when Garmin refused the saved key', async () => {
+  mockFetch({
+    'GET /api/me': { body: userFixture({ garmin: { connected: true, last4: 'WXYZ', set_at: null, rejected: true } }) },
+  })
+  renderApp('/profile', { token: 't' })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Garmin refused this key')
+  expect(screen.queryByTestId('garmin-activity')).not.toBeInTheDocument()
+})
+
+it('reloads the profile when Garmin refuses the key on reading', async () => {
+  let rejected = false
+  let activityCalls = 0
+  mockFetch({
+    'GET /api/me': () => ({
+      body: userFixture({ garmin: { connected: true, last4: 'WXYZ', set_at: null, rejected } }),
+    }),
+    'GET /api/me/garmin/activity': () => {
+      activityCalls++
+      rejected = true
+      return { status: 409, body: { error: { code: 'garmin_rejected', message: 'refused' } } }
+    },
+  })
+  renderApp('/profile', { token: 't' })
+  expect(await screen.findByText(/Garmin refused this key/)).toBeInTheDocument()
+  expect(screen.queryByTestId('garmin-activity')).not.toBeInTheDocument()
+  expect(activityCalls).toBe(1)
 })
 
 it('saves body details and private goals, and clears a number', async () => {

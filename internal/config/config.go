@@ -18,6 +18,7 @@ type Config struct {
 	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
 	GoogleClientID  string // GOOGLE_CLIENT_ID: OAuth web client id; empty = no Google sign-in
 	GarminKeySecret string // GARMIN_ENCRYPTION_KEY: 64 hex chars; empty = participants cannot save a Garmin key
+	GarminAPIURL    string // GARMIN_API_URL: the Personal API; empty = Garmin's own (tests point it elsewhere)
 	MigrateOnStart  bool   // MIGRATE_ON_START: apply migrations before serving
 }
 
@@ -31,6 +32,7 @@ func Load() (Config, error) {
 		AIModel:         os.Getenv("AI_MODEL"),
 		GoogleClientID:  os.Getenv("GOOGLE_CLIENT_ID"),
 		GarminKeySecret: os.Getenv("GARMIN_ENCRYPTION_KEY"),
+		GarminAPIURL:    os.Getenv("GARMIN_API_URL"),
 	}
 	var err error
 	if c.DevLoginEnabled, err = boolEnv("DEV_LOGIN_ENABLED", false); err != nil {

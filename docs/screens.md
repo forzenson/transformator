@@ -113,11 +113,14 @@ resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
 Google photo) and email (from Google); an optional form: name, country, city,
 about, height, weight, age, sex, and whether achievements are public or
 private in the Rating; the Garmin personal API key (password field; once saved
-only "key ending in …1234", Replace and Remove), Sign out, app version (from
-`web/package.json`). The coach reads the filled-in profile.
+only "key ending in …1234", Replace and Remove), then "The coach sees" (a
+summary of the activities and steps the coach gets, `GarminActivity`) or an
+alert that Garmin refused the key; Sign out, app version (from
+`web/package.json`). The coach reads the filled-in profile and the Garmin data.
 
-- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin` (`hooks/auth.ts`).
-- TODO: import Garmin activities with the key, list and revoke the user's share links (no list endpoint
+- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
+  `GET /api/me/garmin/activity` (`hooks/auth.ts`).
+- TODO: list and revoke the user's share links (no list endpoint
   yet; `ShareButton` can revoke only the link it just made), delete account.
 
 ## Where to add things

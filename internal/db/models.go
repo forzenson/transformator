@@ -69,22 +69,23 @@ type Share struct {
 }
 
 type User struct {
-	ID             uuid.UUID  `json:"id"`
-	DisplayName    string     `json:"display_name"`
-	CreatedAt      time.Time  `json:"created_at"`
-	GoogleSub      *string    `json:"google_sub"`
-	Email          string     `json:"email"`
-	AvatarUrl      string     `json:"avatar_url"`
-	City           string     `json:"city"`
-	About          string     `json:"about"`
-	GarminKeyEnc   []byte     `json:"garmin_key_enc"`
-	GarminKeyLast4 string     `json:"garmin_key_last4"`
-	GarminKeySetAt *time.Time `json:"garmin_key_set_at"`
-	Country        string     `json:"country"`
-	HeightCm       *int16     `json:"height_cm"`
-	WeightKg       *int16     `json:"weight_kg"`
-	Age            *int16     `json:"age"`
-	Sex            string     `json:"sex"`
-	GoalsPublic    bool       `json:"goals_public"`
-	AvatarSetAt    *time.Time `json:"avatar_set_at"`
+	ID                  uuid.UUID  `json:"id"`
+	DisplayName         string     `json:"display_name"`
+	CreatedAt           time.Time  `json:"created_at"`
+	GoogleSub           *string    `json:"google_sub"`
+	Email               string     `json:"email"`
+	AvatarUrl           string     `json:"avatar_url"`
+	City                string     `json:"city"`
+	About               string     `json:"about"`
+	GarminKeyEnc        []byte     `json:"garmin_key_enc"`
+	GarminKeyLast4      string     `json:"garmin_key_last4"`
+	GarminKeySetAt      *time.Time `json:"garmin_key_set_at"`
+	Country             string     `json:"country"`
+	HeightCm            *int16     `json:"height_cm"`
+	WeightKg            *int16     `json:"weight_kg"`
+	Age                 *int16     `json:"age"`
+	Sex                 string     `json:"sex"`
+	GoalsPublic         bool       `json:"goals_public"`
+	AvatarSetAt         *time.Time `json:"avatar_set_at"`
+	GarminKeyRejectedAt *time.Time `json:"garmin_key_rejected_at"`
 }

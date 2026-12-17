@@ -74,6 +74,7 @@ Or run the parts separately: `make db`, `make api`, `make web`.
 | `DEV_LOGIN_ENABLED` | password-less sign-in by name; for development only, keep it off in production |
 | `GOOGLE_CLIENT_ID` | OAuth 2.0 web client id from Google Cloud Console; turns on "Sign in with Google" |
 | `GARMIN_ENCRYPTION_KEY` | 64 hex characters (`openssl rand -hex 32`); encrypts participants' Garmin keys. Changing it makes saved keys unreadable |
+| `GARMIN_API_URL` | Optional; the Garmin Personal API base URL (default `https://personal.connectapi.garmin.com`), for tests |
 | `MIGRATE_ON_START` | apply migrations when the API starts |
 | `AI_PROVIDER` | `claude` (needs `ANTHROPIC_API_KEY`) or `fake` (default) |
 | `ANTHROPIC_API_KEY` | Anthropic API key, for `AI_PROVIDER=claude` |
@@ -135,7 +136,7 @@ The repo is set up for [Claude Code](https://claude.com/claude-code):
 
 ## What's next (good first issues)
 
-1. Import Garmin activities with the saved key (Garmin's Personal API tier is meant for a person's own data: check its terms before building on it).
-2. Goal steps / progress, reminders (push notifications from the PWA).
-3. Sharing with specific people (not only by link).
-4. Offline: cache goals in the service worker.
+1. Goal steps / progress, reminders (push notifications from the PWA).
+2. Sharing with specific people (not only by link).
+3. Offline: cache goals in the service worker.
+4. A public launch with Garmin needs the Garmin Connect Developer Program (the Personal API is for a person's own data).

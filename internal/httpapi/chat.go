@@ -199,7 +199,7 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 	if err != nil {
 		return ai.Request{}, err
 	}
-	req := ai.Request{History: make([]ai.Message, 0, len(ms)), Profile: coachProfile(u)}
+	req := ai.Request{History: make([]ai.Message, 0, len(ms)), Profile: coachProfile(u), Garmin: s.coachGarmin(ctx, u)}
 	for _, m := range ms {
 		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
 	}

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { request } from '../client'
+import { isApiError, request } from '../client'
 import { keys } from '../keys'
-import type { DevLoginResponse, PublicConfig, User } from '../types'
+import type { DevLoginResponse, GarminSnapshot, PublicConfig, User } from '../types'
 
 export function useMe(enabled = true) {
   return useQuery({
@@ -45,14 +45,15 @@ export type ProfilePatch = Partial<
   Pick<User, 'display_name' | 'country' | 'city' | 'about' | 'height_cm' | 'weight_kg' | 'age' | 'sex' | 'goals_public'>
 >
 
-function useMeMutation<V>(fn: (v: V) => Promise<User>) {
+function useMeMutation<V>(fn: (v: V) => Promise<User>, garminKey = false) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user)
-      // The Rating shows names.
+      // The Rating shows names; only a new Garmin key means new Garmin data.
       void qc.invalidateQueries({ queryKey: keys.rating })
+      if (garminKey) void qc.invalidateQueries({ queryKey: keys.garminActivity })
     },
   })
 }
@@ -70,12 +71,33 @@ export function useClearAvatar() {
   return useMeMutation(() => request<User>('/api/me/avatar', { method: 'DELETE' }))
 }
 
+/** The participant's recent Garmin data, as the coach gets it. */
+export function useGarminActivity(enabled: boolean) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: keys.garminActivity,
+    queryFn: async ({ signal }) => {
+      try {
+        return await request<GarminSnapshot>('/api/me/garmin/activity', { signal })
+      } catch (e) {
+        // The key was just refused: reload the profile so it says so.
+        if (isApiError(e, 409)) void qc.invalidateQueries({ queryKey: keys.me })
+        throw e
+      }
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
 export function useSetGarminKey() {
-  return useMeMutation((apiKey: string) =>
-    request<User>('/api/me/garmin', { method: 'PUT', body: { api_key: apiKey } }),
+  return useMeMutation(
+    (apiKey: string) => request<User>('/api/me/garmin', { method: 'PUT', body: { api_key: apiKey } }),
+    true,
   )
 }
 
 export function useClearGarminKey() {
-  return useMeMutation(() => request<User>('/api/me/garmin', { method: 'DELETE' }))
+  return useMeMutation(() => request<User>('/api/me/garmin', { method: 'DELETE' }), true)
 }

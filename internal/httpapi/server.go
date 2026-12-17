@@ -18,7 +18,9 @@ import (
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/db"
+	"github.com/forzenson/transformator/internal/garmin"
 	"github.com/forzenson/transformator/internal/secret"
+	"github.com/google/uuid"
 )
 
 type Server struct {
@@ -28,10 +30,16 @@ type Server struct {
 	ai     ai.Provider
 	google GoogleVerifier // nil: no Google sign-in
 	garmin *secret.Box    // nil: Garmin keys cannot be saved
+
+	garminAPI   *garmin.Client
+	garminCache garminCache
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool, provider ai.Provider) *Server {
-	s := &Server{cfg: cfg, pool: pool, q: db.New(pool), ai: provider}
+	s := &Server{
+		cfg: cfg, pool: pool, q: db.New(pool), ai: provider,
+		garminAPI: garmin.New(cfg.GarminAPIURL), garminCache: garminCache{m: map[uuid.UUID]garminEntry{}},
+	}
 	if cfg.GoogleClientID != "" {
 		s.google = newGoogleVerifier(cfg.GoogleClientID)
 	}
@@ -75,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/me/avatar", auth(s.clearAvatar))
 	mux.Handle("PUT /api/me/garmin", auth(s.setGarminKey))
 	mux.Handle("DELETE /api/me/garmin", auth(s.clearGarminKey))
+	mux.Handle("GET /api/me/garmin/activity", auth(s.garminActivity))
 
 	mux.Handle("GET /api/conversations", auth(s.listConversations))
 	mux.Handle("POST /api/conversations", auth(s.createConversation))

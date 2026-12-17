@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   useClearAvatar,
   useClearGarminKey,
+  useGarminActivity,
   useMe,
   useSetAvatar,
   useSetGarminKey,
@@ -16,7 +17,7 @@ import { Input, Select, TextArea } from '../../components/Input'
 import { PageHeader } from '../../components/PageHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import { squareJpeg } from '../../lib/avatar'
-import { formatDate } from '../../lib/format'
+import { formatDate, LOCALE, plural } from '../../lib/format'
 
 export function ProfileScreen() {
   const me = useMe()
@@ -278,6 +279,12 @@ function GarminSection({ user }: { user: User }) {
           </Button>
         </div>
       ) : null}
+      {g.connected && g.rejected ? (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">
+          Garmin refused this key; it may have expired. Create a new key in Garmin Connect and save it below.
+        </p>
+      ) : null}
+      {g.connected && !g.rejected ? <GarminActivity /> : null}
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <Input
           label={g.connected ? 'Replace the key' : 'Personal API key'}
@@ -290,8 +297,8 @@ function GarminSection({ user }: { user: User }) {
           onChange={(e) => setKey(e.target.value)}
         />
         <p className="text-xs text-slate-500">
-          Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach does
-          not read Garmin data yet.
+          Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach reads
+          your activities of the last four weeks and your steps of the last week.
         </p>
         <Button type="submit" loading={save.isPending} disabled={key.trim().length < 16}>
           Save key
@@ -299,5 +306,30 @@ function GarminSection({ user }: { user: User }) {
       </form>
       <ErrorText error={save.error ?? clear.error} />
     </section>
+  )
+}
+
+/** What the coach sees from Garmin, so the participant can check the key works. */
+function GarminActivity() {
+  const act = useGarminActivity(true)
+  if (act.isPending) return <p className="text-sm text-slate-500">Reading Garmin…</p>
+  if (act.isError) return <ErrorText error={act.error} />
+  const { activities, daily_steps: steps = [] } = act.data
+  const byType = new Map<string, number>()
+  for (const a of activities) {
+    const t = String(a.activityType ?? 'activity')
+    byType.set(t, (byType.get(t) ?? 0) + 1)
+  }
+  const stepCounts = steps.map((d) => Number(d.totalSteps)).filter((n) => Number.isFinite(n))
+  const avgSteps = stepCounts.length ? Math.round(stepCounts.reduce((a, b) => a + b, 0) / stepCounts.length) : null
+  return (
+    <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" data-testid="garmin-activity">
+      <p className="font-medium">The coach sees</p>
+      <p>
+        {plural(activities.length, 'activity', 'activities')} since {formatDate(act.data.from)}
+        {byType.size > 0 ? ': ' + [...byType].map(([t, n]) => `${t.replace(/_/g, ' ')} ×${n}`).join(', ') : ''}
+      </p>
+      {avgSteps !== null ? <p>{avgSteps.toLocaleString(LOCALE)} steps a day on average this week</p> : null}
+    </div>
   )
 }
