@@ -7,8 +7,10 @@ export function Chip({ selected, onClick, children }: { selected: boolean; onCli
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        'shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 transition',
-        selected ? 'bg-brand text-white ring-brand' : 'bg-white text-slate-700 ring-slate-300',
+        // A border, not a ring: a ring is drawn outside the box and the
+        // scrolling chip rows clip it.
+        'shrink-0 rounded-full border px-3 py-[5px] text-sm font-medium transition',
+        selected ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700',
       )}
     >
       {children}

@@ -51,7 +51,7 @@ export function GoalsScreen() {
           </Button>
         }
       />
-      <div className="flex gap-2 overflow-x-auto px-4 pt-3" role="group" aria-label="Filter by status">
+      <div className="flex gap-2 overflow-x-auto px-4 pt-3 pb-1" role="group" aria-label="Filter by status">
         {filters.map((f) => (
           <Chip key={f.value} selected={filter === f.value} onClick={() => setFilters({ status: f.value })}>
             {f.label}
@@ -59,7 +59,7 @@ export function GoalsScreen() {
         ))}
       </div>
       {category || (categories.data && categories.data.length > 0) ? (
-        <div className="flex gap-2 overflow-x-auto px-4 pt-2" role="group" aria-label="Filter by category">
+        <div className="flex gap-2 overflow-x-auto px-4 pt-1 pb-1" role="group" aria-label="Filter by category">
           <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
             Every category
           </Chip>
