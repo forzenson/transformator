@@ -56,7 +56,15 @@ type Share struct {
 }
 
 type User struct {
-	ID          uuid.UUID `json:"id"`
-	DisplayName string    `json:"display_name"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             uuid.UUID  `json:"id"`
+	DisplayName    string     `json:"display_name"`
+	CreatedAt      time.Time  `json:"created_at"`
+	GoogleSub      *string    `json:"google_sub"`
+	Email          string     `json:"email"`
+	AvatarUrl      string     `json:"avatar_url"`
+	City           string     `json:"city"`
+	About          string     `json:"about"`
+	GarminKeyEnc   []byte     `json:"garmin_key_enc"`
+	GarminKeyLast4 string     `json:"garmin_key_last4"`
+	GarminKeySetAt *time.Time `json:"garmin_key_set_at"`
 }

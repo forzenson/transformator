@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"os"
 	"strconv"
@@ -15,17 +16,21 @@ type Config struct {
 	AIProvider      string // AI_PROVIDER: "claude" (needs ANTHROPIC_API_KEY) or "fake" (default)
 	AIModel         string // AI_MODEL: the Claude model; empty = ai.DefaultClaudeModel
 	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
+	GoogleClientID  string // GOOGLE_CLIENT_ID: OAuth web client id; empty = no Google sign-in
+	GarminKeySecret string // GARMIN_ENCRYPTION_KEY: 64 hex chars; empty = participants cannot save a Garmin key
 	MigrateOnStart  bool   // MIGRATE_ON_START: apply migrations before serving
 }
 
 func Load() (Config, error) {
 	c := Config{
-		Port:          env("PORT", "8080"),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		StaticDir:     os.Getenv("STATIC_DIR"),
-		PublicBaseURL: os.Getenv("PUBLIC_BASE_URL"),
-		AIProvider:    env("AI_PROVIDER", "fake"),
-		AIModel:       os.Getenv("AI_MODEL"),
+		Port:            env("PORT", "8080"),
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		StaticDir:       os.Getenv("STATIC_DIR"),
+		PublicBaseURL:   os.Getenv("PUBLIC_BASE_URL"),
+		AIProvider:      env("AI_PROVIDER", "fake"),
+		AIModel:         os.Getenv("AI_MODEL"),
+		GoogleClientID:  os.Getenv("GOOGLE_CLIENT_ID"),
+		GarminKeySecret: os.Getenv("GARMIN_ENCRYPTION_KEY"),
 	}
 	var err error
 	if c.DevLoginEnabled, err = boolEnv("DEV_LOGIN_ENABLED", false); err != nil {
@@ -33,6 +38,11 @@ func Load() (Config, error) {
 	}
 	if c.MigrateOnStart, err = boolEnv("MIGRATE_ON_START", false); err != nil {
 		return c, err
+	}
+	if c.GarminKeySecret != "" {
+		if b, err := hex.DecodeString(c.GarminKeySecret); err != nil || len(b) != 32 {
+			return c, fmt.Errorf("GARMIN_ENCRYPTION_KEY must be 64 hex characters")
+		}
 	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("DATABASE_URL is required")

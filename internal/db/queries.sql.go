@@ -12,6 +12,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearGarminKey = `-- name: ClearGarminKey :one
+UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at
+`
+
+func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, clearGarminKey, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
+	return i, err
+}
+
 const createConversation = `-- name: CreateConversation :one
 INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING id, owner_id, title, created_at
 `
@@ -138,13 +162,25 @@ func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (Share
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (display_name) VALUES ($1) RETURNING id, display_name, created_at
+INSERT INTO users (display_name) VALUES ($1) RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at
 `
 
 func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, error) {
 	row := q.db.QueryRow(ctx, createUser, displayName)
 	var i User
-	err := row.Scan(&i.ID, &i.DisplayName, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
 	return i, err
 }
 
@@ -271,25 +307,49 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.display_name, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+SELECT u.id, u.display_name, u.created_at, u.google_sub, u.email, u.avatar_url, u.city, u.about, u.garmin_key_enc, u.garmin_key_last4, u.garmin_key_set_at FROM sessions s JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
 `
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (User, error) {
 	row := q.db.QueryRow(ctx, getSessionUser, tokenHash)
 	var i User
-	err := row.Scan(&i.ID, &i.DisplayName, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, display_name, created_at FROM users WHERE id = $1
+SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	row := q.db.QueryRow(ctx, getUser, id)
 	var i User
-	err := row.Scan(&i.ID, &i.DisplayName, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
 	return i, err
 }
 
@@ -503,18 +563,19 @@ func (q *Queries) ListOpenGoals(ctx context.Context, ownerID uuid.UUID) ([]ListO
 }
 
 const listRating = `-- name: ListRating :many
-SELECT u.id, u.display_name,
+SELECT u.id, u.display_name, u.avatar_url,
        coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE g.status = 'done')::int AS completed,
        count(*) FILTER (WHERE g.status = 'active')::int AS active
 FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
-GROUP BY u.id, u.display_name
+GROUP BY u.id, u.display_name, u.avatar_url
 ORDER BY points DESC, completed DESC, u.display_name, u.id
 `
 
 type ListRatingRow struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
+	AvatarUrl   string    `json:"avatar_url"`
 	Points      int32     `json:"points"`
 	Completed   int32     `json:"completed"`
 	Active      int32     `json:"active"`
@@ -534,6 +595,7 @@ func (q *Queries) ListRating(ctx context.Context) ([]ListRatingRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.DisplayName,
+			&i.AvatarUrl,
 			&i.Points,
 			&i.Completed,
 			&i.Active,
@@ -577,6 +639,36 @@ type SetConversationTitleIfEmptyParams struct {
 func (q *Queries) SetConversationTitleIfEmpty(ctx context.Context, arg SetConversationTitleIfEmptyParams) error {
 	_, err := q.db.Exec(ctx, setConversationTitleIfEmpty, arg.ID, arg.Title)
 	return err
+}
+
+const setGarminKey = `-- name: SetGarminKey :one
+UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now()
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at
+`
+
+type SetGarminKeyParams struct {
+	ID             uuid.UUID `json:"id"`
+	GarminKeyEnc   []byte    `json:"garmin_key_enc"`
+	GarminKeyLast4 string    `json:"garmin_key_last4"`
+}
+
+func (q *Queries) SetGarminKey(ctx context.Context, arg SetGarminKeyParams) (User, error) {
+	row := q.db.QueryRow(ctx, setGarminKey, arg.ID, arg.GarminKeyEnc, arg.GarminKeyLast4)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
+	return i, err
 }
 
 const updateGoal = `-- name: UpdateGoal :one
@@ -638,6 +730,86 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		&i.Category,
 		&i.Points,
 		&i.CompletedAt,
+	)
+	return i, err
+}
+
+const updateProfile = `-- name: UpdateProfile :one
+UPDATE users SET
+    display_name = coalesce($1, display_name),
+    city         = coalesce($2, city),
+    about        = coalesce($3, about)
+WHERE id = $4
+RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at
+`
+
+type UpdateProfileParams struct {
+	DisplayName *string   `json:"display_name"`
+	City        *string   `json:"city"`
+	About       *string   `json:"about"`
+	ID          uuid.UUID `json:"id"`
+}
+
+func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateProfile,
+		arg.DisplayName,
+		arg.City,
+		arg.About,
+		arg.ID,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+	)
+	return i, err
+}
+
+const upsertGoogleUser = `-- name: UpsertGoogleUser :one
+INSERT INTO users (google_sub, display_name, email, avatar_url)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
+RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at
+`
+
+type UpsertGoogleUserParams struct {
+	GoogleSub   *string `json:"google_sub"`
+	DisplayName string  `json:"display_name"`
+	Email       string  `json:"email"`
+	AvatarUrl   string  `json:"avatar_url"`
+}
+
+// A Google account maps to one user; its email and picture follow Google,
+// the name stays whatever the user set.
+func (q *Queries) UpsertGoogleUser(ctx context.Context, arg UpsertGoogleUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, upsertGoogleUser,
+		arg.GoogleSub,
+		arg.DisplayName,
+		arg.Email,
+		arg.AvatarUrl,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
 	)
 	return i, err
 }

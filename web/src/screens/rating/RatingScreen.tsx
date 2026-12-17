@@ -53,7 +53,7 @@ function ParticipantRow({ participant: p, isMe }: { participant: Participant; is
       <span className="w-8 text-center text-lg font-semibold text-slate-500" aria-label={`Place ${p.rank}`}>
         {medals[p.rank] ?? p.rank}
       </span>
-      <Avatar name={p.display_name} />
+      <Avatar name={p.display_name} url={p.avatar_url} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium text-slate-900">
           {p.display_name}

@@ -25,8 +25,11 @@ Screenshots from a real run are in [screenshots/](screenshots/).
 
 ## Sign in — `/sign-in`
 
-`screens/SignInScreen.tsx`. A display name and Continue; says plainly that this
-is a dev sign-in. Returns to `?from=` after.
+`screens/SignInScreen.tsx`. Asks the server which methods are on
+(`GET /api/config`): Google's own "Continue with Google" button
+(`auth/GoogleButton.tsx`, Google Identity Services, popup) when
+`GOOGLE_CLIENT_ID` is set; the dev form (a name and Continue) only when
+`DEV_LOGIN_ENABLED=true`. Returns to `?from=` after.
 
 - API: `POST /api/auth/dev-login` (`useDevLogin`), then the user goes straight
   into the `me` cache.
@@ -88,7 +91,7 @@ their finished achievements.
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`).
-- TODO: avatars from the profile, periods (this month / all time), pagination.
+- TODO: periods (this month / all time), pagination.
 
 ## Shared link — `/s/:token`
 
@@ -102,11 +105,13 @@ by <owner>", then the goal as a read-only card. A
 
 ## Profile — `/profile`
 
-`screens/profile/ProfileScreen.tsx`. Name, Sign out, app version (from
-`web/package.json`).
+`screens/profile/ProfileScreen.tsx`. Photo and email (from Google), an
+editable name, city and about, the Garmin personal API key (password field;
+once saved only "key ending in …1234", Replace and Remove), Sign out, app
+version (from `web/package.json`).
 
-- API: `GET /api/me` (`useMe`).
-- TODO: edit name, list and revoke the user's share links (no list endpoint
+- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/garmin` (`hooks/auth.ts`).
+- TODO: import Garmin activities with the key, list and revoke the user's share links (no list endpoint
   yet; `ShareButton` can revoke only the link it just made), delete account.
 
 ## Where to add things

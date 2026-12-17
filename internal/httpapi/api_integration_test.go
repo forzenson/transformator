@@ -6,9 +6,11 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -34,8 +36,11 @@ func newServer(t *testing.T) *httptest.Server {
 	if err := store.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{DevLoginEnabled: true, PublicBaseURL: "http://test"}
-	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{Points: 10}).Handler())
+	cfg := config.Config{
+		DevLoginEnabled: true, PublicBaseURL: "http://test",
+		GoogleClientID: "test-client", GarminKeySecret: strings.Repeat("0f", 32),
+	}
+	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{Points: 10}).WithGoogle(fakeGoogle{}).Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -67,6 +72,20 @@ func (c client) do(method, path string, body any, wantStatus int) map[string]any
 		c.t.Fatalf("%s %s: status %d, want %d: %v", method, path, res.StatusCode, wantStatus, out)
 	}
 	return out
+}
+
+// raw returns the response body as text.
+func (c client) raw(method, path string) string {
+	c.t.Helper()
+	req, _ := http.NewRequest(method, c.base+path, nil)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return string(b)
 }
 
 func signIn(t *testing.T, base, name string) client {

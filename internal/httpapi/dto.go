@@ -11,9 +11,22 @@ import (
 // API shapes. They are kept apart from the sqlc models so the database can
 // change without changing the contract in docs/api.md.
 
+// User is the signed-in user's own profile. It never carries the Garmin key,
+// only whether one is saved and its last four characters.
 type User struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
+	Email       string    `json:"email"`
+	AvatarURL   string    `json:"avatar_url"`
+	City        string    `json:"city"`
+	About       string    `json:"about"`
+	Garmin      Garmin    `json:"garmin"`
+}
+
+type Garmin struct {
+	Connected bool       `json:"connected"`
+	Last4     string     `json:"last4"`
+	SetAt     *time.Time `json:"set_at"`
 }
 
 type Goal struct {
@@ -35,6 +48,7 @@ type Goal struct {
 type Participant struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
+	AvatarURL   string    `json:"avatar_url"`
 	Rank        int       `json:"rank"`
 	Points      int32     `json:"points"`
 	Completed   int32     `json:"completed"`
@@ -64,7 +78,12 @@ type Message struct {
 
 const dateLayout = "2006-01-02"
 
-func toUser(u db.User) User { return User{ID: u.ID, DisplayName: u.DisplayName} }
+func toUser(u db.User) User {
+	return User{
+		ID: u.ID, DisplayName: u.DisplayName, Email: u.Email, AvatarURL: u.AvatarUrl, City: u.City, About: u.About,
+		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt},
+	}
+}
 
 func toGoal(g db.Goal) Goal {
 	out := Goal{

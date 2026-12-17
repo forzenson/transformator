@@ -18,17 +18,34 @@ import (
 	"github.com/forzenson/transformator/internal/ai"
 	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/db"
+	"github.com/forzenson/transformator/internal/secret"
 )
 
 type Server struct {
-	cfg  config.Config
-	pool *pgxpool.Pool
-	q    *db.Queries
-	ai   ai.Provider
+	cfg    config.Config
+	pool   *pgxpool.Pool
+	q      *db.Queries
+	ai     ai.Provider
+	google GoogleVerifier // nil: no Google sign-in
+	garmin *secret.Box    // nil: Garmin keys cannot be saved
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool, provider ai.Provider) *Server {
-	return &Server{cfg: cfg, pool: pool, q: db.New(pool), ai: provider}
+	s := &Server{cfg: cfg, pool: pool, q: db.New(pool), ai: provider}
+	if cfg.GoogleClientID != "" {
+		s.google = newGoogleVerifier(cfg.GoogleClientID)
+	}
+	if cfg.GarminKeySecret != "" {
+		// config.Load has checked the key.
+		s.garmin, _ = secret.New(cfg.GarminKeySecret)
+	}
+	return s
+}
+
+// WithGoogle replaces the Google token verifier (tests).
+func (s *Server) WithGoogle(v GoogleVerifier) *Server {
+	s.google = v
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
@@ -41,13 +58,18 @@ func (s *Server) Handler() http.Handler {
 		w.Write([]byte("ok"))
 	})
 
+	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("POST /api/auth/dev-login", s.devLogin)
+	mux.HandleFunc("POST /api/auth/google", s.googleLogin)
 	mux.HandleFunc("GET /api/public/shares/{token}", s.getPublicShare)
 
 	auth := func(h func(http.ResponseWriter, *http.Request, db.User)) http.Handler {
 		return s.requireUser(h)
 	}
 	mux.Handle("GET /api/me", auth(s.me))
+	mux.Handle("PATCH /api/me", auth(s.updateMe))
+	mux.Handle("PUT /api/me/garmin", auth(s.setGarminKey))
+	mux.Handle("DELETE /api/me/garmin", auth(s.clearGarminKey))
 
 	mux.Handle("GET /api/conversations", auth(s.listConversations))
 	mux.Handle("POST /api/conversations", auth(s.createConversation))

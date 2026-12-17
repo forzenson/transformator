@@ -1,4 +1,4 @@
-import type { Goal } from '../api/types'
+import type { Goal, User } from '../api/types'
 
 export function goal(overrides: Partial<Goal> = {}): Goal {
   return {
@@ -16,3 +16,14 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     ...overrides,
   }
 }
+
+export const userFixture = (over: Partial<User> = {}): User => ({
+  id: 'u1',
+  display_name: 'Ann',
+  email: 'ann@example.com',
+  avatar_url: '',
+  city: '',
+  about: '',
+  garmin: { connected: false, last4: '', set_at: null },
+  ...over,
+})
