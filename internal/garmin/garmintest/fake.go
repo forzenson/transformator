@@ -34,6 +34,8 @@ type Fake struct {
 	QuotedToken atomic.Bool
 	// Stall delays every data call by this much (or until the caller gives up).
 	Stall atomic.Int64 // nanoseconds
+	// StallSteps delays only the steps call.
+	StallSteps atomic.Int64 // nanoseconds
 	// DataCalls counts data calls.
 	DataCalls atomic.Int32
 }
@@ -98,6 +100,13 @@ func NewFake(key string) *Fake {
 		_ = json.NewEncoder(w).Encode(f.Activities)
 	}))
 	mux.HandleFunc("GET /usersummary-service/stats/steps/daily/{from}/{to}", authed(func(w http.ResponseWriter, r *http.Request) {
+		if d := time.Duration(f.StallSteps.Load()); d > 0 {
+			select {
+			case <-time.After(d):
+			case <-r.Context().Done():
+				return
+			}
+		}
 		_ = json.NewEncoder(w).Encode([]map[string]any{{"calendarDate": r.PathValue("to"), "totalSteps": 9120.0, "stepGoal": 8000.0, "values": []int{1}}})
 	}))
 	f.Server = httptest.NewServer(mux)

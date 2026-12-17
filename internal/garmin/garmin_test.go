@@ -88,3 +88,14 @@ func TestOnlyARefusedExchangeRejectsTheKey(t *testing.T) {
 		t.Fatalf("a quoted token was sent on: %s", f.FirstQuery())
 	}
 }
+
+func TestASnapshotCutShortIsNotKept(t *testing.T) {
+	f := garmintest.NewFake("my-personal-key-123")
+	defer f.Close()
+	f.StallSteps.Store(int64(5 * time.Second))
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if _, err := New(f.URL).Snapshot(ctx, "my-personal-key-123", time.Now()); err == nil {
+		t.Fatal("a snapshot whose steps ran out of time came back as complete")
+	}
+}
