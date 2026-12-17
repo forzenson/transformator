@@ -51,7 +51,8 @@ Delete chat: a 🗑 button on each row of the list and in the thread's header as
 messages; from the thread it goes back to the list. Goals created in the chat stay.
 
 - API: `GET/POST /api/conversations` (`useConversations`,
-  `useCreateConversation`), `GET/POST /api/conversations/{id}/messages`
+  `useCreateConversation`), `DELETE /api/conversations/{id}`
+  (`useDeleteConversation`; a 404 counts as deleted), `GET/POST /api/conversations/{id}/messages`
   (`useMessages`, `useSendMessage`). Sending refreshes the conversation list
   (the first message titles it) and, when goals were created, goals and
   categories (the assistant may set a new category).
@@ -59,7 +60,7 @@ messages; from the thread it goes back to the list. Goals created in the chat st
   query cache (`useCreatedGoals`) for the session; after a reload they are gone,
   because `GET …/messages` does not say which goals a message created. The API
   would need e.g. `created_goal_ids` on assistant messages. Also: streaming
-  replies, retry of a failed send, rename/delete conversation (no API yet).
+  replies, retry of a failed send, rename a conversation (no API yet).
 
 ## Goals — `/goals?status=active|done|abandoned|all&category=`
 
