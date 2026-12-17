@@ -6,8 +6,8 @@ import (
 	"github.com/forzenson/transformator/internal/db"
 )
 
-// listRating ranks every participant who has a goal by the points of their
-// done goals. Ties share a rank.
+// listRating ranks every participant who has a scored goal by the points of
+// their done goals. Ties share a rank.
 func (s *Server) listRating(w http.ResponseWriter, r *http.Request, _ db.User) {
 	rows, err := s.q.ListRating(r.Context())
 	if err != nil {

@@ -34,7 +34,7 @@ func newServer(t *testing.T) *httptest.Server {
 		t.Fatal(err)
 	}
 	cfg := config.Config{DevLoginEnabled: true, PublicBaseURL: "http://test"}
-	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{}).Handler())
+	srv := httptest.NewServer(httpapi.New(cfg, pool, ai.Fake{Points: 10}).Handler())
 	t.Cleanup(srv.Close)
 	return srv
 }
@@ -193,7 +193,10 @@ func TestEditingAScoredGoalDropsItsPoints(t *testing.T) {
 	g := chatGoal(t, ann, "I want to run a marathon")
 	id := g["id"].(string)
 
-	kept := ann.do("PATCH", "/api/goals/"+id, map[string]any{"category": "Sport", "status": "done", "title": g["title"]}, 200)
+	// The web app sends title, description and date on every save.
+	kept := ann.do("PATCH", "/api/goals/"+id, map[string]any{
+		"category": "Sport", "status": "done", "title": g["title"], "description": g["description"], "target_date": g["target_date"],
+	}, 200)
 	if kept["points"] != float64(10) {
 		t.Fatalf("category, status or an unchanged title must keep the points: %v", kept)
 	}

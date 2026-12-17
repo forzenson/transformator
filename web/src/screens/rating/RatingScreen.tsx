@@ -10,7 +10,7 @@ import { plural } from '../../lib/format'
 
 const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
-/** Every participant with a goal, ranked by the points of their done goals. */
+/** Every participant with a scored goal, ranked by the points of their done goals. */
 export function RatingScreen() {
   const rating = useRating()
   const me = useMe()

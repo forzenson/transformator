@@ -19,7 +19,7 @@ export function ParticipantScreen() {
         <Loading />
       ) : card.isError ? (
         isApiError(card.error, 404) ? (
-          <EmptyState title="Participant not found">They may have no goals yet.</EmptyState>
+          <EmptyState title="Participant not found">They may have no goals from the coach yet.</EmptyState>
         ) : (
           <ErrorState error={card.error} onRetry={() => card.refetch()} />
         )

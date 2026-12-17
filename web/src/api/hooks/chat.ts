@@ -72,6 +72,7 @@ export function useSendMessage(conversationId: string) {
         // New goals, maybe in a new category.
         void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
         void qc.invalidateQueries({ queryKey: keys.categories })
+        void qc.invalidateQueries({ queryKey: keys.rating })
       }
     },
   })

@@ -126,10 +126,11 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	created := make([]Goal, 0, len(reply.Goals))
 	for _, d := range reply.Goals {
-		category, _ := cleanCategory(d.Category)
+		category := d.Category
 		if rs := []rune(category); len(rs) > 60 {
 			category = string(rs[:60])
 		}
+		category, _ = cleanCategory(category)
 		g, err := q.CreateGoal(ctx, db.CreateGoalParams{
 			OwnerID: u.ID, Category: category, Points: clampPoints(d.Points), Title: d.Title, Description: d.Description,
 			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID,

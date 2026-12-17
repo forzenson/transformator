@@ -9,11 +9,14 @@ import (
 // Fake is a rule-based stand-in for a model. It turns "I want to …",
 // "goal: …", "хочу …" or "ціль: …" into a goal and otherwise asks a
 // follow-up question. Good enough to build and test the UI against.
-type Fake struct{}
+//
+// It checks nothing, so its goals earn Points (0 by default): only tests set
+// points, otherwise anyone could farm the Rating while it runs.
+type Fake struct{ Points int }
 
 var goalPattern = regexp.MustCompile(`(?i)(?:i want to|i'd like to|my goal is to|goal:|хочу|ціль:|мета:)\s*(.+)`)
 
-func (Fake) Reply(_ context.Context, history []Message) (Reply, error) {
+func (f Fake) Reply(_ context.Context, history []Message) (Reply, error) {
 	var last string
 	for i := len(history) - 1; i >= 0; i-- {
 		if history[i].Role == RoleUser {
@@ -34,6 +37,6 @@ func (Fake) Reply(_ context.Context, history []Message) (Reply, error) {
 	}
 	return Reply{
 		Text:  "Great, I added the goal \"" + title + "\". Want to break it into steps or set a date?",
-		Goals: []GoalDraft{{Title: title, Description: "Created from our chat.", Points: 10}},
+		Goals: []GoalDraft{{Title: title, Description: "Created from our chat.", Points: f.Points}},
 	}, nil
 }

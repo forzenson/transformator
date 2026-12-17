@@ -78,8 +78,8 @@ function GoalEditor({ goal }: { goal: Goal }) {
       <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
         {goal.points > 0
           ? goal.status === 'done'
-            ? `Done: ${goal.points} points earned in the Rating.`
-            : `Worth ${goal.points} points in the Rating once it is done.`
+            ? `Done: ${goal.points} points earned. Its title shows on your Rating card.`
+            : `Worth ${goal.points} points once it is done; then its title shows on your Rating card.`
           : 'Added by hand: earns no points. Set goals with the coach in Chat to score them.'}
       </p>
       <section aria-label="Status" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200 p-1">
