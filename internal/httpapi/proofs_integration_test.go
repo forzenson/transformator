@@ -73,6 +73,8 @@ func TestStatusesMoveOneWayAndDoneNeedsProof(t *testing.T) {
 	submitProof(t, ann, id, strings.Repeat("я", 1001), nil, 400)
 	submitProof(t, ann, id, "ran it", []byte("<svg onload=alert(1)>"), 400)
 	submitProof(t, ann, id, "ran\x00it", nil, 400)
+	submitProof(t, ann, id, "ran it", []byte{}, 400)
+	submitProof(t, ann, id, "ran it", append(append([]byte{}, pngBytes...), make([]byte, 1<<20)...), 413)
 	submitProof(t, ann, id, "ran \xff it", nil, 400)
 	ann.do("PATCH", "/api/goals/"+id, map[string]string{"status": "done"}, 400)
 	// Bob cannot finish Ann's goal.

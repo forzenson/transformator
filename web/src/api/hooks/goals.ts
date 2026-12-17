@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { request, requestBlob } from '../client'
+import { isApiError, request, requestBlob } from '../client'
 import { keys } from '../keys'
 import type { CreateGoalInput, Goal, UpdateGoalInput } from '../types'
 
@@ -14,7 +14,8 @@ export function useGoals() {
 export function useCategories() {
   return useQuery({
     queryKey: keys.categories,
-    queryFn: ({ signal }) => request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
+    queryFn: ({ signal }) =>
+      request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
   })
 }
 
@@ -32,10 +33,19 @@ function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.rating })
 }
 
+// 409: the goal was finished elsewhere (another device); show it as it is.
+function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
+  if (isApiError(e, 409)) {
+    void qc.invalidateQueries({ queryKey: keys.goal(id), exact: true })
+    refreshLists(qc)
+  }
+}
+
 export function useCreateGoal() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGoalInput) => request<Goal>('/api/goals', { method: 'POST', body: input }),
+    mutationFn: (input: CreateGoalInput) =>
+      request<Goal>('/api/goals', { method: 'POST', body: input }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(g.id), g)
       refreshLists(qc)
@@ -46,11 +56,13 @@ export function useCreateGoal() {
 export function useUpdateGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (patch: UpdateGoalInput) => request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
+    mutationFn: (patch: UpdateGoalInput) =>
+      request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
+    onError: (e) => reloadIfFinished(qc, id, e),
   })
 }
 
@@ -79,6 +91,7 @@ export function useCompleteGoal(id: string) {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
+    onError: (e) => reloadIfFinished(qc, id, e),
   })
 }
 
@@ -91,6 +104,7 @@ export function useAbandonGoal(id: string) {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
+    onError: (e) => reloadIfFinished(qc, id, e),
   })
 }
 

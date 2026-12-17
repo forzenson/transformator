@@ -50,7 +50,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 			return
 		}
 		photoType = http.DetectContentType(photo)
-		if photoType != "image/jpeg" && photoType != "image/png" && photoType != "image/webp" {
+		if len(photo) == 0 || photoType != "image/jpeg" && photoType != "image/png" && photoType != "image/webp" {
 			writeError(w, http.StatusBadRequest, "invalid", "the photo must be a JPEG, PNG or WebP image")
 			return
 		}
@@ -93,7 +93,7 @@ func readPhoto(f multipart.File) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > maxProofPhoto || len(b) == 0 {
+	if len(b) > maxProofPhoto {
 		return nil, errors.New("photo size")
 	}
 	return b, nil

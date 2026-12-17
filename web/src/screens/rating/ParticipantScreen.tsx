@@ -72,7 +72,7 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
               </p>
               {a.proof ? (
                 <div className="mt-3">
-                  <ProofView goalId={a.id} proof={a.proof} />
+                  <ProofView goalId={a.id} proof={a.proof} tapToLoad />
                 </div>
               ) : null}
               <ReactionBar ownerId={p.id} achievement={a} />
