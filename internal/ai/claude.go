@@ -1,0 +1,173 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+)
+
+// DefaultClaudeModel is the model the coach runs on unless AI_MODEL says
+// otherwise.
+const DefaultClaudeModel = "claude-sonnet-5-5"
+
+// maxToolRounds bounds one reply: the model may call create_goal, read the
+// results and answer; it never needs more than a few rounds.
+const maxToolRounds = 4
+
+// Claude is the coach on the Anthropic API. It offers the model the
+// create_goal tool and turns every call into a GoalDraft.
+type Claude struct {
+	client anthropic.Client
+	model  string
+	now    func() time.Time
+}
+
+// NewClaude builds the provider. The API key comes from ANTHROPIC_API_KEY
+// unless opts set one.
+func NewClaude(model string, opts ...option.RequestOption) *Claude {
+	if model == "" {
+		model = DefaultClaudeModel
+	}
+	return &Claude{client: anthropic.NewClient(opts...), model: model, now: time.Now}
+}
+
+// goalInput is what the model sends to create_goal.
+type goalInput struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	TargetDate  string `json:"target_date"`
+	Category    string `json:"category"`
+	Points      int    `json:"points"`
+}
+
+func (c *Claude) Reply(ctx context.Context, history []Message) (Reply, error) {
+	messages := make([]anthropic.BetaMessageParam, 0, len(history)+2*maxToolRounds)
+	for _, m := range history {
+		block := anthropic.NewBetaTextBlock(m.Content)
+		if m.Role == RoleAssistant {
+			messages = append(messages, anthropic.BetaMessageParam{OfAssistant: &anthropic.BetaAssistantMessageParam{
+				Content: []anthropic.BetaContentBlockParamUnion{block},
+			}})
+		} else {
+			messages = append(messages, anthropic.NewBetaUserMessage(block))
+		}
+	}
+	if len(messages) == 0 || history[len(history)-1].Role != RoleUser {
+		return Reply{}, errors.New("ai: the conversation must end with a user message")
+	}
+
+	tool := anthropic.BetaToolParam{
+		Name:        CreateGoalTool["name"].(string),
+		Description: anthropic.String(CreateGoalTool["description"].(string)),
+		InputSchema: anthropic.BetaToolInputSchemaParam{
+			Properties: CreateGoalTool["input_schema"].(map[string]any)["properties"],
+			Required:   CreateGoalTool["input_schema"].(map[string]any)["required"].([]string),
+		},
+	}
+	// The date goes in the system prompt so the model can judge a deadline.
+	system := SystemPrompt + "\n\nToday is " + c.now().Format("Monday, 2 January 2006") + "."
+
+	var reply Reply
+	var texts []string
+	for round := 0; round < maxToolRounds; round++ {
+		resp, err := c.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
+			Model:     c.model,
+			MaxTokens: 16000,
+			System:    []anthropic.BetaTextBlockParam{{Text: system}},
+			Messages:  messages,
+			Tools:     []anthropic.BetaToolUnionParam{{OfTool: &tool}},
+			// A chat reply needs little deliberation; low effort keeps it quick.
+			OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow},
+			// A declined request is answered by a fallback model instead of failing.
+			Fallbacks: anthropic.BetaFallbacksParamOfDefault(),
+			Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
+		})
+		if err != nil {
+			return Reply{}, fmt.Errorf("ai: claude: %w", err)
+		}
+		if resp.StopReason == anthropic.BetaStopReasonRefusal {
+			return Reply{Text: "Sorry, I can't help with that one. Let's pick another goal."}, nil
+		}
+
+		var results []anthropic.BetaContentBlockParamUnion
+		for _, block := range resp.Content {
+			switch b := block.AsAny().(type) {
+			case anthropic.BetaTextBlock:
+				if t := strings.TrimSpace(b.Text); t != "" {
+					texts = append(texts, t)
+				}
+			case anthropic.BetaToolUseBlock:
+				msg, ok := c.takeGoal(b, &reply)
+				results = append(results, anthropic.NewBetaToolResultBlock(b.ID, msg, !ok))
+			}
+		}
+		if resp.StopReason != anthropic.BetaStopReasonToolUse || len(results) == 0 {
+			break
+		}
+		// The response goes back unchanged, then one user message with every
+		// tool result.
+		messages = append(messages, resp.ToParam(), anthropic.NewBetaUserMessage(results...))
+	}
+	reply.Text = strings.Join(texts, "\n\n")
+	if reply.Text == "" {
+		reply.Text = "Done."
+	}
+	return reply, nil
+}
+
+// takeGoal validates one create_goal call and, when it is sound, adds the
+// goal to reply. It returns the text the model reads as the tool result.
+func (c *Claude) takeGoal(b anthropic.BetaToolUseBlock, reply *Reply) (string, bool) {
+	if b.Name != "create_goal" {
+		return "unknown tool " + b.Name, false
+	}
+	raw, err := json.Marshal(b.Input)
+	if err != nil {
+		return "could not read the input", false
+	}
+	var in goalInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return "invalid input: " + err.Error(), false
+	}
+	d, problem := draftFrom(in)
+	if problem != "" {
+		return problem, false
+	}
+	reply.Goals = append(reply.Goals, d)
+	return fmt.Sprintf("Created %q worth %d points.", d.Title, d.Points), true
+}
+
+// draftFrom checks a create_goal input and turns it into a GoalDraft; a
+// non-empty problem is told back to the model so it can correct the call.
+func draftFrom(in goalInput) (GoalDraft, string) {
+	title := strings.TrimSpace(in.Title)
+	if title == "" || len([]rune(title)) > 200 {
+		return GoalDraft{}, "title must be 1-200 characters"
+	}
+	if in.Points < 10 || in.Points > 100 {
+		return GoalDraft{}, "points must be between 10 and 100"
+	}
+	d := GoalDraft{
+		Title:       title,
+		Description: strings.TrimSpace(in.Description),
+		Category:    strings.TrimSpace(in.Category),
+		Points:      in.Points,
+	}
+	if s := strings.TrimSpace(in.TargetDate); s != "" {
+		t, err := time.Parse("2006-01-02", s)
+		if err != nil {
+			return GoalDraft{}, "target_date must be YYYY-MM-DD"
+		}
+		d.TargetDate = &t
+	}
+	if r := []rune(d.Category); len(r) > 60 {
+		d.Category = string(r[:60])
+	}
+	return d, ""
+}
