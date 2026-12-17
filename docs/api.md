@@ -4,16 +4,24 @@ REST + JSON under `/api`. The SPA calls it on the same origin (in dev Vite
 proxies `/api` to `localhost:8080`).
 
 - Auth: `Authorization: Bearer <token>` on every endpoint except
-  `POST /api/auth/dev-login` and `GET /api/public/shares/{token}`.
+  `GET /api/config`, `POST /api/auth/google`, `POST /api/auth/dev-login` and
+  `GET /api/public/shares/{token}`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
   HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
-  `503 unavailable` (the AI coach is busy), `500 internal`).
+  `503 unavailable` when the server lacks a setting or the AI coach is busy,
+  `500 internal`).
 - Ids are UUIDs, times RFC 3339, `target_date` is `YYYY-MM-DD` or `null`.
 
 ## Shapes
 
 ```ts
-type User = { id: string; display_name: string }
+// The signed-in user's own profile. The Garmin key never comes back, only
+// whether one is saved and its last four characters.
+type User = {
+  id: string; display_name: string; email: string; avatar_url: string
+  city: string; about: string
+  garmin: { connected: boolean; last4: string; set_at: string | null }
+}
 type Goal = {
   id: string; category: string  // '' when none
   title: string; description: string
@@ -25,6 +33,7 @@ type Goal = {
 }
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
+  avatar_url: string          // Google photo; '' when none
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }
@@ -37,8 +46,13 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
+| GET | `/api/config` | | `{google_client_id, dev_login_enabled}`: which sign-in methods are on |
+| POST | `/api/auth/google` | `{credential}` (Google ID token) | `{token, user}`; 401 if Google does not confirm it, 404 without `GOOGLE_CLIENT_ID`. One Google account is one user; email and photo follow Google, the name is the user's |
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
+| PATCH | `/api/me` | `{display_name?, city?, about?}` (1–80, ≤80, ≤500) | `User` |
+| PUT | `/api/me/garmin` | `{api_key}` (16–512 printable ASCII, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
+| DELETE | `/api/me/garmin` | | `User` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |

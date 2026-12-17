@@ -2,22 +2,23 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { mockFetch } from '../../test/fetch'
+import { userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 it('ranks participants and opens a card with their achievements', async () => {
   mockFetch({
-    'GET /api/me': { body: { id: 'u2', display_name: 'Bob' } },
+    'GET /api/me': { body: userFixture({ id: 'u2', display_name: 'Bob' }) },
     'GET /api/rating': {
       body: {
         participants: [
-          { id: 'u1', display_name: 'Ann', rank: 1, points: 80, completed: 2, active: 1 },
-          { id: 'u2', display_name: 'Bob', rank: 2, points: 30, completed: 1, active: 0 },
+          { id: 'u1', display_name: 'Ann', avatar_url: '', rank: 1, points: 80, completed: 2, active: 1 },
+          { id: 'u2', display_name: 'Bob', avatar_url: '', rank: 2, points: 30, completed: 1, active: 0 },
         ],
       },
     },
     'GET /api/rating/u1': {
       body: {
-        participant: { id: 'u1', display_name: 'Ann', rank: 1, points: 80, completed: 2, active: 1 },
+        participant: { id: 'u1', display_name: 'Ann', avatar_url: '', rank: 1, points: 80, completed: 2, active: 1 },
         achievements: [
           { id: 'g1', title: 'Read 3 books', category: 'Learning', points: 30, completed_at: '2026-12-10T10:00:00Z' },
           { id: 'g2', title: 'Run a 10k', category: 'Health', points: 50, completed_at: '2026-12-01T10:00:00Z' },

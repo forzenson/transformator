@@ -25,7 +25,7 @@ func toParticipants(rows []db.ListRatingRow) []Participant {
 			rank = out[i-1].Rank
 		}
 		out = append(out, Participant{
-			ID: row.ID, DisplayName: row.DisplayName, Rank: rank,
+			ID: row.ID, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl, Rank: rank,
 			Points: row.Points, Completed: row.Completed, Active: row.Active,
 		})
 	}

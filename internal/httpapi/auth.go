@@ -24,9 +24,8 @@ func hashToken(t string) []byte {
 	return h[:]
 }
 
-// devLogin creates a user with the given name and signs them in. It exists so
-// the app can be built before real sign-in (e.g. Google) is chosen; it is off
-// unless DEV_LOGIN_ENABLED=true.
+// devLogin creates a user with the given name and signs them in. It is for
+// local development and tests; it is off unless DEV_LOGIN_ENABLED=true.
 func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.cfg.DevLoginEnabled {
 		writeError(w, http.StatusNotFound, "not_found", "dev login is disabled")
@@ -48,14 +47,7 @@ func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	token := newToken()
-	if err := s.q.CreateSession(r.Context(), db.CreateSessionParams{
-		TokenHash: hashToken(token), UserID: user.ID, ExpiresAt: time.Now().Add(sessionTTL),
-	}); err != nil {
-		internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"token": token, "user": toUser(user)})
+	s.startSession(w, r, user)
 }
 
 func (s *Server) requireUser(h func(http.ResponseWriter, *http.Request, db.User)) http.Handler {
@@ -76,8 +68,4 @@ func (s *Server) requireUser(h func(http.ResponseWriter, *http.Request, db.User)
 		}
 		h(w, r, user)
 	})
-}
-
-func (s *Server) me(w http.ResponseWriter, r *http.Request, u db.User) {
-	writeJSON(w, http.StatusOK, toUser(u))
 }

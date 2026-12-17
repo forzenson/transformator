@@ -34,7 +34,7 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
   return (
     <div className="flex flex-col gap-4 p-4">
       <section className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-        <Avatar name={p.display_name} size="size-16 text-2xl" />
+        <Avatar name={p.display_name} url={p.avatar_url} size="size-16 text-2xl" />
         <p className="text-lg font-semibold">{p.display_name}</p>
         <dl className="grid w-full grid-cols-3 text-center">
           <div>

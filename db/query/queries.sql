@@ -4,6 +4,30 @@ INSERT INTO users (display_name) VALUES ($1) RETURNING *;
 -- name: GetUser :one
 SELECT * FROM users WHERE id = $1;
 
+-- A Google account maps to one user; its email and picture follow Google,
+-- the name stays whatever the user set.
+-- name: UpsertGoogleUser :one
+INSERT INTO users (google_sub, display_name, email, avatar_url)
+VALUES (sqlc.arg(google_sub), sqlc.arg(display_name), sqlc.arg(email), sqlc.arg(avatar_url))
+ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
+RETURNING *;
+
+-- name: UpdateProfile :one
+UPDATE users SET
+    display_name = coalesce(sqlc.narg(display_name), display_name),
+    city         = coalesce(sqlc.narg(city), city),
+    about        = coalesce(sqlc.narg(about), about)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: SetGarminKey :one
+UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now()
+WHERE id = $1 RETURNING *;
+
+-- name: ClearGarminKey :one
+UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL
+WHERE id = $1 RETURNING *;
+
 -- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3);
 
@@ -90,12 +114,12 @@ UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 -- Rating: every participant with a scored goal, by points earned on done goals.
 -- Goals added by hand (0 points) stay private and do not count.
 -- name: ListRating :many
-SELECT u.id, u.display_name,
+SELECT u.id, u.display_name, u.avatar_url,
        coalesce(sum(g.points) FILTER (WHERE g.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE g.status = 'done')::int AS completed,
        count(*) FILTER (WHERE g.status = 'active')::int AS active
 FROM users u JOIN goals g ON g.owner_id = u.id AND g.points > 0
-GROUP BY u.id, u.display_name
+GROUP BY u.id, u.display_name, u.avatar_url
 ORDER BY points DESC, completed DESC, u.display_name, u.id;
 
 -- name: ListAchievements :many

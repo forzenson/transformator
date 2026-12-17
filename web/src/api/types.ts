@@ -1,7 +1,19 @@
 // Shapes from docs/api.md. Keep this file a mirror of that document: when the
 // contract changes, change both.
 
-export type User = { id: string; display_name: string }
+/** The signed-in user's own profile. The Garmin key itself never comes back. */
+export type User = {
+  id: string
+  display_name: string
+  email: string
+  avatar_url: string
+  city: string
+  about: string
+  garmin: { connected: boolean; last4: string; set_at: string | null }
+}
+
+/** Which sign-in methods this server has on. */
+export type PublicConfig = { google_client_id: string; dev_login_enabled: boolean }
 
 export type GoalStatus = 'active' | 'done' | 'archived'
 
@@ -27,6 +39,7 @@ export type Goal = {
 export type Participant = {
   id: string
   display_name: string
+  avatar_url: string
   rank: number
   points: number
   completed: number

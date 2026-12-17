@@ -40,7 +40,7 @@ The first apply deploys Google's hello image. Then:
 
 - New images come from CI only; Terraform ignores the image so a plan never rolls back a deploy.
 - Change env, scaling or the DB tier in `main.tf` / `terraform.tfvars`, then `make tf-plan tf-apply`.
-- Before real users: real sign-in, then `dev_login_enabled = false`; a bigger `db_tier`;
+- Set `google_client_id` (OAuth web client, origins include the app URL); dev sign-in is off by default (`dev_login_enabled`). Before real users: a bigger `db_tier`;
   a custom domain (Cloud Run domain mapping or a load balancer) and `public_base_url`.
 - An AI key goes into Secret Manager the same way as `DATABASE_URL`.
 - The Cloud SQL instance has `deletion_protection = true`: `terraform destroy` will refuse until
