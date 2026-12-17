@@ -10,7 +10,7 @@ declare global {
   }
 }
 
-const SCRIPT = 'https://accounts.google.com/gsi/client'
+const SCRIPT = 'https://accounts.google.com/gsi/client?hl=en'
 let loading: Promise<void> | null = null
 
 function loadScript() {
@@ -46,7 +46,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
         const id = window.google?.accounts.id
         if (!live || !id || !el.current) return
         id.initialize({ client_id: clientId, callback: (r) => callback.current(r.credential), ux_mode: 'popup' })
-        id.renderButton(el.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320 })
+        id.renderButton(el.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320, locale: 'en' })
       },
       () => live && setFailed(true),
     )

@@ -3,6 +3,7 @@ import { useConversations, useCreateConversation } from '../../api/hooks/chat'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
+import { LOCALE } from '../../lib/format'
 
 export function ConversationsScreen() {
   const conversations = useConversations()
@@ -35,7 +36,7 @@ export function ConversationsScreen() {
               <li key={c.id}>
                 <Link to={`/chat/${c.id}`} className="block px-4 py-3 hover:bg-slate-50">
                   <p className="truncate font-medium">{c.title || 'New chat'}</p>
-                  <p className="text-xs text-slate-500">{new Date(c.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-slate-500">{new Date(c.created_at).toLocaleString(LOCALE)}</p>
                 </Link>
               </li>
             ))}

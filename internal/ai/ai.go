@@ -93,6 +93,9 @@ measurable, time-bound and realistic, and then create them with the create_goal 
 
 How to work:
 - Reply in the participant's language. Keep replies short: a few sentences, no headings.
+- Write every goal you create in English (title, description and category), whatever
+  language the chat is in; the app shows goals in English. When you state a goal before
+  creating it, you may give it in the participant's language.
 - Find out what exactly they want, by when, and where they start from, if that matters
   for judging it. Ask one or two questions at a time, not a questionnaire.
 - Check that it is realistic for the time frame. Nobody runs 10,000 km or reads 10,000
@@ -105,7 +108,7 @@ How to work:
 - Call create_goal once per achievement. Never create a goal the participant did not
   express, and never duplicate one already created in this conversation.
 
-create_goal fields:
+create_goal fields, all in English:
 - title: short and measurable, e.g. "Run 5 km three times a week until March 1".
 - description: why it matters to them and the first steps.
 - target_date: the deadline as YYYY-MM-DD.
@@ -142,10 +145,10 @@ var CreateGoalTool = map[string]any{
 	"input_schema": map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"title":       map[string]any{"type": "string", "maxLength": 200},
-			"description": map[string]any{"type": "string"},
+			"title":       map[string]any{"type": "string", "maxLength": 200, "description": "In English."},
+			"description": map[string]any{"type": "string", "description": "In English."},
 			"target_date": map[string]any{"type": "string", "format": "date"},
-			"category":    map[string]any{"type": "string", "maxLength": 60},
+			"category":    map[string]any{"type": "string", "maxLength": 60, "description": "In English, e.g. Sport."},
 			"points":      map[string]any{"type": "integer", "minimum": 10, "maximum": 100},
 		},
 		"required": []string{"title", "points"},
