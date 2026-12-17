@@ -65,7 +65,12 @@ export type Achievement = {
   category: string
   points: number
   completed_at: string | null
+  reactions: Reactions
 }
+
+export type ReactionKind = 'up' | 'poop'
+/** Counts, and the signed-in user's own reaction ('' when none). */
+export type Reactions = { up: number; poop: number; mine: ReactionKind | '' }
 
 export type ParticipantCard = { participant: Participant; achievements: Achievement[] }
 
@@ -92,9 +97,7 @@ export type CreateGoalInput = {
 }
 
 /** A missing key leaves the field alone; `null` clears target_date. */
-export type UpdateGoalInput = Partial<
-  Pick<Goal, 'title' | 'description' | 'status' | 'target_date' | 'category'>
->
+export type UpdateGoalInput = Partial<Pick<Goal, 'title' | 'description' | 'status' | 'target_date' | 'category'>>
 
 export type ShareTarget = { goal_id: string }
 

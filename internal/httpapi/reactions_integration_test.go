@@ -1,0 +1,68 @@
+package httpapi_test
+
+import (
+	"crypto/rand"
+	"testing"
+)
+
+// reactionsOn returns the reactions of the achievement as viewer sees it on
+// the owner's card.
+func reactionsOn(t *testing.T, viewer client, ownerID, goalID string) map[string]any {
+	t.Helper()
+	for _, a := range viewer.do("GET", "/api/rating/"+ownerID, nil, 200)["achievements"].([]any) {
+		if a := a.(map[string]any); a["id"] == goalID {
+			return a["reactions"].(map[string]any)
+		}
+	}
+	t.Fatalf("achievement %s not on the card", goalID)
+	return nil
+}
+
+func TestReactionsToAchievements(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	bob := signIn(t, srv.URL, "Bob "+rand.Text())
+	cat := signIn(t, srv.URL, "Cat "+rand.Text())
+	annID := ann.do("GET", "/api/me", nil, 200)["id"].(string)
+	g := chatGoal(t, ann, "I want to read 2 books")
+	path := "/api/achievements/" + g["id"].(string) + "/reaction"
+
+	// Not done yet: nothing to react to.
+	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
+	ann.do("PATCH", "/api/goals/"+g["id"].(string), map[string]string{"status": "done"}, 200)
+
+	if got := bob.do("PUT", path, map[string]string{"kind": "up"}, 200); got["up"] != float64(1) || got["mine"] != "up" {
+		t.Fatalf("Bob's big up: %v", got)
+	}
+	bob.do("PUT", path, map[string]string{"kind": "up"}, 200) // the same again stays one
+	cat.do("PUT", path, map[string]string{"kind": "poop"}, 200)
+	if r := reactionsOn(t, bob, annID, g["id"].(string)); r["up"] != float64(1) || r["poop"] != float64(1) || r["mine"] != "up" {
+		t.Fatalf("as Bob sees it: %v", r)
+	}
+	if r := reactionsOn(t, ann, annID, g["id"].(string)); r["mine"] != "" {
+		t.Fatalf("as Ann sees it: %v", r)
+	}
+	// Switch, then take back.
+	if got := bob.do("PUT", path, map[string]string{"kind": "poop"}, 200); got["up"] != float64(0) || got["poop"] != float64(2) {
+		t.Fatalf("after switching: %v", got)
+	}
+	if got := bob.do("PUT", path, map[string]string{"kind": ""}, 200); got["poop"] != float64(1) || got["mine"] != "" {
+		t.Fatalf("after taking back: %v", got)
+	}
+	// Reactions never change points.
+	if p := participant(t, bob, annID); p["points"] != float64(10) {
+		t.Fatalf("points: %v", p["points"])
+	}
+
+	ann.do("PUT", path, map[string]string{"kind": "up"}, 404) // not on your own
+	bob.do("PUT", path, map[string]string{"kind": "love"}, 400)
+	bob.do("PUT", "/api/achievements/"+annID+"/reaction", map[string]string{"kind": "up"}, 404)
+
+	// Private achievements take no reactions.
+	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
+	// Cat can still take hers back.
+	if got := cat.do("PUT", path, map[string]string{"kind": ""}, 200); got["poop"] != float64(0) {
+		t.Fatalf("taking back on a private achievement: %v", got)
+	}
+}

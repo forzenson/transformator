@@ -43,6 +43,31 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 	return i, err
 }
 
+const countReactions = `-- name: CountReactions :one
+SELECT count(*) FILTER (WHERE kind = 'up')::int   AS ups,
+       count(*) FILTER (WHERE kind = 'poop')::int AS poops,
+       coalesce(max(kind) FILTER (WHERE user_id = $1), '')::text AS mine
+FROM reactions WHERE goal_id = $2
+`
+
+type CountReactionsParams struct {
+	Viewer uuid.UUID `json:"viewer"`
+	GoalID uuid.UUID `json:"goal_id"`
+}
+
+type CountReactionsRow struct {
+	Ups   int32  `json:"ups"`
+	Poops int32  `json:"poops"`
+	Mine  string `json:"mine"`
+}
+
+func (q *Queries) CountReactions(ctx context.Context, arg CountReactionsParams) (CountReactionsRow, error) {
+	row := q.db.QueryRow(ctx, countReactions, arg.Viewer, arg.GoalID)
+	var i CountReactionsRow
+	err := row.Scan(&i.Ups, &i.Poops, &i.Mine)
+	return i, err
+}
+
 const createConversation = `-- name: CreateConversation :one
 INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING id, owner_id, title, created_at
 `
@@ -238,6 +263,20 @@ func (q *Queries) DeleteMessage(ctx context.Context, arg DeleteMessageParams) er
 	return err
 }
 
+const deleteReaction = `-- name: DeleteReaction :exec
+DELETE FROM reactions WHERE goal_id = $1 AND user_id = $2
+`
+
+type DeleteReactionParams struct {
+	GoalID uuid.UUID `json:"goal_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) DeleteReaction(ctx context.Context, arg DeleteReactionParams) error {
+	_, err := q.db.Exec(ctx, deleteReaction, arg.GoalID, arg.UserID)
+	return err
+}
+
 const getActiveShare = `-- name: GetActiveShare :one
 SELECT token, owner_id, goal_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
 `
@@ -347,6 +386,26 @@ func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
 	return i, err
 }
 
+const getReactable = `-- name: GetReactable :one
+SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
+WHERE g.id = $1 AND g.status = 'done' AND g.points > 0
+  AND g.owner_id <> $2 AND u.goals_public
+`
+
+type GetReactableParams struct {
+	GoalID  uuid.UUID `json:"goal_id"`
+	Reactor uuid.UUID `json:"reactor"`
+}
+
+// An achievement someone else may react to: done, scored, not the
+// reactor's own, and its owner shows their achievements.
+func (q *Queries) GetReactable(ctx context.Context, arg GetReactableParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getReactable, arg.GoalID, arg.Reactor)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT u.id, u.display_name, u.created_at, u.google_sub, u.email, u.avatar_url, u.city, u.about, u.garmin_key_enc, u.garmin_key_last4, u.garmin_key_set_at, u.country, u.height_cm, u.weight_kg, u.age, u.sex, u.goals_public, u.avatar_set_at FROM sessions s JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -409,10 +468,20 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const listAchievements = `-- name: ListAchievements :many
-SELECT id, title, category, points, completed_at FROM goals
-WHERE owner_id = $1 AND status = 'done' AND points > 0
-ORDER BY completed_at DESC NULLS LAST, created_at DESC
+SELECT g.id, g.title, g.category, g.points, g.completed_at,
+       count(r.user_id) FILTER (WHERE r.kind = 'up')::int   AS ups,
+       count(r.user_id) FILTER (WHERE r.kind = 'poop')::int AS poops,
+       coalesce(max(r.kind) FILTER (WHERE r.user_id = $1), '')::text AS mine
+FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id
+WHERE g.owner_id = $2 AND g.status = 'done' AND g.points > 0
+GROUP BY g.id
+ORDER BY g.completed_at DESC NULLS LAST, g.created_at DESC
 `
+
+type ListAchievementsParams struct {
+	Viewer  uuid.UUID `json:"viewer"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
 
 type ListAchievementsRow struct {
 	ID          uuid.UUID  `json:"id"`
@@ -420,10 +489,14 @@ type ListAchievementsRow struct {
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
+	Ups         int32      `json:"ups"`
+	Poops       int32      `json:"poops"`
+	Mine        string     `json:"mine"`
 }
 
-func (q *Queries) ListAchievements(ctx context.Context, ownerID uuid.UUID) ([]ListAchievementsRow, error) {
-	rows, err := q.db.Query(ctx, listAchievements, ownerID)
+// An achievement with its reaction counts and the viewer's own reaction.
+func (q *Queries) ListAchievements(ctx context.Context, arg ListAchievementsParams) ([]ListAchievementsRow, error) {
+	rows, err := q.db.Query(ctx, listAchievements, arg.Viewer, arg.OwnerID)
 	if err != nil {
 		return nil, err
 	}
@@ -437,6 +510,9 @@ func (q *Queries) ListAchievements(ctx context.Context, ownerID uuid.UUID) ([]Li
 			&i.Category,
 			&i.Points,
 			&i.CompletedAt,
+			&i.Ups,
+			&i.Poops,
+			&i.Mine,
 		); err != nil {
 			return nil, err
 		}
@@ -742,6 +818,22 @@ type PutAvatarParams struct {
 
 func (q *Queries) PutAvatar(ctx context.Context, arg PutAvatarParams) error {
 	_, err := q.db.Exec(ctx, putAvatar, arg.UserID, arg.ContentType, arg.Data)
+	return err
+}
+
+const putReaction = `-- name: PutReaction :exec
+INSERT INTO reactions (goal_id, user_id, kind) VALUES ($1, $2, $3)
+ON CONFLICT (goal_id, user_id) DO UPDATE SET kind = EXCLUDED.kind, created_at = now()
+`
+
+type PutReactionParams struct {
+	GoalID uuid.UUID `json:"goal_id"`
+	UserID uuid.UUID `json:"user_id"`
+	Kind   string    `json:"kind"`
+}
+
+func (q *Queries) PutReaction(ctx context.Context, arg PutReactionParams) error {
+	_, err := q.db.Exec(ctx, putReaction, arg.GoalID, arg.UserID, arg.Kind)
 	return err
 }
 

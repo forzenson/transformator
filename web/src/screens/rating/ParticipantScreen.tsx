@@ -1,10 +1,12 @@
 import { useParams } from 'react-router'
 import { isApiError } from '../../api/client'
-import { useParticipant } from '../../api/hooks/rating'
-import type { ParticipantCard } from '../../api/types'
+import { useMe } from '../../api/hooks/auth'
+import { useParticipant, useReact } from '../../api/hooks/rating'
+import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
 import { PageHeader } from '../../components/PageHeader'
-import { EmptyState, ErrorState, Loading } from '../../components/States'
+import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
+import { cn } from '../../lib/cn'
 import { formatDay, plural } from '../../lib/format'
 
 /** One participant's card: place, points and finished achievements. */
@@ -67,10 +69,65 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
               <p className="mt-1 text-xs text-slate-500">
                 {[a.category, a.completed_at ? formatDay(a.completed_at) : ''].filter(Boolean).join(' · ')}
               </p>
+              <ReactionBar ownerId={p.id} achievement={a} />
             </li>
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+const reactionLabels: Record<ReactionKind, string> = { up: 'Big up', poop: 'Poop' }
+const reactionIcons: Record<ReactionKind, string> = { up: '👍', poop: '💩' }
+
+/** Counts under an achievement; others' achievements take a tap to react. */
+function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement: Achievement }) {
+  const me = useMe()
+  const react = useReact(ownerId)
+  // Counts only until we know who is looking, and on your own achievements.
+  const own = !me.data || me.data.id === ownerId
+  return (
+    <div className="mt-3 flex flex-col gap-1">
+      <div className="flex gap-2">
+        {(['up', 'poop'] as const).map((kind) => {
+          const mine = a.reactions.mine === kind
+          const count = a.reactions[kind]
+          const content = (
+            <>
+              <span aria-hidden="true">{reactionIcons[kind]}</span>
+              <span>{count}</span>
+            </>
+          )
+          const look = 'flex min-h-8 items-center gap-1 rounded-full border px-3 text-sm'
+          return own ? (
+            <span
+              key={kind}
+              className={cn(look, 'border-slate-200 text-slate-600')}
+              aria-label={`${reactionLabels[kind]}: ${count}`}
+            >
+              {content}
+            </span>
+          ) : (
+            <button
+              key={kind}
+              type="button"
+              aria-pressed={mine}
+              aria-label={`${reactionLabels[kind]}: ${count}`}
+              disabled={react.isPending}
+              onClick={() => react.mutate({ goalId: a.id, kind: mine ? '' : kind })}
+              className={cn(
+                look,
+                'transition disabled:opacity-60',
+                mine ? 'border-brand bg-brand/10 font-semibold text-brand' : 'border-slate-300 bg-white text-slate-700',
+              )}
+            >
+              {content}
+            </button>
+          )
+        })}
+      </div>
+      <ErrorText error={react.error} />
     </div>
   )
 }
