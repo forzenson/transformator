@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { request } from '../client'
+import { request, requestBlobURL } from '../client'
 import { keys } from '../keys'
 import type { CreateGoalInput, Goal, UpdateGoalInput } from '../types'
 
@@ -14,8 +14,7 @@ export function useGoals() {
 export function useCategories() {
   return useQuery({
     queryKey: keys.categories,
-    queryFn: ({ signal }) =>
-      request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
+    queryFn: ({ signal }) => request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
   })
 }
 
@@ -36,8 +35,7 @@ function refreshLists(qc: QueryClient) {
 export function useCreateGoal() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGoalInput) =>
-      request<Goal>('/api/goals', { method: 'POST', body: input }),
+    mutationFn: (input: CreateGoalInput) => request<Goal>('/api/goals', { method: 'POST', body: input }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(g.id), g)
       refreshLists(qc)
@@ -48,8 +46,7 @@ export function useCreateGoal() {
 export function useUpdateGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (patch: UpdateGoalInput) =>
-      request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
+    mutationFn: (patch: UpdateGoalInput) => request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
@@ -65,5 +62,45 @@ export function useDeleteGoal(id: string) {
       qc.removeQueries({ queryKey: keys.goal(id), exact: true })
       refreshLists(qc)
     },
+  })
+}
+
+/** Marks an active goal done with its proof: text, and maybe a photo. */
+export function useCompleteGoal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ text, photo }: { text: string; photo: Blob | null }) => {
+      const form = new FormData()
+      form.set('text', text)
+      if (photo) form.set('photo', photo, 'proof.jpg')
+      return request<Goal>(`/api/goals/${id}/complete`, { method: 'POST', form })
+    },
+    onSuccess: (g) => {
+      qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+  })
+}
+
+/** Gives up an active goal: no points, and no way back. */
+export function useAbandonGoal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<Goal>(`/api/goals/${id}/abandon`, { method: 'POST' }),
+    onSuccess: (g) => {
+      qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+  })
+}
+
+/** A proof photo as a blob URL (it needs the token). */
+export function useProofPhoto(goalId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.goal(goalId), 'proof-photo'],
+    queryFn: ({ signal }) => requestBlobURL(`/api/goals/${goalId}/proof/photo`, signal),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
   })
 }

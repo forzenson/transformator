@@ -27,7 +27,11 @@ export type User = {
 /** Which sign-in methods this server has on. */
 export type PublicConfig = { google_client_id: string; dev_login_enabled: boolean }
 
-export type GoalStatus = 'active' | 'done' | 'archived'
+/** Statuses move one way: active → done (with proof) or active → abandoned. */
+export type GoalStatus = 'active' | 'done' | 'abandoned'
+
+/** What the participant showed when they finished a goal. */
+export type Proof = { text: string; has_photo: boolean }
 
 export type Goal = {
   id: string
@@ -45,6 +49,8 @@ export type Goal = {
   from_chat: boolean
   created_at: string
   updated_at: string
+  /** On GET /api/goals/{id} of a done goal. */
+  proof?: Proof
 }
 
 /** A row of the Rating. Ties share a rank. */
@@ -67,6 +73,8 @@ export type Achievement = {
   points: number
   completed_at: string | null
   reactions: Reactions
+  /** null for goals finished before proofs existed. */
+  proof: Proof | null
 }
 
 export type ReactionKind = 'up' | 'poop'
@@ -98,7 +106,7 @@ export type CreateGoalInput = {
 }
 
 /** A missing key leaves the field alone; `null` clears target_date. */
-export type UpdateGoalInput = Partial<Pick<Goal, 'title' | 'description' | 'status' | 'target_date' | 'category'>>
+export type UpdateGoalInput = Partial<Pick<Goal, 'title' | 'description' | 'target_date' | 'category'>>
 
 export type ShareTarget = { goal_id: string }
 

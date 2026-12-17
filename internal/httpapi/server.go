@@ -95,6 +95,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/goals/{id}", auth(s.getGoal))
 	mux.Handle("PATCH /api/goals/{id}", auth(s.updateGoal))
 	mux.Handle("DELETE /api/goals/{id}", auth(s.deleteGoal))
+	mux.Handle("POST /api/goals/{id}/complete", auth(s.completeGoal))
+	mux.Handle("POST /api/goals/{id}/abandon", auth(s.abandonGoal))
+	mux.Handle("GET /api/goals/{id}/proof/photo", auth(s.proofPhoto))
 
 	mux.Handle("GET /api/categories", auth(s.listCategories))
 

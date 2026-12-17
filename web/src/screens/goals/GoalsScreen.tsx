@@ -13,7 +13,7 @@ type Filter = GoalStatus | 'all'
 const filters: { value: Filter; label: string }[] = [
   { value: 'active', label: 'Active' },
   { value: 'done', label: 'Done' },
-  { value: 'archived', label: 'Archived' },
+  { value: 'abandoned', label: 'Abandoned' },
   { value: 'all', label: 'All' },
 ]
 
@@ -31,8 +31,7 @@ export function GoalsScreen() {
   const shown =
     goals.data?.filter(
       (g) =>
-        (filter === 'all' || g.status === filter) &&
-        (!category || g.category.toLowerCase() === category.toLowerCase()),
+        (filter === 'all' || g.status === filter) && (!category || g.category.toLowerCase() === category.toLowerCase()),
     ) ?? []
 
   function setFilters(next: { status?: Filter; category?: string }) {
@@ -64,7 +63,11 @@ export function GoalsScreen() {
             Every category
           </Chip>
           {categories.data?.map((c) => (
-            <Chip key={c} selected={category.toLowerCase() === c.toLowerCase()} onClick={() => setFilters({ category: c })}>
+            <Chip
+              key={c}
+              selected={category.toLowerCase() === c.toLowerCase()}
+              onClick={() => setFilters({ category: c })}
+            >
               {c}
             </Chip>
           ))}

@@ -113,15 +113,36 @@ UPDATE goals SET
     title        = coalesce(sqlc.narg(title), title),
     description  = coalesce(sqlc.narg(description), description),
     category     = coalesce(sqlc.narg(category), category),
-    status       = coalesce(sqlc.narg(status), status),
-    completed_at = CASE
-        WHEN sqlc.narg(status)::text IS NULL THEN completed_at
-        WHEN sqlc.narg(status)::text = 'done' THEN coalesce(completed_at, now())
-        ELSE NULL END,
     target_date  = CASE WHEN sqlc.arg(set_target_date)::bool THEN sqlc.narg(target_date)::date ELSE target_date END,
     updated_at   = now()
-WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id)
+WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id) AND status = 'active'
 RETURNING *;
+
+-- Statuses move one way: active to done or to abandoned, and then stay.
+-- name: CompleteGoal :one
+UPDATE goals SET status = 'done', completed_at = now(), updated_at = now()
+WHERE id = $1 AND owner_id = $2 AND status = 'active'
+RETURNING *;
+
+-- name: AbandonGoal :one
+UPDATE goals SET status = 'abandoned', updated_at = now()
+WHERE id = $1 AND owner_id = $2 AND status = 'active'
+RETURNING *;
+
+-- name: InsertProof :exec
+INSERT INTO proofs (goal_id, text, photo, photo_type) VALUES ($1, $2, $3, $4);
+
+-- The owner's own proof, for their goal.
+-- name: GetProof :one
+SELECT p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals g ON g.id = p.goal_id
+WHERE p.goal_id = $1 AND g.owner_id = $2;
+
+-- A proof photo, for its owner or, when it shows in the Rating, anyone.
+-- name: GetProofPhoto :one
+SELECT p.photo, p.photo_type FROM proofs p
+JOIN goals g ON g.id = p.goal_id JOIN users u ON u.id = g.owner_id
+WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
+  AND (g.owner_id = sqlc.arg(viewer) OR (u.goals_public AND g.status = 'done' AND g.points > 0));
 
 -- name: DeleteGoal :execrows
 DELETE FROM goals WHERE id = $1 AND owner_id = $2;
@@ -155,12 +176,13 @@ ORDER BY points DESC, completed DESC, u.display_name, u.id;
 -- An achievement with its reaction counts and the viewer's own reaction.
 -- name: ListAchievements :many
 SELECT g.id, g.title, g.category, g.points, g.completed_at,
+       coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        count(r.user_id) FILTER (WHERE r.kind = 'up')::int   AS ups,
        count(r.user_id) FILTER (WHERE r.kind = 'poop')::int AS poops,
        coalesce(max(r.kind) FILTER (WHERE r.user_id = sqlc.arg(viewer)), '')::text AS mine
-FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id
+FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id LEFT JOIN proofs p ON p.goal_id = g.id
 WHERE g.owner_id = sqlc.arg(owner_id) AND g.status = 'done' AND g.points > 0
-GROUP BY g.id
+GROUP BY g.id, p.goal_id
 ORDER BY g.completed_at DESC NULLS LAST, g.created_at DESC;
 
 -- An achievement someone else may react to: done, scored, not the

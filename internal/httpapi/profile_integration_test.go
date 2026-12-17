@@ -101,7 +101,7 @@ func TestGarminKeyIsEncryptedAndMasked(t *testing.T) {
 	city := "City" + rand.Text()[:8]
 	ann.do("PATCH", "/api/me", map[string]any{"city": city, "about": "about-" + city}, 200)
 	scored := chatGoal(t, ann, "I want to read 2 books")
-	ann.do("PATCH", "/api/goals/"+scored["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, scored["id"].(string))
 	for _, path := range []string{"/api/rating", "/api/rating/" + me["id"].(string)} {
 		body := bob.raw("GET", path)
 		if !strings.Contains(body, me["display_name"].(string)) {
@@ -206,7 +206,7 @@ func TestAvatarUpload(t *testing.T) {
 	}
 	// The Rating shows it to others.
 	scored := chatGoal(t, ann, "I want to swim 1 km")
-	ann.do("PATCH", "/api/goals/"+scored["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, scored["id"].(string))
 	if p := participant(t, bob, me["id"].(string)); p["avatar_url"] != url {
 		t.Fatalf("rating avatar: %v, want %s", p["avatar_url"], url)
 	}
@@ -248,7 +248,7 @@ func TestPrivateGoalsHideAchievements(t *testing.T) {
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 	bob := signIn(t, srv.URL, "Bob "+rand.Text())
 	g := chatGoal(t, ann, "I want to read 2 books")
-	ann.do("PATCH", "/api/goals/"+g["id"].(string), map[string]string{"status": "done"}, 200)
+	complete(t, ann, g["id"].(string))
 	annID := ann.do("GET", "/api/me", nil, 200)["id"].(string)
 
 	if n := len(bob.do("GET", "/api/rating/"+annID, nil, 200)["achievements"].([]any)); n != 1 {

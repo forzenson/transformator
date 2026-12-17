@@ -21,6 +21,8 @@ type RequestOptions = {
   body?: unknown
   /** Raw bytes to send instead of a JSON body (an uploaded picture). */
   blob?: Blob
+  /** A multipart form (the browser sets its content type). */
+  form?: FormData
   /** Send the Bearer token (default). Public endpoints pass false. */
   auth?: boolean
   signal?: AbortSignal
@@ -33,7 +35,7 @@ type RequestOptions = {
  * app back to the sign-in screen.
  */
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, blob, auth = true, signal } = opts
+  const { method = 'GET', body, blob, form, auth = true, signal } = opts
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (blob) headers['Content-Type'] = blob.type || 'application/octet-stream'
@@ -45,7 +47,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     res = await fetch(path, {
       method,
       headers,
-      body: blob ?? (body === undefined ? undefined : JSON.stringify(body)),
+      body: form ?? blob ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
     })
   } catch (e) {
@@ -83,4 +85,12 @@ function toApiError(status: number, data: unknown): ApiError {
     }
   }
   return new ApiError(status, 'http_' + status, `Request failed (${status})`)
+}
+
+/** Fetches an image that needs the token, as a blob URL for <img>. */
+export async function requestBlobURL(path: string, signal?: AbortSignal): Promise<string> {
+  const token = getToken()
+  const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal })
+  if (!res.ok) throw new ApiError(res.status, 'not_found', 'Could not load the photo.')
+  return URL.createObjectURL(await res.blob())
 }

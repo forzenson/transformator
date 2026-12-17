@@ -39,7 +39,14 @@ function AddGoalForm({ onDone, initialCategory = '' }: { onDone: () => void; ini
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      <Input
+        label="Title"
+        required
+        maxLength={200}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        autoFocus
+      />
       <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
       <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
       <CategoryInput value={category} onChange={setCategory} />

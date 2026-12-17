@@ -62,6 +62,14 @@ type Goal struct {
 	FromChat    bool       `json:"from_chat"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	Proof       *Proof     `json:"proof,omitempty"` // GET /api/goals/{id} of a done goal
+}
+
+// Proof is what the participant showed when they finished a goal; the photo
+// is at /api/goals/{id}/proof/photo.
+type Proof struct {
+	Text     string `json:"text"`
+	HasPhoto bool   `json:"has_photo"`
 }
 
 // Participant is a row of the Rating: what every signed-in user may see
@@ -85,6 +93,7 @@ type Achievement struct {
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
 	Reactions   Reactions  `json:"reactions"`
+	Proof       *Proof     `json:"proof"` // null for goals finished before proofs
 }
 
 // Reactions to an achievement: counts, and the viewer's own (” | up | poop).
