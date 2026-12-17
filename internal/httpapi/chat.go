@@ -119,6 +119,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	reply, err := s.ai.Reply(aiCtx, req)
 	cancel()
+	if errors.Is(err, context.Canceled) {
+		slog.Debug("client left during the reply", "err", err)
+		return
+	}
 	if errors.Is(err, ai.ErrUnavailable) {
 		slog.Warn("ai unavailable", "err", err)
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "The coach is busy right now. Try again in a minute.")

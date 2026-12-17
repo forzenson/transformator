@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"time"
@@ -203,14 +204,18 @@ func draftFrom(in goalInput) (GoalDraft, string) {
 	return d, ""
 }
 
-// transient is a network failure worth retrying later: a timeout or a
-// refused or dropped connection. A bad URL, TLS or proxy setup is not: it
-// stays a plain error so a broken deploy is not reported as "busy".
+// transient is a network failure worth retrying later: a timeout, or a
+// connection that was refused or dropped. TLS and certificate errors are not:
+// they stay plain errors so a broken setup is not reported as "busy". (An
+// unresolvable host fails as a dial and counts as busy.)
 func transient(err error) bool {
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return true
 	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
 	var opErr *net.OpError
-	return errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "read")
+	return errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "read" || opErr.Op == "write")
 }

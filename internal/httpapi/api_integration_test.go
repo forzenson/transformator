@@ -263,12 +263,17 @@ type recorder struct {
 	ai.Fake
 	seen *[]ai.Request
 	busy *bool
+	// broken returns a goal the database refuses (empty title).
+	broken *bool
 }
 
 func (r recorder) Reply(ctx context.Context, req ai.Request) (ai.Reply, error) {
 	*r.seen = append(*r.seen, req)
 	if *r.busy {
 		return ai.Reply{}, fmt.Errorf("%w: overloaded", ai.ErrUnavailable)
+	}
+	if r.broken != nil && *r.broken {
+		return ai.Reply{Text: "ok", Goals: []ai.GoalDraft{{Title: "", Points: 20}}}, nil
 	}
 	return r.Fake.Reply(ctx, req)
 }
@@ -287,9 +292,9 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []ai.Request
-	busy := false
+	busy, broken := false, false
 	cfg := config.Config{DevLoginEnabled: true}
-	srv := httptest.NewServer(httpapi.New(cfg, pool, recorder{Fake: ai.Fake{Points: 20}, seen: &seen, busy: &busy}).Handler())
+	srv := httptest.NewServer(httpapi.New(cfg, pool, recorder{Fake: ai.Fake{Points: 20}, seen: &seen, busy: &busy, broken: &broken}).Handler())
 	t.Cleanup(srv.Close)
 
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
@@ -320,6 +325,13 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	if out["error"].(map[string]any)["code"] != "unavailable" {
 		t.Fatalf("busy: %v", out)
 	}
+	// A reply the database refuses also leaves no unanswered message.
+	busy, broken = false, true
+	ann.do("POST", path, map[string]string{"content": "hello again?"}, 500)
+	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 2 {
+		t.Fatalf("messages after a failed write: %v", msgs)
+	}
+	busy, broken = true, false
 	// The unanswered message is not kept, so a resend leaves no orphan,
 	// and a conversation whose first message failed keeps no title.
 	fresh := ann.do("POST", "/api/conversations", map[string]any{}, 201)

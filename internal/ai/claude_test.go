@@ -229,6 +229,25 @@ func TestClaudeReportsBusyAsUnavailable(t *testing.T) {
 	if _, err := c0.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("connection refused: %v", err)
 	}
+	// The server drops the connection without an answer.
+	hang := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			conn.Close()
+		}
+	}))
+	t.Cleanup(hang.Close)
+	cd := NewClaude("", option.WithBaseURL(hang.URL), option.WithAPIKey("test"), option.WithMaxRetries(0))
+	if _, err := cd.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("dropped connection: %v", err)
+	}
+	// TLS spoken to a plain HTTP server is a setup error, not "busy".
+	plain := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(plain.Close)
+	ct := NewClaude("", option.WithBaseURL(strings.Replace(plain.URL, "http://", "https://", 1)), option.WithAPIKey("test"), option.WithMaxRetries(0))
+	if _, err := ct.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "go"}}}); err == nil || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("TLS mismatch must be a plain error: %v", err)
+	}
 	// A bad request is a bug, not "busy".
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { apiError(w, 400, "invalid_request_error") }))
 	t.Cleanup(srv.Close)
