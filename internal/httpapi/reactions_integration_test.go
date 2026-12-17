@@ -27,8 +27,11 @@ func TestReactionsToAchievements(t *testing.T) {
 	g := chatGoal(t, ann, "I want to read 2 books")
 	path := "/api/achievements/" + g["id"].(string) + "/reaction"
 
-	// Not done yet: nothing to react to.
-	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
+	// In progress: on the card, and takes reactions; they stay once it is done.
+	if got := cat.do("PUT", path, map[string]string{"kind": "up"}, 200); got["up"] != float64(1) {
+		t.Fatalf("Cat's big up on a goal in progress: %v", got)
+	}
+	cat.do("PUT", path, map[string]string{"kind": ""}, 200)
 	complete(t, ann, g["id"].(string))
 
 	if got := bob.do("PUT", path, map[string]string{"kind": "up"}, 200); got["up"] != float64(1) || got["mine"] != "up" {
@@ -69,4 +72,22 @@ func TestReactionsToAchievements(t *testing.T) {
 	if got := cat.do("PUT", path, map[string]string{"kind": ""}, 200); got["poop"] != float64(0) {
 		t.Fatalf("taking back on a private achievement: %v", got)
 	}
+}
+
+func TestAbandonedGoalsLeaveTheRating(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	bob := signIn(t, srv.URL, "Bob "+rand.Text())
+	annID := ann.do("GET", "/api/me", nil, 200)["id"].(string)
+	g := chatGoal(t, ann, "I want to swim 1 km")
+	id := g["id"].(string)
+	path := "/api/achievements/" + id + "/reaction"
+	bob.do("PUT", path, map[string]string{"kind": "poop"}, 200)
+
+	ann.do("POST", "/api/goals/"+id+"/abandon", nil, 200)
+	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
+	if as := bob.do("GET", "/api/rating/"+annID, nil, 200)["achievements"].([]any); len(as) != 0 {
+		t.Fatalf("an abandoned goal on the card: %v", as)
+	}
+	bob.do("PUT", path, map[string]string{"kind": ""}, 200) // taking back still works
 }

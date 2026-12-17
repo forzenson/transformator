@@ -8,9 +8,9 @@ import { PageHeader } from '../../components/PageHeader'
 import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
-import { formatDay, plural } from '../../lib/format'
+import { formatDate, formatDay, plural } from '../../lib/format'
 
-/** One participant's card: place, points and finished achievements. */
+/** One participant's card: place, points, scored goals in progress and achievements. */
 export function ParticipantScreen() {
   const { userId = '' } = useParams()
   const card = useParticipant(userId)
@@ -54,33 +54,75 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
           </div>
         </dl>
       </section>
-      <h2 className="font-semibold">{plural(achievements.length, 'achievement')}</h2>
       {p.goals_private && achievements.length === 0 ? (
         <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>
-      ) : achievements.length === 0 ? (
-        <EmptyState title="No achievements yet" />
+      ) : (
+        <>
+          <Section title="In progress" items={achievements.filter((a) => a.status === 'active')} ownerId={p.id} />
+          <Section
+            title={plural(achievements.filter((a) => a.status === 'done').length, 'achievement')}
+            items={achievements.filter((a) => a.status === 'done')}
+            ownerId={p.id}
+            empty="No achievements yet"
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+function Section({
+  title,
+  items,
+  ownerId,
+  empty,
+}: {
+  title: string
+  items: Achievement[]
+  ownerId: string
+  empty?: string
+}) {
+  if (items.length === 0 && !empty) return null
+  return (
+    <section className="flex flex-col gap-3" aria-label={title}>
+      <h2 className="font-semibold">{title}</h2>
+      {items.length === 0 ? (
+        <EmptyState title={empty ?? ''} />
       ) : (
         <ul className="flex flex-col gap-3">
-          {achievements.map((a) => (
+          {items.map((a) => (
             <li key={a.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-medium text-slate-900">🏅 {a.title}</p>
+                <p className="font-medium text-slate-900">
+                  {a.status === 'done' ? '🏅' : '⏳'} {a.title}
+                </p>
                 <span className="shrink-0 text-sm font-semibold text-amber-700">{a.points} pts</span>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                {[a.category, a.completed_at ? formatDay(a.completed_at) : ''].filter(Boolean).join(' · ')}
+                {[
+                  a.category,
+                  a.status === 'done'
+                    ? a.completed_at
+                      ? formatDay(a.completed_at)
+                      : ''
+                    : a.target_date
+                      ? `by ${formatDate(a.target_date)}`
+                      : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               {a.proof ? (
                 <div className="mt-3">
                   <ProofView goalId={a.id} proof={a.proof} tapToLoad />
                 </div>
               ) : null}
-              <ReactionBar ownerId={p.id} achievement={a} />
+              <ReactionBar ownerId={ownerId} achievement={a} />
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </section>
   )
 }
 

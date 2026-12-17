@@ -91,6 +91,8 @@ type Achievement struct {
 	Title       string     `json:"title"`
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
+	Status      string     `json:"status"`      // active (in progress) or done
+	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
 	CompletedAt *time.Time `json:"completed_at"`
 	Reactions   Reactions  `json:"reactions"`
 	Proof       *Proof     `json:"proof"` // null for goals finished before proofs

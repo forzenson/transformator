@@ -501,7 +501,7 @@ func (q *Queries) GetProofPhoto(ctx context.Context, arg GetProofPhotoParams) (G
 
 const getReactable = `-- name: GetReactable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
-WHERE g.id = $1 AND g.status = 'done' AND g.points > 0
+WHERE g.id = $1 AND g.status IN ('active', 'done') AND g.points > 0
   AND g.owner_id <> $2 AND u.goals_public
 `
 
@@ -510,8 +510,8 @@ type GetReactableParams struct {
 	Reactor uuid.UUID `json:"reactor"`
 }
 
-// An achievement someone else may react to: done, scored, not the
-// reactor's own, and its owner shows their achievements.
+// An achievement someone else may react to: scored, in progress or done
+// (not abandoned), not the reactor's own, and its owner shows their goals.
 func (q *Queries) GetReactable(ctx context.Context, arg GetReactableParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, getReactable, arg.GoalID, arg.Reactor)
 	var id uuid.UUID
@@ -604,15 +604,15 @@ func (q *Queries) InsertProof(ctx context.Context, arg InsertProofParams) error 
 }
 
 const listAchievements = `-- name: ListAchievements :many
-SELECT g.id, g.title, g.category, g.points, g.completed_at,
+SELECT g.id, g.title, g.category, g.points, g.status, g.target_date, g.completed_at,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        count(r.user_id) FILTER (WHERE r.kind = 'up')::int   AS ups,
        count(r.user_id) FILTER (WHERE r.kind = 'poop')::int AS poops,
        coalesce(max(r.kind) FILTER (WHERE r.user_id = $1), '')::text AS mine
 FROM goals g LEFT JOIN reactions r ON r.goal_id = g.id LEFT JOIN proofs p ON p.goal_id = g.id
-WHERE g.owner_id = $2 AND g.status = 'done' AND g.points > 0
+WHERE g.owner_id = $2 AND g.status IN ('active', 'done') AND g.points > 0
 GROUP BY g.id, p.goal_id
-ORDER BY g.completed_at DESC NULLS LAST, g.created_at DESC
+ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC
 `
 
 type ListAchievementsParams struct {
@@ -625,6 +625,8 @@ type ListAchievementsRow struct {
 	Title       string     `json:"title"`
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
+	Status      string     `json:"status"`
+	TargetDate  *time.Time `json:"target_date"`
 	CompletedAt *time.Time `json:"completed_at"`
 	ProofText   string     `json:"proof_text"`
 	ProofPhoto  bool       `json:"proof_photo"`
@@ -648,6 +650,8 @@ func (q *Queries) ListAchievements(ctx context.Context, arg ListAchievementsPara
 			&i.Title,
 			&i.Category,
 			&i.Points,
+			&i.Status,
+			&i.TargetDate,
 			&i.CompletedAt,
 			&i.ProofText,
 			&i.ProofPhoto,

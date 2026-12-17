@@ -218,14 +218,17 @@ func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {
 	}
 	card := bob.do("GET", "/api/rating/"+annID, nil, 200)
 	achievements := card["achievements"].([]any)
-	// Only the done, scored goal: not the active one, not the one added by hand.
-	if len(achievements) != 1 || achievements[0].(map[string]any)["id"] != books["id"] {
+	// Scored goals only, in progress first: not the one added by hand.
+	if len(achievements) != 2 || achievements[0].(map[string]any)["id"] != run["id"] ||
+		achievements[0].(map[string]any)["status"] != "active" ||
+		achievements[1].(map[string]any)["id"] != books["id"] || achievements[1].(map[string]any)["status"] != "done" {
 		t.Fatalf("Ann's achievements: %v", card)
 	}
-	if _, leaked := achievements[0].(map[string]any)["description"]; leaked {
-		t.Fatalf("an achievement leaks its description: %v", achievements[0])
+	for _, a := range achievements {
+		if _, leaked := a.(map[string]any)["description"]; leaked {
+			t.Fatalf("an achievement leaks its description: %v", a)
+		}
 	}
-	_ = run
 
 	// A done goal cannot be reopened.
 	ann.do("PATCH", "/api/goals/"+books["id"].(string), map[string]string{"status": "active"}, 400)
