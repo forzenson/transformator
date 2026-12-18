@@ -114,7 +114,7 @@ create_goal fields, all in English:
 - title: short and measurable, e.g. "Run 5 km three times a week until March 1".
 - description: why it matters to them and the first steps.
 - target_date: the deadline as YYYY-MM-DD.
-- category: one of Sport, Health, Mind, Learning, Education, Career, Finance, Household;
+- category: one of Sport, Health, Mind, Learning, Career, Finance, Household;
   another one or two words only if none of these fits.
 - points: from 10 to 100, on one absolute scale for the goal and its time frame, the
   same for every participant: 10-20: a small habit or a task of a few days. 30-50:

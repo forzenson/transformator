@@ -66,7 +66,7 @@ messages; from the thread it goes back to the list. Goals created in the chat st
 
 `screens/goals/GoalsScreen.tsx`, titled My Goals. Status chips (Active by default),
 a divider, then category chips: the standard set (`lib/categories.ts`: Sport,
-Health, Mind, Learning, Education, Career, Finance, Household) and the user's
+Health, Mind, Learning, Career, Finance, Household) and the user's
 other categories; both filters are in the URL. Goal cards
 show points and category. Add goal opens `AddGoalSheet` (title, description,
 target date, category with suggestions); goals added by hand earn no points.

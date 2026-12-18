@@ -4,7 +4,6 @@ export const STANDARD_CATEGORIES = [
   'Health',
   'Mind',
   'Learning',
-  'Education',
   'Career',
   'Finance',
   'Household',

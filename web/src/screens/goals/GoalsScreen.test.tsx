@@ -27,7 +27,7 @@ it('filters by status and by category in separate rows, with the standard catego
       .getAllByRole('button')
       .map((b) => b.textContent),
   ).toEqual(['Active', 'Done', 'Abandoned', 'All'])
-  for (const c of ['Household', 'Career', 'Education', 'Chess']) {
+  for (const c of ['Household', 'Career', 'Chess']) {
     expect(await within(cats).findByRole('button', { name: c })).toBeInTheDocument()
   }
   await screen.findByText('Run 5k')
