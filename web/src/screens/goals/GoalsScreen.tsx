@@ -78,7 +78,7 @@ export function GoalsScreen() {
         ) : shown.length === 0 ? (
           <EmptyState title={goals.data.length === 0 ? 'No goals yet' : 'Nothing here'}>
             {goals.data.length === 0
-              ? 'Add one yourself, or tell the assistant in Chat what you want to achieve.'
+              ? 'Add one yourself, or tell the Coach what you want to achieve.'
               : 'No goals match these filters.'}
           </EmptyState>
         ) : (

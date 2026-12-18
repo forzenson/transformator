@@ -44,7 +44,7 @@ function AddGoalForm({ onDone, initialCategory = '' }: { onDone: () => void; ini
       <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
       <CategoryInput value={category} onChange={setCategory} />
       <p className="text-xs text-slate-500">
-        Goals added here earn no points. To score one in the Rating, set it with the coach in Chat.
+        Goals added here earn no points. To score one in the Rating, set it with the Coach.
       </p>
       <ErrorText error={create.error} />
       <Button type="submit" block loading={create.isPending} disabled={!title.trim()}>

@@ -234,7 +234,7 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 
 // coachProfile is what the participant filled in, for the coach.
 func coachProfile(u db.User) ai.Profile {
-	p := ai.Profile{Name: u.DisplayName, Sex: u.Sex, Country: u.Country, City: u.City, About: u.About}
+	p := ai.Profile{Name: u.DisplayName, Gender: u.Sex, Country: u.Country, City: u.City, About: u.About}
 	if u.Age != nil {
 		p.Age = int(*u.Age)
 	}

@@ -25,7 +25,7 @@ export function RatingScreen() {
           <ErrorState error={rating.error} onRetry={() => rating.refetch()} />
         ) : rating.data.length === 0 ? (
           <EmptyState title="No one is rated yet">
-            Set a goal with the coach in Chat and finish it to earn points.
+            Set a goal with the Coach and finish it to earn points.
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-3">

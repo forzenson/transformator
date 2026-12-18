@@ -36,3 +36,19 @@ it('filters by status and by category in separate rows, with the standard catego
   expect(screen.getByText('Paint the kitchen')).toBeInTheDocument()
   expect(screen.queryByText('Run 5k')).not.toBeInTheDocument()
 })
+
+it('names the tabs Coach, My Goals, Rating and Profile', async () => {
+  mockFetch({ 'GET /api/goals': { body: { goals: [] } }, 'GET /api/categories': { body: { categories: [] } } })
+  renderApp('/goals', { token: 't' })
+  const nav = await screen.findByRole('navigation', { name: 'Main' })
+  expect(
+    within(nav)
+      .getAllByRole('link')
+      .map((l) => l.textContent?.replace(/\W*$/, '').trim()),
+  ).toEqual([
+    expect.stringContaining('Coach'),
+    expect.stringContaining('My Goals'),
+    expect.stringContaining('Rating'),
+    expect.stringContaining('Profile'),
+  ])
+})

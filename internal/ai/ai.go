@@ -62,7 +62,7 @@ type Request struct {
 type Profile struct {
 	Name     string `json:"name,omitempty"`
 	Age      int    `json:"age,omitempty"`
-	Sex      string `json:"gender,omitempty"`
+	Gender   string `json:"gender,omitempty"`
 	HeightCM int    `json:"height_cm,omitempty"`
 	WeightKG int    `json:"weight_kg,omitempty"`
 	Country  string `json:"country,omitempty"`

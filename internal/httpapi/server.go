@@ -115,7 +115,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 // spa serves the built web app and falls back to index.html so client-side
-// routes (/goals/123, /s/<token>) load the app.
+// routes (/goals/123, /rating/abc) load the app.
 func spa(dir string) http.Handler {
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

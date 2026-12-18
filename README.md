@@ -80,7 +80,6 @@ Or run the parts separately: `make db`, `make api`, `make web`.
 | `AI_PROVIDER` | `claude` (needs `ANTHROPIC_API_KEY`) or `fake` (default) |
 | `ANTHROPIC_API_KEY` | Anthropic API key, for `AI_PROVIDER=claude` |
 | `AI_MODEL` | Claude model; default `claude-sonnet-5-5` |
-| `PUBLIC_BASE_URL` | the app's public origin (not used by the server since share links were removed) |
 | `STATIC_DIR` | serve the built SPA from here (set in the Docker image) |
 
 ## How it fits together

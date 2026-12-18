@@ -25,8 +25,8 @@ import (
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	return newServerWith(t, config.Config{
-		DevLoginEnabled: true, PublicBaseURL: "http://test",
-		GoogleClientID: "test-client", GarminKeySecret: strings.Repeat("0f", 32),
+		DevLoginEnabled: true,
+		GoogleClientID:  "test-client", GarminKeySecret: strings.Repeat("0f", 32),
 	})
 }
 
@@ -365,7 +365,7 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	}
 	ann.do("PATCH", "/api/me", map[string]any{"age": 34, "height_cm": 168, "weight_kg": 60, "sex": "female", "country": "Ukraine", "about": "Never ran"}, 200)
 	ann.do("POST", path, map[string]string{"content": "and now?"}, 200)
-	if got, want := seen[len(seen)-1].Profile, (ai.Profile{Name: ann.name, Age: 34, Sex: "female", HeightCM: 168, WeightKG: 60, Country: "Ukraine", About: "Never ran"}); got != want {
+	if got, want := seen[len(seen)-1].Profile, (ai.Profile{Name: ann.name, Age: 34, Gender: "female", HeightCM: 168, WeightKG: 60, Country: "Ukraine", About: "Never ran"}); got != want {
 		t.Fatalf("profile for the coach: %+v, want %+v", got, want)
 	}
 	last = seen[len(seen)-2]
