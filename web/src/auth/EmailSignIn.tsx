@@ -14,6 +14,8 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
   const login = usePasswordLogin()
   const register = useRegister()
   const busy = login.isPending || register.isPending
+  // bcrypt reads at most 72 bytes; a Cyrillic letter takes two.
+  const tooLong = new TextEncoder().encode(password).length > 72
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -29,7 +31,7 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
     >
       {creating ? (
         <Input
-          label="Your name"
+          label="Name"
           name="display_name"
           autoComplete="name"
           maxLength={80}
@@ -53,14 +55,19 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
         name="password"
         type="password"
         autoComplete={creating ? 'new-password' : 'current-password'}
-        maxLength={72}
         required
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
-      <Button type="submit" block loading={busy} disabled={!email.trim() || !password || (creating && !name.trim())}>
+      <Button
+        type="submit"
+        block
+        loading={busy}
+        disabled={!email.trim() || !password || tooLong || (creating && !name.trim())}
+      >
         {creating ? 'Create account' : 'Sign in'}
       </Button>
+      {tooLong ? <p className="text-sm text-red-600">The password is too long (at most 72 bytes).</p> : null}
       <ErrorText error={creating ? register.error : login.error} />
       <button
         type="button"

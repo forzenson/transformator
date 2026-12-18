@@ -63,7 +63,7 @@ it('creates an account with an email and any password, or signs in with one', as
   })
   renderApp('/sign-in')
   await userEvent.click(await screen.findByRole('button', { name: 'New here? Create an account' }))
-  await userEvent.type(screen.getByLabelText('Your name'), 'Ann')
+  await userEvent.type(screen.getByLabelText('Name'), 'Ann')
   await userEvent.type(screen.getByLabelText('Email'), ' ann@example.com ')
   await userEvent.type(screen.getByLabelText('Password'), '1')
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -86,4 +86,12 @@ it('shows why an email sign-in failed', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(await screen.findByText('wrong email or password')).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+})
+
+it('stops a password over 72 bytes before sending it', async () => {
+  mockFetch({ 'GET /api/config': { body: { google_client_id: '', dev_login_enabled: false } } })
+  renderApp('/sign-in')
+  await userEvent.type(await screen.findByLabelText('Email'), 'ann@example.com')
+  await userEvent.type(screen.getByLabelText('Password'), 'я'.repeat(37))
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
 })

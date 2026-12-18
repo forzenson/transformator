@@ -7,7 +7,7 @@ proxies `/api` to `localhost:8080`).
   `GET /api/config`, `POST /api/auth/google`, `POST /api/auth/register`,
   `POST /api/auth/login` and `POST /api/auth/dev-login`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
-  HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
+  HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`, `409 email_taken` (register),
   `503 unavailable` when the server lacks a setting or the AI coach is busy,
   `500 internal`).
 - Ids are UUIDs, times RFC 3339, `target_date` is `YYYY-MM-DD` or `null`.
