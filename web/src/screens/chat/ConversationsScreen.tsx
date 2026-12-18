@@ -21,7 +21,7 @@ export function ConversationsScreen() {
 
   return (
     <>
-      <PageHeader title="Chat" actions={newChatButton} />
+      <PageHeader title="Coach" actions={newChatButton} />
       <div className="p-4">
         <ErrorText error={create.error} />
         <ErrorText error={remove.error} />

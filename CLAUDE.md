@@ -1,7 +1,7 @@
 # transformator
 
 Mobile PWA where people talk with an AI coach that turns the conversation into goals with points;
-done goals rank participants in a Rating; a goal can be shared as a read-only public link.
+done goals rank participants in a Rating.
 
 @.claude/rules/engineering.md
 
@@ -25,6 +25,5 @@ done goals rank participants in a Rating; a goal can be shared as a read-only pu
 ## Rules for this repo
 
 - Every query that reads or writes a user's data filters by `owner_id`; add a cross-user test (see `TestUsersCannotTouchEachOthersData`).
-- Anything visible through a share link goes through `getPublicShare`: never expose owner ids or other users' data there.
 - Work happens per GitHub issue on a branch off `main` (`<issue>-<slug>`), PR with `Closes #<n>`.
 - Commits and PRs in English.

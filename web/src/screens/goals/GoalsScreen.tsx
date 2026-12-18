@@ -7,6 +7,7 @@ import { Chip } from '../../components/Chip'
 import { GoalCard } from '../../components/GoalCard'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState, ErrorState, Loading } from '../../components/States'
+import { withStandard } from '../../lib/categories'
 import { AddGoalSheet } from './AddGoalSheet'
 
 type Filter = GoalStatus | 'all'
@@ -44,7 +45,7 @@ export function GoalsScreen() {
   return (
     <>
       <PageHeader
-        title="Goals"
+        title="My Goals"
         actions={
           <Button onClick={() => setAdding(true)} className="min-h-9 px-3">
             Add goal
@@ -58,18 +59,17 @@ export function GoalsScreen() {
           </Chip>
         ))}
       </div>
-      {category || (categories.data && categories.data.length > 0) ? (
-        <div className="flex gap-2 overflow-x-auto px-4 pt-1 pb-1" role="group" aria-label="Filter by category">
-          <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
-            Every category
+      <hr className="mx-4 my-2 border-slate-200" />
+      <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by category">
+        <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
+          Every category
+        </Chip>
+        {withStandard(categories.data).map((c) => (
+          <Chip key={c} selected={category.toLowerCase() === c.toLowerCase()} onClick={() => setFilters({ category: c })}>
+            {c}
           </Chip>
-          {categories.data?.map((c) => (
-            <Chip key={c} selected={category.toLowerCase() === c.toLowerCase()} onClick={() => setFilters({ category: c })}>
-              {c}
-            </Chip>
-          ))}
-        </div>
-      ) : null}
+        ))}
+      </div>
       <div className="p-4">
         {goals.isPending ? (
           <Loading />

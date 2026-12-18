@@ -4,8 +4,7 @@ REST + JSON under `/api`. The SPA calls it on the same origin (in dev Vite
 proxies `/api` to `localhost:8080`).
 
 - Auth: `Authorization: Bearer <token>` on every endpoint except
-  `GET /api/config`, `POST /api/auth/google`, `POST /api/auth/dev-login` and
-  `GET /api/public/shares/{token}`.
+  `GET /api/config`, `POST /api/auth/google` and `POST /api/auth/dev-login`.
 - Errors: `{"error": {"code": "not_found", "message": "…"}}` with a matching
   HTTP status (`400 invalid|bad_json`, `401 unauthenticated`, `404 not_found`,
   `503 unavailable` when the server lacks a setting or the AI coach is busy,
@@ -89,9 +88,6 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; create
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
 | GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` scored goals in progress, then done ones newest first (none for others when `goals_private`); 404 for a user with no scored goals |
 | PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own, a private participant's, an abandoned one or one added by hand (taking back always works) |
-| POST | `/api/shares` | `{goal_id}` | `{token, url}` (201); `url` = `PUBLIC_BASE_URL/s/<token>` |
-| DELETE | `/api/shares/{token}` | | 204 (revoked) |
-| GET | `/api/public/shares/{token}` | | `{kind:'goal', owner, goal}` |
 | GET | `/healthz` | | `ok` when the database answers |
 
 ## The chat

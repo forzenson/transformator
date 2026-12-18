@@ -10,15 +10,15 @@ web/src/
   app/         App (providers), routes.tsx (every route), router.ts, AppShell (tab bar), queryClient
   api/         client.ts (fetch + ApiError), types.ts (mirror of api.md), keys.ts, hooks/<resource>.ts
   auth/        token storage (localStorage), AuthProvider, useAuth, RequireAuth
-  components/  small shared UI: Button, Input, Sheet, States, PageHeader, GoalCard, CategoryInput, Avatar, ShareButton…
+  components/  small shared UI: Button, Input, Sheet, States, PageHeader, GoalCard, CategoryInput, Avatar…
   screens/     one folder per area; a screen is a component a route renders
   lib/         formatting helpers
   test/        fetch mock, renderApp (the real routes in a memory router), fixtures
 ```
 
 Every screen has a loading, an empty and an error state. Signed-in screens sit
-inside the `AppShell` (bottom tabs Chat, Goals, Rating, Profile); the sign-in
-and shared-link pages do not. A 401 from any call drops the token and sends the
+inside the `AppShell` (bottom tabs Coach, My Goals, Rating, Profile); the sign-in
+page does not. A 401 from any call drops the token and sends the
 user to `/sign-in?from=<where they were>`.
 
 Screenshots from a real run are in [screenshots/](screenshots/).
@@ -37,7 +37,7 @@ Screenshots from a real run are in [screenshots/](screenshots/).
 - Dev sign-in creates a new user every time, so signing out loses access to
   that user's data; keep it off in production.
 
-## Chat — `/` and `/chat/:conversationId`
+## Coach (chat) — `/` and `/chat/:conversationId`
 
 `screens/chat/ConversationsScreen.tsx`: the conversations, newest first, and
 New chat. `screens/chat/ConversationScreen.tsx`: the thread, message bubbles,
@@ -64,8 +64,10 @@ messages; from the thread it goes back to the list. Goals created in the chat st
 
 ## Goals — `/goals?status=active|done|abandoned|all&category=`
 
-`screens/goals/GoalsScreen.tsx`. Status chips (Active by default) and, once the
-user has categories, category chips; both filters are in the URL. Goal cards
+`screens/goals/GoalsScreen.tsx`, titled My Goals. Status chips (Active by default),
+a divider, then category chips: the standard set (`lib/categories.ts`: Sport,
+Health, Mind, Learning, Education, Career, Finance, Household) and the user's
+other categories; both filters are in the URL. Goal cards
 show points and category. Add goal opens `AddGoalSheet` (title, description,
 target date, category with suggestions); goals added by hand earn no points.
 
@@ -79,12 +81,11 @@ target date, category with suggestions); goals added by hand earn no points.
 An active goal has Mark as done (opens `CompleteGoalSheet`: proof text required,
 photo optional, resized to 1280 px JPEG) and Abandon (confirm), and the
 title / description / target date / category form. A done or abandoned goal is
-read only and shows its proof (`components/ProofView.tsx`). Share read-only
-link, Delete (confirm).
+read only and shows its proof (`components/ProofView.tsx`). Delete (confirm).
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
-  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `POST/DELETE /api/shares`.
+  `POST /api/goals/{id}/abandon` (`useAbandonGoal`).
   Every goal change refreshes the goal list, categories and the Rating.
 - TODO: a nicer confirm than `window.confirm`; the chat message that created
   the goal.
@@ -105,22 +106,12 @@ reaction (`ReactionBar`, `useReact`).
   (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).
 - TODO: periods (this month / all time), pagination.
 
-## Shared link — `/s/:token`
-
-`screens/shared/SharedViewScreen.tsx`. Public, no sign-in, no tab bar. "Shared
-by <owner>", then the goal as a read-only card. A
-404 shows "This link no longer works" (revoked or never existed).
-
-- API: `GET /api/public/shares/{token}` (`usePublicShare`, sent without the
-  token, 404 not retried).
-- TODO: Open Graph tags for link previews (needs the server to render them).
-
 ## Profile — `/profile`
 
 `screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
 resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
 Google photo) and email (from Google); an optional form: name, country, city,
-about, height, weight, age, sex, and whether achievements are public or
+about, height, weight, age, gender (`sex` in the API), and whether achievements are public or
 private in the Rating; the Garmin personal API key (password field; once saved
 only "key ending in …1234", Replace and Remove), then "The coach sees" (a
 summary of the activities and steps the coach gets, `GarminActivity`) or an
@@ -129,8 +120,7 @@ alert that Garmin refused the key; Sign out, app version (from
 
 - API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
   `GET /api/me/garmin/activity` (`hooks/auth.ts`).
-- TODO: list and revoke the user's share links (no list endpoint
-  yet; `ShareButton` can revoke only the link it just made), delete account.
+- TODO: delete account.
 
 ## Where to add things
 
@@ -168,7 +158,5 @@ export only components).
 - Points come only from the assistant; a goal added by hand stays at 0, stays
   out of the Rating, and points cannot be edited. Editing the title,
   description or deadline of a scored goal drops its points to 0.
-- There is no endpoint listing a user's shares, so the UI can revoke only the
-  link it just created.
 - `GET /api/conversations/{id}/messages` does not say which goals a message
   created, so the "Achievement created" cards are gone after a reload.

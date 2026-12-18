@@ -93,7 +93,7 @@ it('saves body details and private goals, and clears a number', async () => {
   await userEvent.type(await screen.findByLabelText('Age'), '34')
   await userEvent.type(screen.getByLabelText('Height, cm'), '168')
   await userEvent.clear(screen.getByLabelText('Weight, kg'))
-  await userEvent.selectOptions(screen.getByLabelText('Sex'), 'female')
+  await userEvent.selectOptions(screen.getByLabelText('Gender'), 'female')
   await userEvent.click(screen.getByRole('radio', { name: /Private/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Saved.')).toBeInTheDocument()

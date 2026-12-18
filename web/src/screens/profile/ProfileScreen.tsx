@@ -146,7 +146,7 @@ function ProfileForm({ user }: { user: User }) {
           onChange={(e) => set('age', e.target.value)}
         />
       </div>
-      <Select label="Sex" name="sex" value={f.sex} onChange={(e) => set('sex', e.target.value as Sex)}>
+      <Select label="Gender" name="sex" value={f.sex} onChange={(e) => set('sex', e.target.value as Sex)}>
         <option value="">Not set</option>
         <option value="female">Female</option>
         <option value="male">Male</option>

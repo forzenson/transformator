@@ -1,7 +1,7 @@
 # TRANSFORMATOR
 
 A mobile PWA where you talk with an AI coach and it turns the conversation into **goals**. Goals
-carry **points** for a **Rating** of participants, and a goal can be **shared** as a read-only link.
+carry **points** for a **Rating** of participants.
 
 | | |
 |---|---|
@@ -80,7 +80,7 @@ Or run the parts separately: `make db`, `make api`, `make web`.
 | `AI_PROVIDER` | `claude` (needs `ANTHROPIC_API_KEY`) or `fake` (default) |
 | `ANTHROPIC_API_KEY` | Anthropic API key, for `AI_PROVIDER=claude` |
 | `AI_MODEL` | Claude model; default `claude-sonnet-5-5` |
-| `PUBLIC_BASE_URL` | origin used in share links; empty = the request's own origin |
+| `PUBLIC_BASE_URL` | the app's public origin (not used by the server since share links were removed) |
 | `STATIC_DIR` | serve the built SPA from here (set in the Docker image) |
 
 ## How it fits together
@@ -93,8 +93,6 @@ web (React PWA) ──/api──▶ Go API ──▶ Postgres
 
 - The chat: `POST /api/conversations/{id}/messages` sends the conversation to the provider, which
   answers with text and the goals to create (`create_goal` tool); the API stores both.
-- Sharing: `POST /api/shares` makes a random token; `/s/<token>` is a public read-only page until
-  the owner revokes it.
 - Database: `db/migration` (goose, embedded in the binary) and `db/query` → `internal/db` (sqlc).
 
 ## Project layout
@@ -138,6 +136,6 @@ The repo is set up for [Claude Code](https://claude.com/claude-code):
 ## What's next (good first issues)
 
 1. Goal steps / progress, reminders (push notifications from the PWA).
-2. Sharing with specific people (not only by link).
+2. Sharing a goal with specific people.
 3. Offline: cache goals in the service worker.
 4. A public launch with Garmin needs the Garmin Connect Developer Program (the Personal API is for a person's own data).

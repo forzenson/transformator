@@ -126,7 +126,7 @@ func signIn(t *testing.T, base, name string) client {
 	return c
 }
 
-func TestChatCreatesGoalAndShare(t *testing.T) {
+func TestChatCreatesGoal(t *testing.T) {
 	srv := newServer(t)
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 
@@ -155,20 +155,14 @@ func TestChatCreatesGoalAndShare(t *testing.T) {
 		t.Fatalf("goals in career: %d", n)
 	}
 	ann.do("PATCH", "/api/goals/"+goalID, map[string]any{"points": 100}, 400)
+}
 
-	share := ann.do("POST", "/api/shares", map[string]string{"goal_id": goalID}, 201)
-	token := share["token"].(string)
-	anon := client{t: t, base: srv.URL}
-	pub := anon.do("GET", "/api/public/shares/"+token, nil, 200)
-	if pub["kind"] != "goal" || pub["goal"].(map[string]any)["id"] != goalID {
-		t.Fatalf("public share: %v", pub)
-	}
-	if _, leaked := pub["goal"].(map[string]any)["owner_id"]; leaked {
-		t.Fatalf("public share leaks the owner id: %v", pub)
-	}
-
-	ann.do("DELETE", "/api/shares/"+token, nil, 204)
-	anon.do("GET", "/api/public/shares/"+token, nil, 404)
+func TestShareLinksAreGone(t *testing.T) {
+	srv := newServer(t)
+	ann := signIn(t, srv.URL, "Ann "+rand.Text())
+	goal := ann.do("POST", "/api/goals", map[string]string{"title": "x"}, 201)
+	ann.do("POST", "/api/shares", map[string]string{"goal_id": goal["id"].(string)}, 404)
+	client{t: t, base: srv.URL}.do("GET", "/api/public/shares/abc", nil, 404)
 }
 
 func participant(t *testing.T, c client, id string) map[string]any {
@@ -290,7 +284,6 @@ func TestCategoriesIgnoreCase(t *testing.T) {
 	if len(cats) != 2 || cats[0] != "Career" || cats[1] != "Health" {
 		t.Fatalf("categories: %v", cats)
 	}
-	ann.do("POST", "/api/shares", map[string]any{}, 400)
 }
 
 func TestUsersCannotTouchEachOthersData(t *testing.T) {
@@ -303,7 +296,6 @@ func TestUsersCannotTouchEachOthersData(t *testing.T) {
 	bob.do("GET", "/api/goals/"+goal["id"].(string), nil, 404)
 	bob.do("PATCH", "/api/goals/"+goal["id"].(string), map[string]string{"title": "x"}, 404)
 	bob.do("DELETE", "/api/goals/"+goal["id"].(string), nil, 404)
-	bob.do("POST", "/api/shares", map[string]string{"goal_id": goal["id"].(string)}, 404)
 	if n := len(bob.do("GET", "/api/goals?category=Ann%20only", nil, 200)["goals"].([]any)); n != 0 {
 		t.Fatalf("Bob sees Ann's goals by category: %d", n)
 	}

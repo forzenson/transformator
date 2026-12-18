@@ -5,7 +5,7 @@ import { StatusBadge } from './StatusBadge'
 
 type Props = {
   goal: Goal
-  /** Where the card links; omit for a read-only card (shared view). */
+  /** Where the card links; omit for a card that does not link. */
   to?: string
 }
 

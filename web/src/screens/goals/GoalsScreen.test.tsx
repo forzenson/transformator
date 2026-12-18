@@ -1,0 +1,38 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it } from 'vitest'
+import { mockFetch } from '../../test/fetch'
+import { goal } from '../../test/fixtures'
+import { renderApp } from '../../test/renderApp'
+
+it('filters by status and by category in separate rows, with the standard categories', async () => {
+  mockFetch({
+    'GET /api/goals': {
+      body: {
+        goals: [
+          goal({ id: 'g1', title: 'Paint the kitchen', category: 'Household' }),
+          goal({ id: 'g2', title: 'Run 5k', category: 'Sport' }),
+          goal({ id: 'g3', title: 'Learn chess', category: 'Chess' }),
+        ],
+      },
+    },
+    'GET /api/categories': { body: { categories: ['Chess', 'Sport', 'Household'] } },
+  })
+
+  renderApp('/goals', { token: 't' })
+  const statuses = await screen.findByRole('group', { name: 'Filter by status' })
+  const cats = screen.getByRole('group', { name: 'Filter by category' })
+  expect(
+    within(statuses)
+      .getAllByRole('button')
+      .map((b) => b.textContent),
+  ).toEqual(['Active', 'Done', 'Abandoned', 'All'])
+  for (const c of ['Household', 'Career', 'Education', 'Chess']) {
+    expect(await within(cats).findByRole('button', { name: c })).toBeInTheDocument()
+  }
+  await screen.findByText('Run 5k')
+
+  await userEvent.click(within(cats).getByRole('button', { name: 'Household' }))
+  expect(screen.getByText('Paint the kitchen')).toBeInTheDocument()
+  expect(screen.queryByText('Run 5k')).not.toBeInTheDocument()
+})

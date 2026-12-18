@@ -9,7 +9,6 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen'
 import { ParticipantScreen } from '../screens/rating/ParticipantScreen'
 import { RatingScreen } from '../screens/rating/RatingScreen'
 import { RouteErrorScreen } from '../screens/RouteErrorScreen'
-import { SharedViewScreen } from '../screens/shared/SharedViewScreen'
 import { SignInScreen } from '../screens/SignInScreen'
 import { AppShell } from './AppShell'
 
@@ -22,7 +21,6 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorScreen />,
     children: [
       { path: '/sign-in', element: <SignInScreen /> },
-      { path: '/s/:token', element: <SharedViewScreen /> },
       {
         element: <RequireAuth />,
         children: [

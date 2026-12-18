@@ -69,7 +69,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("POST /api/auth/dev-login", s.devLogin)
 	mux.HandleFunc("POST /api/auth/google", s.googleLogin)
-	mux.HandleFunc("GET /api/public/shares/{token}", s.getPublicShare)
 	// Pictures load in <img>, which sends no token; the path is only known to
 	// signed-in users (Rating) and changes with every upload.
 	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.getAvatar)
@@ -105,9 +104,6 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/rating", auth(s.listRating))
 	mux.Handle("GET /api/rating/{id}", auth(s.getParticipant))
 	mux.Handle("PUT /api/achievements/{id}/reaction", auth(s.setReaction))
-
-	mux.Handle("POST /api/shares", auth(s.createShare))
-	mux.Handle("DELETE /api/shares/{token}", auth(s.revokeShare))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")

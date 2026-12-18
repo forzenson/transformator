@@ -12,7 +12,7 @@ type Config struct {
 	Port            string // PORT, Cloud Run sets it
 	DatabaseURL     string // DATABASE_URL, a pgx connection string
 	StaticDir       string // STATIC_DIR: the built SPA (web/dist) to serve; empty = API only
-	PublicBaseURL   string // PUBLIC_BASE_URL: origin of share links; empty = the request's own origin
+	PublicBaseURL   string // PUBLIC_BASE_URL: the app's public origin (no longer used by the server)
 	AIProvider      string // AI_PROVIDER: "claude" (needs ANTHROPIC_API_KEY) or "fake" (default)
 	AIModel         string // AI_MODEL: the Claude model; empty = ai.DefaultClaudeModel
 	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
