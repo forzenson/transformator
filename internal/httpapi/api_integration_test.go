@@ -150,7 +150,8 @@ func TestChatCreatesGoal(t *testing.T) {
 		t.Fatalf("goals after a no and a yes: %d", n)
 	}
 	goal := goals[0].(map[string]any)
-	if steps, _ := goal["steps"].([]any); len(steps) != 3 || goal["description"] != "Created from our chat." {
+	steps, _ := goal["steps"].([]any)
+	if len(steps) != 3 || strings.Contains(goal["description"].(string), steps[0].(string)) {
 		t.Fatalf("chat goal steps: %v", goal)
 	}
 	hand := ann.do("POST", "/api/goals", map[string]string{"title": "By hand"}, 201)

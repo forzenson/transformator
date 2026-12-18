@@ -18,8 +18,8 @@ type Fake struct{ Points int }
 
 var (
 	goalPattern = regexp.MustCompile(`(?i)(?:i want to|i'd like to|my goal is to|goal:|хочу|ціль:|мета:)\s*(.+)`)
-	yesPattern  = regexp.MustCompile(`(?i)^\s*(?:yes|yeah|yep|ok|okay|sure|да|так|ага)(?:$|[\s,.!])`)
-	noPattern   = regexp.MustCompile(`(?i)^\s*(?:no|nope|нет|ні)(?:$|[\s,.!])`)
+	yesPattern  = regexp.MustCompile(`(?i)^\s*(?:yes|yeah|yep|ok|okay|sure|да|так|ага)(?:$|[^\p{L}])`)
+	noPattern   = regexp.MustCompile(`(?i)^\s*(?:no|nope|нет|не|ні)(?:$|[^\p{L}])`)
 )
 
 // proposal starts every proposal the Fake makes; a yes or no answers it.

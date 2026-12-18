@@ -32,10 +32,10 @@ func TestFakeReply(t *testing.T) {
 			}
 			return out
 		}
-		if got := answer("no"); len(got.Goals) != 0 {
+		if got := answer("не)"); len(got.Goals) != 0 {
 			t.Errorf("%q: a no created %+v", c.in, got.Goals)
 		}
-		yes := answer("так")
+		yes := answer("так!👍")
 		if c.wantTitle == "" {
 			if len(yes.Goals) != 0 {
 				t.Errorf("%q: want no goal, got %+v", c.in, yes.Goals)
