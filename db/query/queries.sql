@@ -85,8 +85,8 @@ INSERT INTO messages (conversation_id, role, content) VALUES ($1, $2, $3) RETURN
 SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at;
 
 -- name: CreateGoal :one
-INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL) RETURNING *;
+INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce(sqlc.narg(steps)::text[], '{}')) RETURNING *;
 
 -- name: ListGoals :many
 SELECT * FROM goals

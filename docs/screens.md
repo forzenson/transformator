@@ -43,7 +43,7 @@ Screenshots from a real run are in [screenshots/](screenshots/).
 New chat. `screens/chat/ConversationScreen.tsx`: the thread, message bubbles,
 the composer pinned to the bottom (Enter sends, Shift+Enter new line). While a
 message is in flight the user's bubble shows faded with "Assistant is
-thinking…". When the reply created goals, an "Achievement created · N pts" card per goal sits
+thinking…". The coach asks before it creates a goal. When the reply created goals, an "Achievement created · N pts" card per goal, with its first steps, sits
 under the reply and links to the goal.
 
 Delete chat: a 🗑 button on each row of the list and in the thread's header asks
@@ -81,7 +81,9 @@ target date, category with suggestions); goals added by hand earn no points.
 An active goal has Mark as done (opens `CompleteGoalSheet`: proof text required,
 photo optional, resized to 1280 px JPEG) and Abandon (confirm), and the
 title / description / target date / category form. A done or abandoned goal is
-read only and shows its proof (`components/ProofView.tsx`). Delete (confirm).
+read only and shows its proof (`components/ProofView.tsx`). The coach's first
+steps show under the header as Step 1, Step 2, … (`components/GoalSteps.tsx`).
+Delete (confirm).
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),

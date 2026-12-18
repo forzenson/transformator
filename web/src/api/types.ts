@@ -47,6 +47,8 @@ export type Goal = {
   completed_at: string | null
   /** Created by the assistant. */
   from_chat: boolean
+  /** The coach's first steps, in order; empty for a goal added by hand. */
+  steps: string[]
   created_at: string
   updated_at: string
   /** On GET /api/goals/{id} of a done goal. */

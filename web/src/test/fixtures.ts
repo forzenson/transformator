@@ -11,6 +11,7 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     points: 30,
     completed_at: null,
     from_chat: true,
+    steps: [],
     created_at: '2026-12-16T10:00:00Z',
     updated_at: '2026-12-16T10:00:00Z',
     ...overrides,
