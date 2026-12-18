@@ -15,11 +15,6 @@ This repo is the starting **layout**: every screen exists and works end to end a
 the work from here is filling it out. Read [`docs/screens.md`](docs/screens.md) for the screens and
 [`docs/api.md`](docs/api.md) for the API.
 
-<p>
-  <img src="docs/screenshots/04-chat-goal-created.png" width="200" alt="Chat creates a goal">
-  <img src="docs/screenshots/05-goal-detail.png" width="200" alt="Goal">
-</p>
-
 ## Run it locally
 
 ### Install once
