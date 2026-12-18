@@ -66,7 +66,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		case "", "male", "female", "other":
 			p.Sex = in.Sex
 		default:
-			writeError(w, http.StatusBadRequest, "invalid", "sex must be male, female, other or empty")
+			writeError(w, http.StatusBadRequest, "invalid", "sex (gender) must be male, female, other or empty")
 			return
 		}
 	}
