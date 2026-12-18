@@ -1,7 +1,7 @@
 // Records the How it works video against the built web app (vite preview on
+// :4173) with every /api call answered here, so the story is the same each run.
 // Run: npm i -D playwright in a scratch folder, `npx vite preview` in web/, then
 // node record-how-it-works.mjs <out-dir>; convert the .webm with ffmpeg (docs/screens.md).
-// :4173) with every /api call answered here, so the story is the same each run.
 import { chromium } from 'playwright'
 
 const BASE = 'http://localhost:4173'
