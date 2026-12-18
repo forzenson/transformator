@@ -7,7 +7,7 @@ const tabs: Tab[] = [
   { to: '/', label: 'Coach', icon: '💬', also: '/chat' },
   { to: '/goals', label: 'My Goals', icon: '🎯' },
   { to: '/rating', label: 'Rating', icon: '🏆' },
-  { to: '/profile', label: 'Profile', icon: '👤' },
+  { to: '/profile', label: 'Profile', icon: '👤', also: '/how-it-works' },
 ]
 
 /**

@@ -4,6 +4,7 @@ import { ConversationScreen } from '../screens/chat/ConversationScreen'
 import { ConversationsScreen } from '../screens/chat/ConversationsScreen'
 import { GoalDetailScreen } from '../screens/goals/GoalDetailScreen'
 import { GoalsScreen } from '../screens/goals/GoalsScreen'
+import { HowItWorksScreen } from '../screens/help/HowItWorksScreen'
 import { NotFoundScreen } from '../screens/NotFoundScreen'
 import { ProfileScreen } from '../screens/profile/ProfileScreen'
 import { ParticipantScreen } from '../screens/rating/ParticipantScreen'
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
               { path: 'rating', element: <RatingScreen /> },
               { path: 'rating/:userId', element: <ParticipantScreen /> },
               { path: 'profile', element: <ProfileScreen /> },
+              { path: 'how-it-works', element: <HowItWorksScreen /> },
             ],
           },
         ],

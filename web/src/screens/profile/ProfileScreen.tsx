@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import {
   useClearAvatar,
   useClearGarminKey,
@@ -25,7 +26,14 @@ export function ProfileScreen() {
 
   return (
     <>
-      <PageHeader title="Profile" />
+      <PageHeader
+        title="Profile"
+        actions={
+          <Link to="/how-it-works" className="rounded-lg px-2 py-1 text-sm font-medium text-brand">
+            How it works
+          </Link>
+        }
+      />
       <div className="flex flex-col gap-6 p-4">
         {me.isPending ? (
           <Loading />
