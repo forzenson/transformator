@@ -111,6 +111,16 @@ reaction (`ReactionBar`, `useReact`).
   (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).
 - TODO: periods (this month / all time), pagination.
 
+## How it works — `/how-it-works`
+
+`screens/help/HowItWorksScreen.tsx`, opened by "How it works" in the Profile
+header. A 55-second phone-size video (`web/public/how-it-works.mp4`, not in the
+PWA precache, loads on demand) and the same story in five lines. The video is
+recorded from the real app with made-up data by `scripts/record-how-it-works.mjs`
+(Playwright against `npm run build && npx vite preview`; every `/api` call is
+answered by the script), then `ffmpeg -c:v libx264 -crf 28 -movflags +faststart`.
+Record it again when the screens change.
+
 ## Profile — `/profile`
 
 `screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and

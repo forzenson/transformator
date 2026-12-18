@@ -132,3 +132,11 @@ it('uploads a resized photo and can remove it', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
   expect(await screen.findByRole('button', { name: 'Upload photo' })).toBeInTheDocument()
 })
+
+it('opens How it works with the video from the Profile', async () => {
+  mockFetch({ 'GET /api/me': { body: userFixture() } })
+  renderApp('/profile', { token: 't' })
+  await userEvent.click(await screen.findByRole('link', { name: 'How it works' }))
+  expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute('src', '/how-it-works.mp4')
+  expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('text-brand')
+})
