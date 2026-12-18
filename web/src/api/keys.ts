@@ -14,5 +14,4 @@ export const keys = {
   categories: ['categories'] as const,
   rating: ['rating'] as const,
   participant: (id: string) => ['rating', id] as const,
-  publicShare: (token: string) => ['public-share', token] as const,
 }

@@ -237,29 +237,6 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	return err
 }
 
-const createShare = `-- name: CreateShare :one
-INSERT INTO shares (token, owner_id, goal_id) VALUES ($1, $2, $3) RETURNING token, owner_id, goal_id, created_at, revoked_at
-`
-
-type CreateShareParams struct {
-	Token   string    `json:"token"`
-	OwnerID uuid.UUID `json:"owner_id"`
-	GoalID  uuid.UUID `json:"goal_id"`
-}
-
-func (q *Queries) CreateShare(ctx context.Context, arg CreateShareParams) (Share, error) {
-	row := q.db.QueryRow(ctx, createShare, arg.Token, arg.OwnerID, arg.GoalID)
-	var i Share
-	err := row.Scan(
-		&i.Token,
-		&i.OwnerID,
-		&i.GoalID,
-		&i.CreatedAt,
-		&i.RevokedAt,
-	)
-	return i, err
-}
-
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (display_name) VALUES ($1) RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
 `
@@ -363,23 +340,6 @@ func (q *Queries) DeleteReaction(ctx context.Context, arg DeleteReactionParams) 
 	return err
 }
 
-const getActiveShare = `-- name: GetActiveShare :one
-SELECT token, owner_id, goal_id, created_at, revoked_at FROM shares WHERE token = $1 AND revoked_at IS NULL
-`
-
-func (q *Queries) GetActiveShare(ctx context.Context, token string) (Share, error) {
-	row := q.db.QueryRow(ctx, getActiveShare, token)
-	var i Share
-	err := row.Scan(
-		&i.Token,
-		&i.OwnerID,
-		&i.GoalID,
-		&i.CreatedAt,
-		&i.RevokedAt,
-	)
-	return i, err
-}
-
 const getAvatar = `-- name: GetAvatar :one
 SELECT a.content_type, a.data, u.avatar_set_at FROM avatars a JOIN users u ON u.id = a.user_id
 WHERE a.user_id = $1
@@ -430,31 +390,6 @@ type GetGoalParams struct {
 
 func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, getGoal, arg.ID, arg.OwnerID)
-	var i Goal
-	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.Title,
-		&i.Description,
-		&i.Status,
-		&i.TargetDate,
-		&i.SourceMessageID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Category,
-		&i.Points,
-		&i.CompletedAt,
-		&i.FromChat,
-	)
-	return i, err
-}
-
-const getGoalByID = `-- name: GetGoalByID :one
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat FROM goals WHERE id = $1
-`
-
-func (q *Queries) GetGoalByID(ctx context.Context, id uuid.UUID) (Goal, error) {
-	row := q.db.QueryRow(ctx, getGoalByID, id)
 	var i Goal
 	err := row.Scan(
 		&i.ID,
@@ -1063,23 +998,6 @@ type PutReactionParams struct {
 func (q *Queries) PutReaction(ctx context.Context, arg PutReactionParams) error {
 	_, err := q.db.Exec(ctx, putReaction, arg.GoalID, arg.UserID, arg.Kind)
 	return err
-}
-
-const revokeShare = `-- name: RevokeShare :execrows
-UPDATE shares SET revoked_at = now() WHERE token = $1 AND owner_id = $2 AND revoked_at IS NULL
-`
-
-type RevokeShareParams struct {
-	Token   string    `json:"token"`
-	OwnerID uuid.UUID `json:"owner_id"`
-}
-
-func (q *Queries) RevokeShare(ctx context.Context, arg RevokeShareParams) (int64, error) {
-	result, err := q.db.Exec(ctx, revokeShare, arg.Token, arg.OwnerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const setConversationTitleIfEmpty = `-- name: SetConversationTitleIfEmpty :exec

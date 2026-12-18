@@ -31,8 +31,8 @@ describe('request', () => {
 
   it('leaves the token off public calls', async () => {
     setToken('t0k')
-    const fetch = mockFetch({ 'GET /api/public/shares/abc': { body: {} } })
-    await request('/api/public/shares/abc', { auth: false })
+    const fetch = mockFetch({ 'GET /api/config': { body: {} } })
+    await request('/api/config', { auth: false })
     expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization')).toBe(false)
   })
 

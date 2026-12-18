@@ -12,7 +12,6 @@ type Config struct {
 	Port            string // PORT, Cloud Run sets it
 	DatabaseURL     string // DATABASE_URL, a pgx connection string
 	StaticDir       string // STATIC_DIR: the built SPA (web/dist) to serve; empty = API only
-	PublicBaseURL   string // PUBLIC_BASE_URL: origin of share links; empty = the request's own origin
 	AIProvider      string // AI_PROVIDER: "claude" (needs ANTHROPIC_API_KEY) or "fake" (default)
 	AIModel         string // AI_MODEL: the Claude model; empty = ai.DefaultClaudeModel
 	DevLoginEnabled bool   // DEV_LOGIN_ENABLED: POST /api/auth/dev-login without a password
@@ -27,7 +26,6 @@ func Load() (Config, error) {
 		Port:            env("PORT", "8080"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		StaticDir:       os.Getenv("STATIC_DIR"),
-		PublicBaseURL:   os.Getenv("PUBLIC_BASE_URL"),
 		AIProvider:      env("AI_PROVIDER", "fake"),
 		AIModel:         os.Getenv("AI_MODEL"),
 		GoogleClientID:  os.Getenv("GOOGLE_CLIENT_ID"),

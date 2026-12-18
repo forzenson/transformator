@@ -27,12 +27,6 @@ variable "db_tier" {
   default     = "db-f1-micro"
 }
 
-variable "public_base_url" {
-  description = "Origin used in share links, e.g. https://goals.example.com. Empty = the Cloud Run URL the request came in on."
-  type        = string
-  default     = ""
-}
-
 variable "dev_login_enabled" {
   description = "Allow password-less dev sign-in (anyone can create users). For local testing only."
   type        = bool

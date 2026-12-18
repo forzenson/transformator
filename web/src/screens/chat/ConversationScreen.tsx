@@ -66,7 +66,7 @@ export function ConversationScreen() {
         ) : count === 0 && !send.isPending ? (
           <EmptyState title="What do you want to achieve?">
             Tell the coach what you want, e.g. “I want to run a 10k by June”. It checks that the goal is realistic,
-            sets its points and adds it to your Goals.
+            sets its points and adds it to My Goals.
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-3">

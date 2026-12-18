@@ -7,7 +7,6 @@ import { Button } from '../../components/Button'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
 import { PageHeader } from '../../components/PageHeader'
-import { ShareButton } from '../../components/ShareButton'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { ProofView } from '../../components/ProofView'
 import { StatusBadge } from '../../components/StatusBadge'
@@ -57,11 +56,9 @@ function GoalEditor({ goal }: { goal: Goal }) {
               : `Worth ${goal.points} points once it is done. It shows on your Rating card now, as in progress.`
             : goal.status === 'done'
               ? 'Done. Added by hand, so it earns no points.'
-              : 'Added by hand: earns no points. Set goals with the coach in Chat to score them.'}
+              : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
       </p>
       {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
-
-      <ShareButton target={{ goal_id: goal.id }} title={goal.title} />
 
       <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
         Delete goal

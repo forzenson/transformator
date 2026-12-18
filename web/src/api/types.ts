@@ -111,12 +111,6 @@ export type CreateGoalInput = {
 /** A missing key leaves the field alone; `null` clears target_date. */
 export type UpdateGoalInput = Partial<Pick<Goal, 'title' | 'description' | 'target_date' | 'category'>>
 
-export type ShareTarget = { goal_id: string }
-
-export type Share = { token: string; url: string }
-
-export type PublicShare = { kind: 'goal'; owner: string; goal: Goal }
-
 /** What the coach gets from Garmin: plain fields of each record, as Garmin names them. */
 export type GarminSnapshot = {
   from: string

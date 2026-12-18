@@ -4,8 +4,8 @@ import { cn } from '../lib/cn'
 type Tab = { to: string; label: string; icon: string; /** Other path prefixes that light this tab. */ also?: string }
 
 const tabs: Tab[] = [
-  { to: '/', label: 'Chat', icon: '💬', also: '/chat' },
-  { to: '/goals', label: 'Goals', icon: '🎯' },
+  { to: '/', label: 'Coach', icon: '💬', also: '/chat' },
+  { to: '/goals', label: 'My Goals', icon: '🎯' },
   { to: '/rating', label: 'Rating', icon: '🏆' },
   { to: '/profile', label: 'Profile', icon: '👤' },
 ]

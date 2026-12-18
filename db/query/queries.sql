@@ -151,18 +151,6 @@ WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
 -- name: DeleteGoal :execrows
 DELETE FROM goals WHERE id = $1 AND owner_id = $2;
 
--- name: CreateShare :one
-INSERT INTO shares (token, owner_id, goal_id) VALUES ($1, $2, $3) RETURNING *;
-
--- name: RevokeShare :execrows
-UPDATE shares SET revoked_at = now() WHERE token = $1 AND owner_id = $2 AND revoked_at IS NULL;
-
--- name: GetActiveShare :one
-SELECT * FROM shares WHERE token = $1 AND revoked_at IS NULL;
-
--- name: GetGoalByID :one
-SELECT * FROM goals WHERE id = $1;
-
 -- name: SetConversationTitleIfEmpty :exec
 UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 
