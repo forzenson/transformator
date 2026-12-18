@@ -63,3 +63,18 @@ it('abandons a goal after asking', async () => {
   expect(await screen.findByText(/Abandoned: no points/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Mark as done' })).not.toBeInTheDocument()
 })
+
+it('shows the coach’s first steps apart from the description', async () => {
+  const g = goalFixture({ description: 'Get fit for summer.', steps: ['Buy shoes.', 'Run 2 km on Monday.'] })
+  mockFetch({
+    'GET /api/goals/g1': { body: g },
+    'GET /api/goals': { body: { goals: [g] } },
+    'GET /api/categories': { body: { categories: [] } },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  const steps = await screen.findByRole('list', { name: 'First steps' })
+  expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+    'Step 1. Buy shoes.',
+    'Step 2. Run 2 km on Monday.',
+  ])
+})

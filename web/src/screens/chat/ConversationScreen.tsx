@@ -7,6 +7,7 @@ import {
   useMessages,
   useSendMessage,
 } from '../../api/hooks/chat'
+import { GoalSteps } from '../../components/GoalSteps'
 import { confirmDelete } from '../../lib/confirmDelete'
 import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
@@ -149,6 +150,7 @@ function CreatedGoalCard({ goal }: { goal: Goal }) {
       </span>
       <span className="block font-medium text-slate-900">{goal.title}</span>
       {goal.target_date ? <span className="block text-xs text-slate-600">Target {formatDate(goal.target_date)}</span> : null}
+      <GoalSteps steps={goal.steps} className="mt-1.5 flex flex-col gap-1" />
     </Link>
   )
 }

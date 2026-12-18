@@ -41,11 +41,12 @@ func NewClaude(model string, opts ...option.RequestOption) *Claude {
 
 // goalInput is what the model sends to create_goal.
 type goalInput struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	TargetDate  string `json:"target_date"`
-	Category    string `json:"category"`
-	Points      int    `json:"points"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	TargetDate  string   `json:"target_date"`
+	Category    string   `json:"category"`
+	Points      int      `json:"points"`
+	Steps       []string `json:"steps"`
 }
 
 func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
@@ -213,6 +214,19 @@ func draftFrom(in goalInput) (GoalDraft, string) {
 	}
 	if r := []rune(d.Category); len(r) > 60 {
 		d.Category = string(r[:60])
+	}
+	for _, s := range in.Steps {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if r := []rune(s); len(r) > 200 {
+			s = string(r[:200])
+		}
+		if len(d.Steps) == 6 {
+			break
+		}
+		d.Steps = append(d.Steps, s)
 	}
 	return d, ""
 }

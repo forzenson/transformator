@@ -131,13 +131,32 @@ func TestChatCreatesGoal(t *testing.T) {
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
-	reply := ann.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
-		map[string]string{"content": "I want to learn to swim"}, 200)
+	path := "/api/conversations/" + conv["id"].(string) + "/messages"
+	// The coach asks first; a no creates nothing, a yes creates the goal.
+	ask := ann.do("POST", path, map[string]string{"content": "I want to learn to swim"}, 200)
+	if n := len(ask["created_goals"].([]any)); n != 0 {
+		t.Fatalf("created %d goals before asking", n)
+	}
+	if n := len(ann.do("POST", path, map[string]string{"content": "no"}, 200)["created_goals"].([]any)); n != 0 {
+		t.Fatalf("a no created %d goals", n)
+	}
+	ann.do("POST", path, map[string]string{"content": "I want to learn to swim"}, 200)
+	reply := ann.do("POST", path, map[string]string{"content": "yes"}, 200)
 	goals := reply["created_goals"].([]any)
 	if len(goals) != 1 {
 		t.Fatalf("want 1 created goal, got %v", reply)
 	}
+	if n := len(ann.do("GET", "/api/goals", nil, 200)["goals"].([]any)); n != 1 {
+		t.Fatalf("goals after a no and a yes: %d", n)
+	}
 	goal := goals[0].(map[string]any)
+	if steps, _ := goal["steps"].([]any); len(steps) != 3 || goal["description"] != "Created from our chat." {
+		t.Fatalf("chat goal steps: %v", goal)
+	}
+	hand := ann.do("POST", "/api/goals", map[string]string{"title": "By hand"}, 201)
+	if steps, ok := hand["steps"].([]any); !ok || len(steps) != 0 {
+		t.Fatalf("a goal by hand: %v", hand)
+	}
 	goalID := goal["id"].(string)
 	if goal["points"] != float64(10) || goal["from_chat"] != true {
 		t.Fatalf("chat goal: %v", goal)
@@ -178,8 +197,15 @@ func participant(t *testing.T, c client, id string) map[string]any {
 func chatGoal(t *testing.T, c client, content string) map[string]any {
 	t.Helper()
 	conv := c.do("POST", "/api/conversations", map[string]any{}, 201)
-	return c.do("POST", "/api/conversations/"+conv["id"].(string)+"/messages",
-		map[string]string{"content": content}, 200)["created_goals"].([]any)[0].(map[string]any)
+	return chatGoalIn(t, c, conv["id"].(string), content)
+}
+
+// chatGoalIn asks the coach for a goal in a conversation and says yes.
+func chatGoalIn(t *testing.T, c client, convID, content string) map[string]any {
+	t.Helper()
+	path := "/api/conversations/" + convID + "/messages"
+	c.do("POST", path, map[string]string{"content": content}, 200)
+	return c.do("POST", path, map[string]string{"content": "yes"}, 200)["created_goals"].([]any)[0].(map[string]any)
 }
 
 func TestRatingCountsDoneGoalsFromTheCoach(t *testing.T) {

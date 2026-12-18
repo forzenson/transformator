@@ -37,6 +37,7 @@ type Goal struct {
 	Points          int32      `json:"points"`
 	CompletedAt     *time.Time `json:"completed_at"`
 	FromChat        bool       `json:"from_chat"`
+	Steps           []string   `json:"steps"`
 }
 
 type Message struct {

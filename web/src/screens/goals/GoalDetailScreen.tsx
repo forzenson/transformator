@@ -8,6 +8,7 @@ import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
+import { GoalSteps } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
 import { StatusBadge } from '../../components/StatusBadge'
 import { formatDate, formatDay } from '../../lib/format'
@@ -58,6 +59,12 @@ function GoalEditor({ goal }: { goal: Goal }) {
               ? 'Done. Added by hand, so it earns no points.'
               : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
       </p>
+      {goal.steps.length > 0 ? (
+        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          <h2 className="text-sm font-semibold text-slate-900">First steps</h2>
+          <GoalSteps steps={goal.steps} />
+        </section>
+      ) : null}
       {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
 
       <Button variant="danger" onClick={onDelete} loading={remove.isPending}>

@@ -18,7 +18,7 @@ it('shows a card per goal the reply created, linking to the goal', async () => {
             { id: 'm1', role: 'user', content: 'I want to run a 10k by June', created_at: '2026-12-16T10:00:01Z' },
             { id: 'm2', role: 'assistant', content: 'Nice! I added it as a goal.', created_at: '2026-12-16T10:00:02Z' },
           ],
-          created_goals: [goal({ id: 'g1', title: 'Run a 10k' }), goal({ id: 'g2', title: 'Buy running shoes', target_date: null })],
+          created_goals: [goal({ id: 'g1', title: 'Run a 10k', steps: ['Buy shoes.'] }), goal({ id: 'g2', title: 'Buy running shoes', target_date: null })],
         },
       }
     },
@@ -37,6 +37,8 @@ it('shows a card per goal the reply created, linking to the goal', async () => {
   expect(cards).toHaveLength(2)
   expect(cards[0]).toHaveAttribute('href', '/goals/g1')
   expect(within(cards[0]!).getByText('Run a 10k')).toBeInTheDocument()
+  expect(within(cards[0]!).getByRole('list', { name: 'First steps' })).toHaveTextContent('Step 1. Buy shoes.')
+  expect(within(cards[1]!).queryByRole('list')).not.toBeInTheDocument()
   expect(cards[1]).toHaveAttribute('href', '/goals/g2')
   expect(screen.getByLabelText('Message')).toHaveValue('')
 })

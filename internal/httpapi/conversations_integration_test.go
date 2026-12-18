@@ -11,7 +11,7 @@ func TestDeletingAChatKeepsItsGoals(t *testing.T) {
 	bob := signIn(t, srv.URL, "Bob "+rand.Text())
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
 	id := conv["id"].(string)
-	g := ann.do("POST", "/api/conversations/"+id+"/messages", map[string]string{"content": "I want to read 3 books"}, 200)["created_goals"].([]any)[0].(map[string]any)
+	g := chatGoalIn(t, ann, id, "I want to read 3 books")
 	other := ann.do("POST", "/api/conversations", map[string]any{}, 201)
 
 	// Bob cannot delete Ann's chat.

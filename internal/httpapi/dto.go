@@ -60,6 +60,7 @@ type Goal struct {
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
+	Steps       []string   `json:"steps"` // the coach's first steps, in order
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	Proof       *Proof     `json:"proof,omitempty"` // GET /api/goals/{id} of a done goal
@@ -134,6 +135,10 @@ func toGoal(g db.Goal) Goal {
 	out := Goal{
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
 		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Steps: g.Steps,
+	}
+	if out.Steps == nil {
+		out.Steps = []string{}
 	}
 	if g.TargetDate != nil {
 		d := g.TargetDate.Format(dateLayout)

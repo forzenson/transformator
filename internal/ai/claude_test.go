@@ -315,3 +315,14 @@ func TestGoalFieldsAreAskedInEnglish(t *testing.T) {
 		}
 	}
 }
+
+func TestDraftKeepsUpToSixNonEmptySteps(t *testing.T) {
+	long := strings.Repeat("a", 250)
+	d, problem := draftFrom(goalInput{Title: "Run", Points: 20, Steps: []string{" One ", "", "Two", long, "4", "5", "6", "7"}})
+	if problem != "" {
+		t.Fatal(problem)
+	}
+	if len(d.Steps) != 6 || d.Steps[0] != "One" || d.Steps[1] != "Two" || len([]rune(d.Steps[2])) != 200 || d.Steps[5] != "6" {
+		t.Fatalf("steps: %q", d.Steps)
+	}
+}

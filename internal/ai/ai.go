@@ -38,6 +38,8 @@ type GoalDraft struct {
 	// Points is how hard the goal is, 10–100; the participant earns them in
 	// the Rating when the goal is done.
 	Points int
+	// Steps are the first concrete steps, in order.
+	Steps []string
 }
 
 type Reply struct {
@@ -104,15 +106,20 @@ How to work:
   books in a week; reading 3 books in a week can be fine. When a goal is unrealistic,
   say so kindly and propose a realistic version of it instead of creating it.
 - Make it measurable: a number, a frequency or a clear finish line, and a deadline.
-- Before creating, state the achievement in one line with its deadline and points and
-  create it once the participant agrees. If they already gave a concrete, realistic
-  goal with a deadline, you may create it right away and say so.
+- Never create a goal straight away, even when the participant already gave a concrete
+  goal. Once it is concrete, realistic and measurable, propose it: the title, deadline,
+  points and first steps, and ask whether to create it.
+- Call create_goal only after the participant clearly said yes to that proposal in
+  their latest message. If they say no, or want something changed, don't create it:
+  adjust it and propose again, or leave it.
 - Call create_goal once per achievement. Never create a goal the participant did not
   express, and never duplicate one already created in this conversation.
 
 create_goal fields, all in English:
 - title: short and measurable, e.g. "Run 5 km three times a week until March 1".
-- description: why it matters to them and the first steps.
+- description: the goal itself and why it matters to them, one or two sentences,
+  without the steps.
+- steps: two to four concrete first steps, in order, each one short sentence.
 - target_date: the deadline as YYYY-MM-DD.
 - category: one of Sport, Health, Mind, Learning, Career, Finance, Household;
   another one or two words only if none of these fits.
@@ -151,7 +158,7 @@ list.`
 // CreateGoalTool is the JSON schema of the create_goal tool.
 var CreateGoalTool = map[string]any{
 	"name":        "create_goal",
-	"description": "Create an achievement for the participant once it is concrete, measurable, time-bound and realistic. It appears in their Goals; its points count in the Rating when it is done.",
+	"description": "Create an achievement for the participant once it is concrete, measurable, time-bound and realistic and they said yes to creating it. It appears in their Goals; its points count in the Rating when it is done.",
 	"input_schema": map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -160,6 +167,10 @@ var CreateGoalTool = map[string]any{
 			"target_date": map[string]any{"type": "string", "format": "date"},
 			"category":    map[string]any{"type": "string", "maxLength": 60, "description": "In English, e.g. Sport."},
 			"points":      map[string]any{"type": "integer", "minimum": 10, "maximum": 100},
+			"steps": map[string]any{
+				"type": "array", "maxItems": 6, "description": "In English: two to four concrete first steps, in order.",
+				"items": map[string]any{"type": "string", "maxLength": 200},
+			},
 		},
 		"required": []string{"title", "points"},
 	},
