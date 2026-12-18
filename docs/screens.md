@@ -28,11 +28,14 @@ Screenshots from a real run are in [screenshots/](screenshots/).
 `screens/SignInScreen.tsx`. Asks the server which methods are on
 (`GET /api/config`): Google's own "Continue with Google" button
 (`auth/GoogleButton.tsx`, Google Identity Services, popup) when
-`GOOGLE_CLIENT_ID` is set; the dev form (a name and Continue) only when
-`DEV_LOGIN_ENABLED=true`. Returns to `?from=` after.
+`GOOGLE_CLIENT_ID` is set; then "or with email": email and password, Sign in,
+or "New here? Create an account" which adds a name (`auth/EmailSignIn.tsx`);
+the dev form (a name and Continue) only when `DEV_LOGIN_ENABLED=true`. Returns
+to `?from=` after.
 
 - API: `GET /api/config` (`usePublicConfig`), `POST /api/auth/google`
-  (`useGoogleLogin`), `POST /api/auth/dev-login` (`useDevLogin`); then the user
+  (`useGoogleLogin`), `POST /api/auth/login` (`usePasswordLogin`),
+  `POST /api/auth/register` (`useRegister`), `POST /api/auth/dev-login` (`useDevLogin`); then the user
   goes straight into the `me` cache.
 - Dev sign-in creates a new user every time, so signing out loses access to
   that user's data; keep it off in production.

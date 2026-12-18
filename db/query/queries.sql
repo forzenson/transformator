@@ -4,6 +4,13 @@ INSERT INTO users (display_name) VALUES ($1) RETURNING *;
 -- name: GetUser :one
 SELECT * FROM users WHERE id = $1;
 
+-- name: CreatePasswordUser :one
+INSERT INTO users (display_name, email, password_hash)
+VALUES (sqlc.arg(display_name), sqlc.arg(email), sqlc.arg(password_hash)) RETURNING *;
+
+-- name: GetPasswordUserByEmail :one
+SELECT * FROM users WHERE lower(email) = lower(sqlc.arg(email)) AND password_hash IS NOT NULL;
+
 -- A Google account maps to one user; its email and picture follow Google,
 -- the name stays whatever the user set.
 -- name: UpsertGoogleUser :one
