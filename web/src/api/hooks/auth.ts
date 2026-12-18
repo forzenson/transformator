@@ -33,6 +33,22 @@ export function useDevLogin() {
   })
 }
 
+/** Signs in with an email and a password. */
+export function usePasswordLogin() {
+  return useMutation({
+    mutationFn: (body: { email: string; password: string }) =>
+      request<DevLoginResponse>('/api/auth/login', { method: 'POST', body, auth: false }),
+  })
+}
+
+/** Creates an account with an email and a password and signs it in. */
+export function useRegister() {
+  return useMutation({
+    mutationFn: (body: { email: string; password: string; display_name: string }) =>
+      request<DevLoginResponse>('/api/auth/register', { method: 'POST', body, auth: false }),
+  })
+}
+
 /** Exchanges the ID token Google gave the page for a session. */
 export function useGoogleLogin() {
   return useMutation({

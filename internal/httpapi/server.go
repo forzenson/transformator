@@ -69,6 +69,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/config", s.publicConfig)
 	mux.HandleFunc("POST /api/auth/dev-login", s.devLogin)
 	mux.HandleFunc("POST /api/auth/google", s.googleLogin)
+	mux.HandleFunc("POST /api/auth/register", s.register)
+	mux.HandleFunc("POST /api/auth/login", s.passwordLogin)
 	// Pictures load in <img>, which sends no token; the path is only known to
 	// signed-in users (Rating) and changes with every upload.
 	mux.HandleFunc("GET /api/avatars/{id}/{version}", s.getAvatar)

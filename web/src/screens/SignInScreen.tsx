@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useDevLogin, useGoogleLogin, usePublicConfig } from '../api/hooks/auth'
 import type { DevLoginResponse } from '../api/types'
+import { EmailSignIn } from '../auth/EmailSignIn'
 import { GoogleButton } from '../auth/GoogleButton'
 import { useAuth } from '../auth/useAuth'
 import { Button } from '../components/Button'
@@ -58,6 +59,12 @@ export function SignInScreen() {
               <ErrorText error={googleLogin.error} />
             </div>
           ) : null}
+          {config.data.google_client_id ? (
+            <p className="flex items-center gap-3 text-xs text-slate-400 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">
+              or with email
+            </p>
+          ) : null}
+          <EmailSignIn onDone={done} />
           {config.data.dev_login_enabled ? (
             <form onSubmit={onSubmit} className="flex flex-col gap-4">
               <Input
@@ -78,9 +85,6 @@ export function SignInScreen() {
                 Dev sign-in: every sign-in creates a new user, no password. For local development only.
               </p>
             </form>
-          ) : null}
-          {!config.data.google_client_id && !config.data.dev_login_enabled ? (
-            <p className="text-center text-sm text-slate-500">Sign-in is not set up on this server yet.</p>
           ) : null}
         </>
       )}

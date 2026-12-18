@@ -98,4 +98,5 @@ type User struct {
 	GoalsPublic         bool       `json:"goals_public"`
 	AvatarSetAt         *time.Time `json:"avatar_set_at"`
 	GarminKeyRejectedAt *time.Time `json:"garmin_key_rejected_at"`
+	PasswordHash        *string    `json:"password_hash"`
 }

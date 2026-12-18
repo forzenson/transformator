@@ -47,7 +47,7 @@ func (q *Queries) AbandonGoal(ctx context.Context, arg AbandonGoalParams) (Goal,
 
 const clearGarminKey = `-- name: ClearGarminKey :one
 UPDATE users SET garmin_key_enc = NULL, garmin_key_last4 = '', garmin_key_set_at = NULL, garmin_key_rejected_at = NULL
-WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error) {
@@ -73,6 +73,7 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -227,6 +228,45 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (M
 	return i, err
 }
 
+const createPasswordUser = `-- name: CreatePasswordUser :one
+INSERT INTO users (display_name, email, password_hash)
+VALUES ($1, $2, $3) RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
+`
+
+type CreatePasswordUserParams struct {
+	DisplayName  string  `json:"display_name"`
+	Email        string  `json:"email"`
+	PasswordHash *string `json:"password_hash"`
+}
+
+func (q *Queries) CreatePasswordUser(ctx context.Context, arg CreatePasswordUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createPasswordUser, arg.DisplayName, arg.Email, arg.PasswordHash)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+		&i.Country,
+		&i.HeightCm,
+		&i.WeightKg,
+		&i.Age,
+		&i.Sex,
+		&i.GoalsPublic,
+		&i.AvatarSetAt,
+		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
+	)
+	return i, err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
 `
@@ -243,7 +283,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (display_name) VALUES ($1) RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+INSERT INTO users (display_name) VALUES ($1) RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, error) {
@@ -269,6 +309,7 @@ func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, err
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -415,6 +456,38 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) 
 	return i, err
 }
 
+const getPasswordUserByEmail = `-- name: GetPasswordUserByEmail :one
+SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash FROM users WHERE lower(email) = lower($1) AND password_hash IS NOT NULL
+`
+
+func (q *Queries) GetPasswordUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getPasswordUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.CreatedAt,
+		&i.GoogleSub,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.City,
+		&i.About,
+		&i.GarminKeyEnc,
+		&i.GarminKeyLast4,
+		&i.GarminKeySetAt,
+		&i.Country,
+		&i.HeightCm,
+		&i.WeightKg,
+		&i.Age,
+		&i.Sex,
+		&i.GoalsPublic,
+		&i.AvatarSetAt,
+		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
+	)
+	return i, err
+}
+
 const getProof = `-- name: GetProof :one
 SELECT p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals g ON g.id = p.goal_id
 WHERE p.goal_id = $1 AND g.owner_id = $2
@@ -484,7 +557,7 @@ func (q *Queries) GetReactable(ctx context.Context, arg GetReactableParams) (uui
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.display_name, u.created_at, u.google_sub, u.email, u.avatar_url, u.city, u.about, u.garmin_key_enc, u.garmin_key_last4, u.garmin_key_set_at, u.country, u.height_cm, u.weight_kg, u.age, u.sex, u.goals_public, u.avatar_set_at, u.garmin_key_rejected_at FROM sessions s JOIN users u ON u.id = s.user_id
+SELECT u.id, u.display_name, u.created_at, u.google_sub, u.email, u.avatar_url, u.city, u.about, u.garmin_key_enc, u.garmin_key_last4, u.garmin_key_set_at, u.country, u.height_cm, u.weight_kg, u.age, u.sex, u.goals_public, u.avatar_set_at, u.garmin_key_rejected_at, u.password_hash FROM sessions s JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
 `
 
@@ -511,12 +584,13 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (User, e
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at FROM users WHERE id = $1
+SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -542,6 +616,7 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -898,7 +973,7 @@ func (q *Queries) ListRating(ctx context.Context) ([]ListRatingRow, error) {
 }
 
 const markAvatarCleared = `-- name: MarkAvatarCleared :one
-UPDATE users SET avatar_set_at = NULL WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+UPDATE users SET avatar_set_at = NULL WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 func (q *Queries) MarkAvatarCleared(ctx context.Context, id uuid.UUID) (User, error) {
@@ -924,12 +999,13 @@ func (q *Queries) MarkAvatarCleared(ctx context.Context, id uuid.UUID) (User, er
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
 
 const markAvatarSet = `-- name: MarkAvatarSet :one
-UPDATE users SET avatar_set_at = now() WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+UPDATE users SET avatar_set_at = now() WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 func (q *Queries) MarkAvatarSet(ctx context.Context, id uuid.UUID) (User, error) {
@@ -955,6 +1031,7 @@ func (q *Queries) MarkAvatarSet(ctx context.Context, id uuid.UUID) (User, error)
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -1023,7 +1100,7 @@ func (q *Queries) SetConversationTitleIfEmpty(ctx context.Context, arg SetConver
 
 const setGarminKey = `-- name: SetGarminKey :one
 UPDATE users SET garmin_key_enc = $2, garmin_key_last4 = $3, garmin_key_set_at = now(), garmin_key_rejected_at = NULL
-WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 type SetGarminKeyParams struct {
@@ -1055,6 +1132,7 @@ func (q *Queries) SetGarminKey(ctx context.Context, arg SetGarminKeyParams) (Use
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -1166,7 +1244,7 @@ UPDATE users SET
     weight_kg    = CASE WHEN $9::bool THEN $10::smallint ELSE weight_kg END,
     age          = CASE WHEN $11::bool THEN $12::smallint ELSE age END
 WHERE id = $13
-RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 type UpdateProfileParams struct {
@@ -1224,6 +1302,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (U
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
@@ -1232,7 +1311,7 @@ const upsertGoogleUser = `-- name: UpsertGoogleUser :one
 INSERT INTO users (google_sub, display_name, email, avatar_url)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
-RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at
+RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash
 `
 
 type UpsertGoogleUserParams struct {
@@ -1272,6 +1351,7 @@ func (q *Queries) UpsertGoogleUser(ctx context.Context, arg UpsertGoogleUserPara
 		&i.GoalsPublic,
 		&i.AvatarSetAt,
 		&i.GarminKeyRejectedAt,
+		&i.PasswordHash,
 	)
 	return i, err
 }
