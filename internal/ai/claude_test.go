@@ -326,3 +326,65 @@ func TestDraftKeepsUpToSixNonEmptySteps(t *testing.T) {
 		t.Fatalf("steps: %q", d.Steps)
 	}
 }
+
+func proposeCall(id string) string {
+	return `{"type":"tool_use","id":"` + id + `","name":"propose_goal","input":{"title":"Read 3 books by Dec 21"}}`
+}
+
+func TestClaudeMarksAProposal(t *testing.T) {
+	c, got := fakeAnthropic(t,
+		message("tool_use", text("**Read 3 books by Dec 21**, 30 points. Shall I create it?"), proposeCall("tu_1")),
+	)
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "I want to read 3 books"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Proposal || len(r.Goals) != 0 || r.Text != "**Read 3 books by Dec 21**, 30 points. Shall I create it?" {
+		t.Fatalf("reply: %+v", r)
+	}
+	tools, _ := json.Marshal((*got)[0]["tools"])
+	if !strings.Contains(string(tools), `"name":"create_goal"`) || !strings.Contains(string(tools), `"name":"propose_goal"`) {
+		t.Fatalf("tools: %s", tools)
+	}
+	// The proposal with its text ends the reply: no second round.
+	if len(*got) != 1 {
+		t.Fatalf("want 1 request, got %d", len(*got))
+	}
+}
+
+func TestClaudeAProposalWithoutTextGoesOnOrIsNone(t *testing.T) {
+	c, got := fakeAnthropic(t,
+		message("tool_use", proposeCall("tu_1")),
+		message("end_turn", text("Shall I create **Read 3 books**?")),
+	)
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "I want to read"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Proposal || len(*got) != 2 || r.Text != "Shall I create **Read 3 books**?" {
+		t.Fatalf("reply %+v after %d requests", r, len(*got))
+	}
+
+	c, _ = fakeAnthropic(t, message("tool_use", proposeCall("tu_1")), message("end_turn"))
+	if r, _ := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "I want to read"}}}); r.Proposal {
+		t.Fatalf("a proposal with no text: %+v", r)
+	}
+	c, _ = fakeAnthropic(t, message("tool_use", proposeCall("tu_1")), message("refusal"))
+	if r, _ := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "I want to read"}}}); r.Proposal {
+		t.Fatalf("a refused proposal: %+v", r)
+	}
+}
+
+func TestClaudeAReplyThatCreatesIsNoProposal(t *testing.T) {
+	c, _ := fakeAnthropic(t,
+		message("tool_use", proposeCall("tu_1"), toolUse("tu_2", `{"title":"Read 3 books","points":30}`)),
+		message("end_turn", text("Created.")),
+	)
+	r, err := c.Reply(context.Background(), Request{History: []Message{{Role: RoleUser, Content: "yes"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Proposal || len(r.Goals) != 1 {
+		t.Fatalf("reply: %+v", r)
+	}
+}

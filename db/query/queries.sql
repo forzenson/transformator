@@ -86,7 +86,7 @@ SELECT * FROM conversations WHERE id = $1 AND owner_id = $2;
 DELETE FROM conversations WHERE id = $1 AND owner_id = $2;
 
 -- name: CreateMessage :one
-INSERT INTO messages (conversation_id, role, content) VALUES ($1, $2, $3) RETURNING *;
+INSERT INTO messages (conversation_id, role, content, proposal) VALUES ($1, $2, $3, $4) RETURNING *;
 
 -- name: ListMessages :many
 SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at;

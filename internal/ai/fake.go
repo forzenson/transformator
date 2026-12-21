@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -55,7 +56,11 @@ func (f Fake) Reply(_ context.Context, req Request) (Reply, error) {
 	if title == "" {
 		return Reply{Text: "What exactly would you like to do?"}, nil
 	}
-	return Reply{Text: proposal + "\"" + title + "\" with these steps: " + strings.Join(fakeSteps, " ") + " Yes or no?"}, nil
+	steps := ""
+	for i, s := range fakeSteps {
+		steps += fmt.Sprintf("\n%d. %s", i+1, s)
+	}
+	return Reply{Text: proposal + "**" + title + "** with these steps:" + steps + "\n\nYes or no?", Proposal: true}, nil
 }
 
 // goalTitle is the goal a message expresses, or "".

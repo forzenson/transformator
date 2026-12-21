@@ -55,7 +55,8 @@ type Achievement = {
   proof: Proof | null         // null for goals finished before proofs
 }
 type Conversation = { id: string; title: string; created_at: string }
-type Message = { id: string; role: 'user' | 'assistant'; content: string; created_at: string }
+// proposal: an assistant message that proposes a goal and asks whether to create it
+type Message = { id: string; role: 'user' | 'assistant'; content: string; proposal: boolean; created_at: string }
 ```
 
 ## Endpoints
@@ -101,12 +102,15 @@ conversation to the AI provider (`internal/ai`), stores its reply and creates
 the goals it proposed, with the category and points it chose.
 With `AI_PROVIDER=claude` the coach (Claude Sonnet 5.5 by default) talks the
 participant into a concrete, measurable, time-bound and realistic achievement,
-proposes it (title, deadline, points, first steps) and asks; only after a yes
+proposes it (title, deadline, points, first steps) and asks, calling the
+`propose_goal` tool so the reply is stored with `proposal: true` (not when the
+same reply created a goal, was refused or has no text); its replies are Markdown (bold, numbered steps,
+bullets). Only after a yes
 does it create it through the `create_goal` tool with a category, 10–100
 points and up to six steps (the description holds the goal itself); an unrealistic request gets a realistic counter-proposal instead. The
 server checks every call (title, points range, date) and tells the model what
 was wrong. With `AI_PROVIDER=fake` (tests, local runs without a key) a message
-like "I want to …", "Goal: …" or "Хочу …" gets a proposal; "yes" (or "ok", "да",
+like "I want to …", "Goal: …" or "Хочу …" gets a proposal (`proposal: true`); "yes" (or "ok", "да",
 "так") to it creates a goal worth 0 points with three steps (it checks nothing;
 tests give it points), "no" drops it; anything else gets a follow-up question.
 

@@ -137,6 +137,10 @@ func TestChatCreatesGoal(t *testing.T) {
 	if n := len(ask["created_goals"].([]any)); n != 0 {
 		t.Fatalf("created %d goals before asking", n)
 	}
+	// The proposal is marked, so the app can offer Yes / No; the question is not.
+	if msgs := ask["messages"].([]any); msgs[0].(map[string]any)["proposal"] != false || msgs[1].(map[string]any)["proposal"] != true {
+		t.Fatalf("proposal flags: %v", msgs)
+	}
 	if n := len(ann.do("POST", path, map[string]string{"content": "no"}, 200)["created_goals"].([]any)); n != 0 {
 		t.Fatalf("a no created %d goals", n)
 	}
@@ -145,6 +149,13 @@ func TestChatCreatesGoal(t *testing.T) {
 	goals := reply["created_goals"].([]any)
 	if len(goals) != 1 {
 		t.Fatalf("want 1 created goal, got %v", reply)
+	}
+	if reply["messages"].([]any)[1].(map[string]any)["proposal"] != false {
+		t.Fatalf("the reply that created the goal is marked a proposal: %v", reply)
+	}
+	stored := ann.do("GET", path, nil, 200)["messages"].([]any)
+	if len(stored) != 8 || stored[1].(map[string]any)["proposal"] != true || stored[3].(map[string]any)["proposal"] != false {
+		t.Fatalf("stored proposal flags: %v", stored)
 	}
 	if n := len(ann.do("GET", "/api/goals", nil, 200)["goals"].([]any)); n != 1 {
 		t.Fatalf("goals after a no and a yes: %d", n)

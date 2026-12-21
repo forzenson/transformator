@@ -106,7 +106,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		return
 	}
 	ctx := r.Context()
-	userMsg, err := s.q.CreateMessage(ctx, db.CreateMessageParams{ConversationID: c.ID, Role: "user", Content: content})
+	userMsg, err := s.q.CreateMessage(ctx, db.CreateMessageParams{ConversationID: c.ID, Role: "user", Content: content, Proposal: false})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -170,7 +170,9 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
-	assistantMsg, err := q.CreateMessage(ctx, db.CreateMessageParams{ConversationID: c.ID, Role: "assistant", Content: reply.Text})
+	assistantMsg, err := q.CreateMessage(ctx, db.CreateMessageParams{
+		ConversationID: c.ID, Role: "assistant", Content: reply.Text, Proposal: reply.Proposal && len(reply.Goals) == 0,
+	})
 	if err != nil {
 		internalError(w, r, err)
 		return
