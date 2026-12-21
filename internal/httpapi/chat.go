@@ -51,14 +51,14 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, u db.User)
 	return c, true
 }
 
-// deleteConversation deletes one of the user's chats with its messages. The
-// goals the coach created in it stay, still marked as from the chat.
+// deleteConversation moves one of the user's chats to Recently deleted, where
+// it can be restored for 30 days.
 func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	n, err := s.q.DeleteConversation(r.Context(), db.DeleteConversationParams{ID: id, OwnerID: u.ID})
+	n, err := s.q.TrashConversation(r.Context(), db.TrashConversationParams{ID: id, OwnerID: u.ID})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -68,6 +68,75 @@ func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request, u db
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) listDeletedConversations(w http.ResponseWriter, r *http.Request, u db.User) {
+	cs, err := s.q.ListDeletedConversations(r.Context(), u.ID)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	out := make([]Conversation, 0, len(cs))
+	for _, c := range cs {
+		out = append(out, toConversation(c))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"conversations": out})
+}
+
+// restoreConversation brings a chat back from Recently deleted.
+func (s *Server) restoreConversation(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	c, err := s.q.RestoreConversation(r.Context(), db.RestoreConversationParams{ID: id, OwnerID: u.ID})
+	if isNotFound(err) {
+		writeError(w, http.StatusNotFound, "not_found", "no such chat in Recently deleted")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toConversation(c))
+}
+
+// deleteConversationForever deletes a chat in Recently deleted with its
+// messages. The goals the coach created in it stay, still marked as from the chat.
+func (s *Server) deleteConversationForever(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	n, err := s.q.DeleteConversationForever(r.Context(), db.DeleteConversationForeverParams{ID: id, OwnerID: u.ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		writeError(w, http.StatusNotFound, "not_found", "no such chat in Recently deleted")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PurgeDeletedConversations deletes, every hour until ctx ends, the chats
+// that have been in Recently deleted for 30 days.
+func PurgeDeletedConversations(ctx context.Context, q *db.Queries) {
+	for {
+		if n, err := q.PurgeDeletedConversations(ctx); err != nil {
+			if ctx.Err() == nil {
+				slog.Error("purge deleted chats", "err", err)
+			}
+		} else if n > 0 {
+			slog.Info("purged deleted chats", "count", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
 }
 
 func (s *Server) listMessages(w http.ResponseWriter, r *http.Request, u db.User) {

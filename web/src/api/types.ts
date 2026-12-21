@@ -88,7 +88,8 @@ export type Reactions = { up: number; poop: number; mine: ReactionKind | '' }
 
 export type ParticipantCard = { participant: Participant; achievements: Achievement[] }
 
-export type Conversation = { id: string; title: string; created_at: string }
+/** deleted_at: set while the chat is in Recently deleted. */
+export type Conversation = { id: string; title: string; created_at: string; deleted_at?: string }
 
 export type Message = {
   id: string

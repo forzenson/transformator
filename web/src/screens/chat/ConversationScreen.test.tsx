@@ -119,7 +119,7 @@ it('clears the composer at once, shows the message and the typing state, and off
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   expect(screen.getByLabelText('Message')).toHaveValue('')
   expect(screen.getByText('Hello coach')).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Coach is typing…')
+  expect(screen.getByText('Coach is typing…')).toBeInTheDocument()
   vi.stubGlobal('fetch', realFetch)
   await act(async () => release())
 

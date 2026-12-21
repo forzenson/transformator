@@ -138,7 +138,7 @@ func (q *Queries) CountReactions(ctx context.Context, arg CountReactionsParams) 
 }
 
 const createConversation = `-- name: CreateConversation :one
-INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING id, owner_id, title, created_at
+INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING id, owner_id, title, created_at, deleted_at
 `
 
 type CreateConversationParams struct {
@@ -154,6 +154,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 		&i.OwnerID,
 		&i.Title,
 		&i.CreatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -330,18 +331,19 @@ func (q *Queries) DeleteAvatar(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
-const deleteConversation = `-- name: DeleteConversation :execrows
-DELETE FROM conversations WHERE id = $1 AND owner_id = $2
+const deleteConversationForever = `-- name: DeleteConversationForever :execrows
+DELETE FROM conversations WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL
 `
 
-type DeleteConversationParams struct {
+type DeleteConversationForeverParams struct {
 	ID      uuid.UUID `json:"id"`
 	OwnerID uuid.UUID `json:"owner_id"`
 }
 
-// Deletes a chat and its messages; goals created from it stay.
-func (q *Queries) DeleteConversation(ctx context.Context, arg DeleteConversationParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteConversation, arg.ID, arg.OwnerID)
+// Deletes a chat in Recently deleted, with its messages, for good; goals
+// created from it stay.
+func (q *Queries) DeleteConversationForever(ctx context.Context, arg DeleteConversationForeverParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteConversationForever, arg.ID, arg.OwnerID)
 	if err != nil {
 		return 0, err
 	}
@@ -412,7 +414,7 @@ func (q *Queries) GetAvatar(ctx context.Context, userID uuid.UUID) (GetAvatarRow
 }
 
 const getConversation = `-- name: GetConversation :one
-SELECT id, owner_id, title, created_at FROM conversations WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, title, created_at, deleted_at FROM conversations WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
 `
 
 type GetConversationParams struct {
@@ -420,6 +422,7 @@ type GetConversationParams struct {
 	OwnerID uuid.UUID `json:"owner_id"`
 }
 
+// A chat in Recently deleted is not found here: it takes no messages.
 func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams) (Conversation, error) {
 	row := q.db.QueryRow(ctx, getConversation, arg.ID, arg.OwnerID)
 	var i Conversation
@@ -428,6 +431,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.OwnerID,
 		&i.Title,
 		&i.CreatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -745,7 +749,7 @@ func (q *Queries) ListCategories(ctx context.Context, ownerID uuid.UUID) ([]stri
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, owner_id, title, created_at FROM conversations WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100
+SELECT id, owner_id, title, created_at, deleted_at FROM conversations WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100
 `
 
 func (q *Queries) ListConversations(ctx context.Context, ownerID uuid.UUID) ([]Conversation, error) {
@@ -762,6 +766,39 @@ func (q *Queries) ListConversations(ctx context.Context, ownerID uuid.UUID) ([]C
 			&i.OwnerID,
 			&i.Title,
 			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletedConversations = `-- name: ListDeletedConversations :many
+SELECT id, owner_id, title, created_at, deleted_at FROM conversations
+WHERE owner_id = $1 AND deleted_at > now() - interval '30 days'
+ORDER BY deleted_at DESC LIMIT 100
+`
+
+func (q *Queries) ListDeletedConversations(ctx context.Context, ownerID uuid.UUID) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, listDeletedConversations, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Conversation
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Title,
+			&i.CreatedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1060,6 +1097,19 @@ func (q *Queries) MarkGarminKeyRejected(ctx context.Context, arg MarkGarminKeyRe
 	return err
 }
 
+const purgeDeletedConversations = `-- name: PurgeDeletedConversations :execrows
+DELETE FROM conversations WHERE deleted_at <= now() - interval '30 days'
+`
+
+// Chats in Recently deleted for 30 days go for good, with their messages.
+func (q *Queries) PurgeDeletedConversations(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedConversations)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const putAvatar = `-- name: PutAvatar :exec
 INSERT INTO avatars (user_id, content_type, data) VALUES ($1, $2, $3)
 ON CONFLICT (user_id) DO UPDATE SET content_type = EXCLUDED.content_type, data = EXCLUDED.data
@@ -1090,6 +1140,30 @@ type PutReactionParams struct {
 func (q *Queries) PutReaction(ctx context.Context, arg PutReactionParams) error {
 	_, err := q.db.Exec(ctx, putReaction, arg.GoalID, arg.UserID, arg.Kind)
 	return err
+}
+
+const restoreConversation = `-- name: RestoreConversation :one
+UPDATE conversations SET deleted_at = NULL
+WHERE id = $1 AND owner_id = $2 AND deleted_at > now() - interval '30 days'
+RETURNING id, owner_id, title, created_at, deleted_at
+`
+
+type RestoreConversationParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+func (q *Queries) RestoreConversation(ctx context.Context, arg RestoreConversationParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, restoreConversation, arg.ID, arg.OwnerID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Title,
+		&i.CreatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
 }
 
 const setConversationTitleIfEmpty = `-- name: SetConversationTitleIfEmpty :exec
@@ -1176,6 +1250,24 @@ func (q *Queries) TranslateGoal(ctx context.Context, arg TranslateGoalParams) (i
 		arg.OldDescription,
 		arg.OldCategory,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const trashConversation = `-- name: TrashConversation :execrows
+UPDATE conversations SET deleted_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
+`
+
+type TrashConversationParams struct {
+	ID      uuid.UUID `json:"id"`
+	OwnerID uuid.UUID `json:"owner_id"`
+}
+
+// Moves a chat to Recently deleted.
+func (q *Queries) TrashConversation(ctx context.Context, arg TrashConversationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashConversation, arg.ID, arg.OwnerID)
 	if err != nil {
 		return 0, err
 	}

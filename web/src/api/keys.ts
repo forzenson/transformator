@@ -6,6 +6,7 @@ export const keys = {
   garminActivity: ['garmin-activity'] as const,
   config: ['config'] as const,
   conversations: ['conversations'] as const,
+  deletedConversations: ['deleted-conversations'] as const,
   messages: (conversationId: string) => ['conversations', conversationId, 'messages'] as const,
   /** Client-only: goals the assistant created, by assistant message id. */
   createdGoals: (conversationId: string) => ['conversations', conversationId, 'created-goals'] as const,

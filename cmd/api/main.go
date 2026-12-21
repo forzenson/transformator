@@ -73,6 +73,8 @@ func run() error {
 		}
 	}
 
+	go httpapi.PurgeDeletedConversations(ctx, db.New(pool))
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           httpapi.New(cfg, pool, provider).Handler(),

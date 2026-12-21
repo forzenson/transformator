@@ -89,6 +89,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/conversations", auth(s.listConversations))
 	mux.Handle("POST /api/conversations", auth(s.createConversation))
 	mux.Handle("DELETE /api/conversations/{id}", auth(s.deleteConversation))
+	mux.Handle("GET /api/conversations/deleted", auth(s.listDeletedConversations))
+	mux.Handle("POST /api/conversations/{id}/restore", auth(s.restoreConversation))
+	mux.Handle("DELETE /api/conversations/{id}/forever", auth(s.deleteConversationForever))
 	mux.Handle("GET /api/conversations/{id}/messages", auth(s.listMessages))
 	mux.Handle("POST /api/conversations/{id}/messages", auth(s.postMessage))
 

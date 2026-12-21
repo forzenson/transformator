@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
 
 type Tab = { to: string; label: string; icon: string; /** Other path prefixes that light this tab. */ also?: string }
@@ -21,6 +22,7 @@ export function AppShell() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
+      <Toaster />
       <nav aria-label="Main" className="grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
         {tabs.map((t) => (
           <NavLink
