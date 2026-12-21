@@ -60,7 +60,8 @@ type Goal struct {
 	Points      int32      `json:"points"`
 	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
-	Steps       []string   `json:"steps"` // the coach's first steps, in order
+	Steps       []string   `json:"steps"`      // the goal's steps, in order
+	StepsDone   []bool     `json:"steps_done"` // ticked steps, one entry per step
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	Proof       *Proof     `json:"proof,omitempty"` // GET /api/goals/{id} of a done goal
@@ -144,6 +145,8 @@ func toGoal(g db.Goal) Goal {
 	if out.Steps == nil {
 		out.Steps = []string{}
 	}
+	out.StepsDone = make([]bool, len(out.Steps))
+	copy(out.StepsDone, g.StepsDone)
 	if g.TargetDate != nil {
 		d := g.TargetDate.Format(dateLayout)
 		out.TargetDate = &d

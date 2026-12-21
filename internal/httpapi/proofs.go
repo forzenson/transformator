@@ -68,7 +68,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	q := s.q.WithTx(tx)
 	g, err := q.CompleteGoal(r.Context(), db.CompleteGoalParams{ID: id, OwnerID: u.ID})
 	if isNotFound(err) {
-		s.notActive(w, r, id, u)
+		s.notActive(w, r, id, u, false)
 		return
 	}
 	if err != nil {
@@ -107,7 +107,7 @@ func (s *Server) abandonGoal(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	g, err := s.q.AbandonGoal(r.Context(), db.AbandonGoalParams{ID: id, OwnerID: u.ID})
 	if isNotFound(err) {
-		s.notActive(w, r, id, u)
+		s.notActive(w, r, id, u, false)
 		return
 	}
 	if err != nil {

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -171,6 +172,17 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 				}
 				p.SetTargetDate = true
 			}
+		case "steps":
+			// null leaves the steps as they are, like the other fields.
+			if err = json.Unmarshal(val, &p.Steps); err == nil && p.Steps != nil {
+				var ok bool
+				if p.Steps, ok = cleanSteps(p.Steps); !ok {
+					writeError(w, http.StatusBadRequest, "invalid", fmt.Sprintf("steps: at most %d, each 1–%d characters", maxSteps, maxStepLen))
+					return
+				}
+			}
+		case "steps_done":
+			err = json.Unmarshal(val, &p.StepsDone)
 		case "category":
 			err = json.Unmarshal(val, &p.Category)
 			if err == nil && p.Category != nil {
@@ -190,9 +202,13 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 			return
 		}
 	}
+	if p.StepsDone != nil && p.Steps != nil && len(p.StepsDone) != len(p.Steps) {
+		writeError(w, http.StatusBadRequest, "invalid", "steps_done needs one entry per step")
+		return
+	}
 	g, err := s.q.UpdateGoal(r.Context(), p)
 	if isNotFound(err) {
-		s.notActive(w, r, id, u)
+		s.notActive(w, r, id, u, p.StepsDone != nil)
 		return
 	}
 	if err != nil {
@@ -202,15 +218,18 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	writeJSON(w, http.StatusOK, toGoal(g))
 }
 
-// notActive answers a change to a goal that is not the user's (404) or no
-// longer active (409: done and abandoned goals stay as they are).
-func (s *Server) notActive(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User) {
-	_, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, OwnerID: u.ID})
+// notActive answers a change to a goal that is not the user's (404), whose
+// ticks no longer match its steps (409 steps_changed) or that is no longer
+// active (409: done and abandoned goals stay as they are).
+func (s *Server) notActive(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, ticks bool) {
+	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, OwnerID: u.ID})
 	switch {
 	case isNotFound(err):
 		writeError(w, http.StatusNotFound, "not_found", "no such goal")
 	case err != nil:
 		internalError(w, r, err)
+	case ticks && g.Status == "active":
+		writeError(w, http.StatusConflict, "steps_changed", "the steps changed meanwhile: reload the goal")
 	default:
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
 	}
@@ -231,4 +250,41 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+const (
+	maxSteps   = 10
+	maxStepLen = 300
+)
+
+// cleanSteps trims each step and checks the limits.
+func cleanSteps(steps []string) ([]string, bool) {
+	if len(steps) > maxSteps {
+		return nil, false
+	}
+	out := make([]string, len(steps))
+	for i, st := range steps {
+		t := strings.TrimSpace(st)
+		if t == "" || len([]rune(t)) > maxStepLen {
+			return nil, false
+		}
+		out[i] = t
+	}
+	return out, true
+}
+
+// coachSteps fits the coach's steps to the limits a participant edits them
+// under: trimmed, empty ones dropped, each cut to maxStepLen, at most maxSteps.
+func coachSteps(steps []string) []string {
+	out := []string{}
+	for _, st := range steps {
+		t := strings.TrimSpace(st)
+		if rs := []rune(t); len(rs) > maxStepLen {
+			t = strings.TrimSpace(string(rs[:maxStepLen]))
+		}
+		if t != "" && len(out) < maxSteps {
+			out = append(out, t)
+		}
+	}
+	return out
 }

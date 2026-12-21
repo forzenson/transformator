@@ -99,11 +99,15 @@ target date, category with suggestions); goals added by hand earn no points.
 ## Goal — `/goals/:goalId`
 
 `screens/goals/GoalDetailScreen.tsx`. A points note (worth / earned / none).
-An active goal has Mark as done (opens `CompleteGoalSheet`: proof text required,
-photo optional, resized to 1280 px JPEG) and Abandon (confirm), and the
-title / description / target date / category form. A done or abandoned goal is
-read only and shows its proof (`components/ProofView.tsx`). The coach's first
-steps show under the header as Step 1, Step 2, … (`components/GoalSteps.tsx`).
+An active goal has its steps (edit the text, add up to 10, remove; a checkbox
+each and a progress bar), the title / description / target date / category
+form and Save changes, the main button: it sends only what changed (asking first
+only when points would drop; steps never drop them) and goes back to My Goals,
+or just goes back when nothing changed. A tick on steps whose text is not being
+edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). A failed tick puts back the ticks the server last took, or its steps if they changed elsewhere. Mark as done (opens `CompleteGoalSheet`: proof text
+required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
+secondary, below. A done or abandoned goal is read only: its steps with their
+ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
 Delete (confirm).
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,

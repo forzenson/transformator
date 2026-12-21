@@ -47,8 +47,10 @@ export type Goal = {
   completed_at: string | null
   /** Created by the assistant. */
   from_chat: boolean
-  /** The coach's first steps, in order; empty for a goal added by hand. */
+  /** The goal's steps, in order; the coach's first steps to start with. */
   steps: string[]
+  /** Which steps are ticked, one entry per step. */
+  steps_done: boolean[]
   created_at: string
   updated_at: string
   /** On GET /api/goals/{id} of a done goal. */
@@ -114,7 +116,9 @@ export type CreateGoalInput = {
 }
 
 /** A missing key leaves the field alone; `null` clears target_date. */
-export type UpdateGoalInput = Partial<Pick<Goal, 'title' | 'description' | 'target_date' | 'category'>>
+export type UpdateGoalInput = Partial<
+  Pick<Goal, 'title' | 'description' | 'target_date' | 'category' | 'steps' | 'steps_done'>
+>
 
 /** What the coach gets from Garmin: plain fields of each record, as Garmin names them. */
 export type GarminSnapshot = {

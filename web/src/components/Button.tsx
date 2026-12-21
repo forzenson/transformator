@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
@@ -10,7 +10,7 @@ const variants: Record<Variant, string> = {
   ghost: 'text-brand hover:bg-brand/10',
 }
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+type Props = ComponentProps<'button'> & {
   variant?: Variant
   block?: boolean
   loading?: boolean
@@ -38,7 +38,9 @@ export function Button({
       )}
       {...rest}
     >
-      {loading ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : null}
+      {loading ? (
+        <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+      ) : null}
       {children}
     </button>
   )

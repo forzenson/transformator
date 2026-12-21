@@ -15,7 +15,7 @@ import (
 const abandonGoal = `-- name: AbandonGoal :one
 UPDATE goals SET status = 'abandoned', updated_at = now()
 WHERE id = $1 AND owner_id = $2 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done
 `
 
 type AbandonGoalParams struct {
@@ -41,6 +41,7 @@ func (q *Queries) AbandonGoal(ctx context.Context, arg AbandonGoalParams) (Goal,
 		&i.CompletedAt,
 		&i.FromChat,
 		&i.Steps,
+		&i.StepsDone,
 	)
 	return i, err
 }
@@ -81,7 +82,7 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 const completeGoal = `-- name: CompleteGoal :one
 UPDATE goals SET status = 'done', completed_at = now(), updated_at = now()
 WHERE id = $1 AND owner_id = $2 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done
 `
 
 type CompleteGoalParams struct {
@@ -108,6 +109,7 @@ func (q *Queries) CompleteGoal(ctx context.Context, arg CompleteGoalParams) (Goa
 		&i.CompletedAt,
 		&i.FromChat,
 		&i.Steps,
+		&i.StepsDone,
 	)
 	return i, err
 }
@@ -161,7 +163,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 
 const createGoal = `-- name: CreateGoal :one
 INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce($8::text[], '{}')) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce($8::text[], '{}')) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done
 `
 
 type CreateGoalParams struct {
@@ -202,6 +204,7 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.CompletedAt,
 		&i.FromChat,
 		&i.Steps,
+		&i.StepsDone,
 	)
 	return i, err
 }
@@ -437,7 +440,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 }
 
 const getGoal = `-- name: GetGoal :one
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps FROM goals WHERE id = $1 AND owner_id = $2
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done FROM goals WHERE id = $1 AND owner_id = $2
 `
 
 type GetGoalParams struct {
@@ -463,6 +466,7 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) 
 		&i.CompletedAt,
 		&i.FromChat,
 		&i.Steps,
+		&i.StepsDone,
 	)
 	return i, err
 }
@@ -811,7 +815,7 @@ func (q *Queries) ListDeletedConversations(ctx context.Context, ownerID uuid.UUI
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps FROM goals
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done FROM goals
 WHERE owner_id = $1
   AND ($2::text IS NULL OR lower(category) = lower($2))
 ORDER BY created_at DESC
@@ -846,6 +850,7 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]Goal, e
 			&i.CompletedAt,
 			&i.FromChat,
 			&i.Steps,
+			&i.StepsDone,
 		); err != nil {
 			return nil, err
 		}
@@ -1285,9 +1290,13 @@ UPDATE goals SET
     description  = coalesce($2, description),
     category     = coalesce($5, category),
     target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
+    steps        = coalesce($6::text[], steps),
+    steps_done   = coalesce($7::boolean[], CASE WHEN $6::text[] IS NULL THEN steps_done ELSE '{}' END),
     updated_at   = now()
-WHERE id = $6 AND owner_id = $7 AND status = 'active'
-RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps
+WHERE id = $8 AND owner_id = $9 AND status = 'active'
+  AND ($7::boolean[] IS NULL OR
+       cardinality($7::boolean[]) = cardinality(coalesce($6::text[], steps)))
+RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done
 `
 
 type UpdateGoalParams struct {
@@ -1296,12 +1305,16 @@ type UpdateGoalParams struct {
 	SetTargetDate bool       `json:"set_target_date"`
 	TargetDate    *time.Time `json:"target_date"`
 	Category      *string    `json:"category"`
+	Steps         []string   `json:"steps"`
+	StepsDone     []bool     `json:"steps_done"`
 	ID            uuid.UUID  `json:"id"`
 	OwnerID       uuid.UUID  `json:"owner_id"`
 }
 
 // Changing what a scored goal asks for (title, description, deadline) drops
-// its points: they were given for the goal as the coach checked it.
+// its points: they were given for the goal as the coach checked it. Steps are
+// the plan, not the goal: changing or ticking them keeps the points. New ticks
+// must match the number of steps the goal ends up with.
 func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, updateGoal,
 		arg.Title,
@@ -1309,6 +1322,8 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		arg.SetTargetDate,
 		arg.TargetDate,
 		arg.Category,
+		arg.Steps,
+		arg.StepsDone,
 		arg.ID,
 		arg.OwnerID,
 	)
@@ -1328,6 +1343,7 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		&i.CompletedAt,
 		&i.FromChat,
 		&i.Steps,
+		&i.StepsDone,
 	)
 	return i, err
 }
