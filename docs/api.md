@@ -35,7 +35,8 @@ type Goal = {
   points: number              // 0–100, set by the assistant; 0 for goals added by hand
   completed_at: string | null // set when the goal is done
   from_chat: boolean          // created by the assistant
-  steps: string[]             // the coach's first steps, in order; [] for a goal added by hand
+  steps: string[]             // the goal's steps, in order (the coach's first steps to start with)
+  steps_done: boolean[]       // ticked steps, one entry per step
   created_at: string; updated_at: string
   proof?: Proof               // GET /api/goals/{id} of a done goal
 }
@@ -87,7 +88,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
-| PATCH | `/api/goals/{id}` | any of `title, description, target_date, category` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0; `status` is refused (400); 409 `not_active` for a done or abandoned goal |
+| PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date`; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters, new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `status` is refused (400); 409 `not_active` for a done or abandoned goal |
 | POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo |
 | POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points |
 | GET | `/api/goals/{id}/proof/photo` | | the photo; for its owner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |

@@ -133,7 +133,9 @@ SELECT category FROM (
 SELECT * FROM goals WHERE id = $1 AND owner_id = $2;
 
 -- Changing what a scored goal asks for (title, description, deadline) drops
--- its points: they were given for the goal as the coach checked it.
+-- its points: they were given for the goal as the coach checked it. Steps are
+-- the plan, not the goal: changing or ticking them keeps the points. New ticks
+-- must match the number of steps the goal ends up with.
 -- name: UpdateGoal :one
 UPDATE goals SET
     points       = CASE WHEN
@@ -145,8 +147,12 @@ UPDATE goals SET
     description  = coalesce(sqlc.narg(description), description),
     category     = coalesce(sqlc.narg(category), category),
     target_date  = CASE WHEN sqlc.arg(set_target_date)::bool THEN sqlc.narg(target_date)::date ELSE target_date END,
+    steps        = coalesce(sqlc.narg(steps)::text[], steps),
+    steps_done   = coalesce(sqlc.narg(steps_done)::boolean[], CASE WHEN sqlc.narg(steps)::text[] IS NULL THEN steps_done ELSE '{}' END),
     updated_at   = now()
 WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id) AND status = 'active'
+  AND (sqlc.narg(steps_done)::boolean[] IS NULL OR
+       cardinality(sqlc.narg(steps_done)::boolean[]) = cardinality(coalesce(sqlc.narg(steps)::text[], steps)))
 RETURNING *;
 
 -- Statuses move one way: active to done or to abandoned, and then stay.

@@ -64,17 +64,99 @@ it('abandons a goal after asking', async () => {
   expect(screen.queryByRole('button', { name: 'Mark as done' })).not.toBeInTheDocument()
 })
 
-it('shows the coach’s first steps apart from the description', async () => {
-  const g = goalFixture({ description: 'Get fit for summer.', steps: ['Buy shoes.', 'Run 2 km on Monday.'] })
+it('shows a finished goal’s steps with their ticks', async () => {
+  const g = goalFixture({
+    status: 'done',
+    completed_at: '2026-12-17T10:00:00Z',
+    description: 'Get fit for summer.',
+    steps: ['Buy shoes.', 'Run 2 km on Monday.'],
+    steps_done: [true, false],
+  })
   mockFetch({
     'GET /api/goals/g1': { body: g },
     'GET /api/goals': { body: { goals: [g] } },
     'GET /api/categories': { body: { categories: [] } },
   })
   renderApp('/goals/g1', { token: 't' })
-  const steps = await screen.findByRole('list', { name: 'First steps' })
+  const steps = await screen.findByRole('list', { name: 'Steps' })
   expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-    'Step 1. Buy shoes.',
-    'Step 2. Run 2 km on Monday.',
+    '☑ Step 1. Buy shoes.',
+    '☐ Step 2. Run 2 km on Monday.',
   ])
+  expect(screen.getByRole('progressbar', { name: 'Steps done' })).toHaveAttribute('aria-valuenow', '1')
+  expect(screen.queryByLabelText('Step 1')).not.toBeInTheDocument()
+})
+
+it('ticks a step at once and keeps the rest of the form', async () => {
+  let g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [false, false], points: 30 })
+  const patches: unknown[] = []
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': (raw) => {
+      const body = raw as Record<string, unknown>
+      patches.push(body)
+      g = { ...g, ...body, updated_at: new Date().toISOString() }
+      return { body: g }
+    },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  const title = await screen.findByLabelText('Title')
+  await userEvent.type(title, ' fast')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Step 1 done' }))
+  await vi.waitFor(() => expect(patches).toEqual([{ steps_done: [true, false] }]))
+  expect(screen.getByRole('progressbar', { name: 'Steps done' })).toHaveAttribute('aria-valuenow', '1')
+  expect(screen.getByLabelText('Title')).toHaveValue(g.title + ' fast')
+})
+
+it('edits, adds and removes steps, saved with Save, without asking about points', async () => {
+  let g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [true, false], points: 30 })
+  const patches: Record<string, unknown>[] = []
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': (raw) => {
+      const body = raw as Record<string, unknown>
+      patches.push(body)
+      g = { ...g, ...body }
+      return { body: g }
+    },
+  })
+  const confirm = vi.spyOn(window, 'confirm')
+  renderApp('/goals/g1', { token: 't' })
+  const second = await screen.findByLabelText('Step 2')
+  await userEvent.clear(second)
+  await userEvent.type(second, 'Run 5 km.')
+  // A tick while the texts are being edited waits for Save.
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Step 2 done' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }))
+  await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
+  await userEvent.type(screen.getByLabelText('Step 2'), '  Run 10 km.  ')
+  await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
+  expect(patches).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  expect(patches).toHaveLength(1)
+  expect(patches[0]).toMatchObject({ steps: ['Run 5 km.', 'Run 10 km.'], steps_done: [true, false] })
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+it('makes Save the main button: with nothing changed it goes back to My Goals', async () => {
+  const g = goalFixture()
+  const fetch = mockFetch({
+    'GET /api/goals/g1': { body: g },
+    'GET /api/goals': { body: { goals: [g] } },
+    'GET /api/categories': { body: { categories: [] } },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  const save = await screen.findByRole('button', { name: 'Save changes' })
+  expect(save).toBeEnabled()
+  expect(save.className).toContain('bg-brand')
+  expect(screen.getByRole('button', { name: 'Mark as done' }).className).not.toContain('bg-brand')
+  await userEvent.click(save)
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
 })
