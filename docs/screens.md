@@ -83,13 +83,14 @@ always stay.
   would need e.g. `created_goal_ids` on assistant messages. Also: streaming
   replies, rename a conversation (no API yet).
 
-## Goals — `/goals?status=active|done|abandoned|all&category=`
+## Goals — `/goals?status=active|done|abandoned|all&points=with|without&category=`
 
 `screens/goals/GoalsScreen.tsx`, titled My Goals. Status chips (Active by default),
-a divider, then category chips: the standard set (`lib/categories.ts`: Sport,
+a divider, points chips (Any points / With points / Without points), a divider,
+then category chips: the standard set (`lib/categories.ts`: Sport,
 Health, Mind, Learning, Career, Finance, Household) and the user's
-other categories; both filters are in the URL. Goal cards
-show points and category. Add goal opens `AddGoalSheet` (title, description,
+other categories; all filters are in the URL. Goal cards
+show points, category and ticked steps (2/5 steps). Add goal opens `AddGoalSheet` (title, description,
 target date, category with suggestions); goals added by hand earn no points.
 
 - API: `GET /api/goals` (`useGoals`, filtered on the client),
@@ -121,8 +122,10 @@ Delete (confirm).
 
 `screens/rating/RatingScreen.tsx`: every participant with a scored goal, ranked by the
 points of their done goals (medals for the top three, ties share a place, the
-signed-in user highlighted). `screens/rating/ParticipantScreen.tsx`: a
-participant's card with place, points and the number of goals in progress,
+signed-in user highlighted), each with a rank badge. Ranks come from points
+(`lib/rank.ts`: 0–99 Newbie, 100–199 Cool Guy, 200–299 Pro, 300+ Expert;
+`components/Rank.tsx`). `screens/rating/ParticipantScreen.tsx`: a
+participant's card with the rank and a bar to the next one, place, points and the number of goals in progress,
 then an In progress section (scored goals not yet done, ⏳) and the
 achievements (🏅, with proof; the photo loads on a tap). Both are hidden from
 others when the participant made their goals private. Each goal has 👍 big up
@@ -155,7 +158,11 @@ summary of the activities and steps the coach gets, `GarminActivity`) or an
 alert that Garmin refused the key; Sign out, app version (from
 `web/package.json`). The coach reads the filled-in profile and the Garmin data.
 
-- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
+Under the photo: my points and rank with a bar to the next rank (from
+`GET /api/rating`; not in it yet means 0 points, Newbie).
+
+- API: `GET /api/rating` (`useRating`, for my rank).
+  Also: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
   `GET /api/me/garmin/activity` (`hooks/auth.ts`).
 - TODO: delete account.
 

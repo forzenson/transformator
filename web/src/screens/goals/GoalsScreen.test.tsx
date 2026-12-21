@@ -52,3 +52,53 @@ it('names the tabs Coach, My Goals, Rating and Profile', async () => {
     expect.stringContaining('Profile'),
   ])
 })
+
+it('filters goals with and without points, and shows step progress on cards', async () => {
+  mockFetch({
+    'GET /api/goals': {
+      body: {
+        goals: [
+          goal({ id: 'g1', title: 'Run 10k', points: 40, steps: ['a', 'b', 'c'], steps_done: [true, false, true] }),
+          goal({ id: 'g2', title: 'Tidy the garage', points: 0 }),
+        ],
+      },
+    },
+    'GET /api/categories': { body: { categories: [] } },
+  })
+  renderApp('/goals', { token: 't' })
+  const pts = await screen.findByRole('group', { name: 'Filter by points' })
+  expect(await screen.findByText('2/3 steps')).toBeInTheDocument()
+  expect(screen.getByText('Tidy the garage')).toBeInTheDocument()
+
+  await userEvent.click(within(pts).getByRole('button', { name: 'With points' }))
+  expect(screen.getByText('Run 10k')).toBeInTheDocument()
+  expect(screen.queryByText('Tidy the garage')).not.toBeInTheDocument()
+
+  await userEvent.click(within(pts).getByRole('button', { name: 'Without points' }))
+  expect(screen.getByText('Tidy the garage')).toBeInTheDocument()
+  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
+})
+
+it('keeps the points filter in the URL with the other filters', async () => {
+  mockFetch({
+    'GET /api/goals': {
+      body: {
+        goals: [
+          goal({ id: 'g1', title: 'Run 10k', points: 40, category: 'Sport' }),
+          goal({ id: 'g2', title: 'Stretch', points: 0, category: 'Sport' }),
+          goal({ id: 'g3', title: 'Old walk', points: 0, category: 'Sport', status: 'done' }),
+        ],
+      },
+    },
+    'GET /api/categories': { body: { categories: ['Sport'] } },
+  })
+  renderApp('/goals?points=without&category=Sport', { token: 't' })
+  expect(await screen.findByText('Stretch')).toBeInTheDocument()
+  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
+  await userEvent.click(
+    within(screen.getByRole('group', { name: 'Filter by status' })).getByRole('button', { name: 'All' }),
+  )
+  expect(screen.getByText('Old walk')).toBeInTheDocument()
+  expect(screen.getByText('Stretch')).toBeInTheDocument()
+  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
+})

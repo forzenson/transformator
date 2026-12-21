@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { RankBadge } from '../../components/Rank'
 import { useMe } from '../../api/hooks/auth'
 import { useRating } from '../../api/hooks/rating'
 import type { Participant } from '../../api/types'
@@ -24,9 +25,7 @@ export function RatingScreen() {
         ) : rating.isError ? (
           <ErrorState error={rating.error} onRetry={() => rating.refetch()} />
         ) : rating.data.length === 0 ? (
-          <EmptyState title="No one is rated yet">
-            Set a goal with the Coach and finish it to earn points.
-          </EmptyState>
+          <EmptyState title="No one is rated yet">Set a goal with the Coach and finish it to earn points.</EmptyState>
         ) : (
           <ol className="flex flex-col gap-3">
             {rating.data.map((p) => (
@@ -50,8 +49,9 @@ function ParticipantRow({ participant: p, isMe }: { participant: Participant; is
         isMe ? 'ring-brand' : 'ring-slate-200',
       )}
     >
-      <span className="w-8 text-center text-lg font-semibold text-slate-500" aria-label={`Place ${p.rank}`}>
-        {medals[p.rank] ?? p.rank}
+      <span className="w-8 text-center text-lg font-semibold text-slate-500">
+        <span className="sr-only">Place {p.rank}</span>
+        <span aria-hidden="true">{medals[p.rank] ?? p.rank}</span>
       </span>
       <Avatar name={p.display_name} url={p.avatar_url} />
       <div className="min-w-0 flex-1">
@@ -59,6 +59,7 @@ function ParticipantRow({ participant: p, isMe }: { participant: Participant; is
           {p.display_name}
           {isMe ? <span className="ml-1 text-xs font-normal text-brand">(you)</span> : null}
         </p>
+        <RankBadge points={p.points} className="mt-0.5" />
         <p className="text-xs text-slate-500">
           {plural(p.completed, 'achievement')} · {p.active} in progress
         </p>

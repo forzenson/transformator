@@ -20,6 +20,14 @@ const filters: { value: Filter; label: string }[] = [
 
 const isFilter = (v: string | null): v is Filter => filters.some((f) => f.value === v)
 
+type PointsFilter = 'any' | 'with' | 'without'
+const pointsFilters: { value: PointsFilter; label: string }[] = [
+  { value: 'any', label: 'Any points' },
+  { value: 'with', label: 'With points' },
+  { value: 'without', label: 'Without points' },
+]
+const isPointsFilter = (v: string | null): v is PointsFilter => pointsFilters.some((f) => f.value === v)
+
 export function GoalsScreen() {
   const goals = useGoals()
   const categories = useCategories()
@@ -29,17 +37,23 @@ export function GoalsScreen() {
   const raw = params.get('status')
   const filter: Filter = isFilter(raw) ? raw : 'active'
   const category = params.get('category') ?? ''
+  const rawPoints = params.get('points')
+  const points: PointsFilter = isPointsFilter(rawPoints) ? rawPoints : 'any'
   const shown =
     goals.data?.filter(
       (g) =>
         (filter === 'all' || g.status === filter) &&
-        (!category || g.category.toLowerCase() === category.toLowerCase()),
+        (!category || g.category.toLowerCase() === category.toLowerCase()) &&
+        (points === 'any' || (points === 'with') === g.points > 0),
     ) ?? []
 
-  function setFilters(next: { status?: Filter; category?: string }) {
-    const status = next.status ?? filter
+  function setFilters(next: { status?: Filter; category?: string; points?: PointsFilter }) {
+    const p: Record<string, string> = { status: next.status ?? filter }
     const cat = next.category ?? category
-    setParams(cat ? { status, category: cat } : { status }, { replace: true })
+    if (cat) p.category = cat
+    const pts = next.points ?? points
+    if (pts !== 'any') p.points = pts
+    setParams(p, { replace: true })
   }
 
   return (
@@ -60,12 +74,24 @@ export function GoalsScreen() {
         ))}
       </div>
       <hr className="mx-4 my-2 border-slate-200" />
+      <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by points">
+        {pointsFilters.map((f) => (
+          <Chip key={f.value} selected={points === f.value} onClick={() => setFilters({ points: f.value })}>
+            {f.label}
+          </Chip>
+        ))}
+      </div>
+      <hr className="mx-4 my-2 border-slate-200" />
       <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by category">
         <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
           Every category
         </Chip>
         {withStandard(categories.data).map((c) => (
-          <Chip key={c} selected={category.toLowerCase() === c.toLowerCase()} onClick={() => setFilters({ category: c })}>
+          <Chip
+            key={c}
+            selected={category.toLowerCase() === c.toLowerCase()}
+            onClick={() => setFilters({ category: c })}
+          >
             {c}
           </Chip>
         ))}

@@ -1,4 +1,5 @@
 import { useParams } from 'react-router'
+import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
 import { useMe } from '../../api/hooks/auth'
 import { useParticipant, useReact } from '../../api/hooks/rating'
@@ -39,6 +40,7 @@ function Card({ card: { participant: p, achievements } }: { card: ParticipantCar
       <section className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <Avatar name={p.display_name} url={p.avatar_url} size="size-16 text-2xl" />
         <p className="text-lg font-semibold">{p.display_name}</p>
+        <RankProgress points={p.points} />
         <dl className="grid w-full grid-cols-3 text-center">
           <div>
             <dt className="text-xs text-slate-500">Place</dt>
