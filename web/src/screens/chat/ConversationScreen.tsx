@@ -137,6 +137,7 @@ export function ConversationScreen() {
                       <Button
                         variant="ghost"
                         onClick={() => {
+                          dictation.abort()
                           setDraft(send.variables ?? '')
                           send.reset()
                         }}
@@ -167,7 +168,11 @@ export function ConversationScreen() {
           rows={1}
           value={draft}
           maxLength={4000}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            // Typing takes over from dictation, which would overwrite it.
+            if (dictation.listening) dictation.abort()
+            setDraft(e.target.value)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()

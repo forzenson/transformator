@@ -207,6 +207,15 @@ it('dictates into the composer without sending, and hides the mic without suppor
   await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
   expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
   expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+
+  // Typing while listening stops dictation, so it cannot overwrite the text.
+  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
+  const second = instances[1]!
+  await userEvent.type(screen.getByLabelText('Message'), '!')
+  expect(second.abort).toHaveBeenCalled()
+  expect(second.onresult).toBeNull()
+  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByLabelText('Message')).toHaveValue('Goal: run 10 km by March!')
 })
 
 it('shows no mic where the browser cannot dictate', async () => {

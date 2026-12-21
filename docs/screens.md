@@ -49,7 +49,8 @@ coach's replies render as Markdown (`components/Markdown.tsx`, react-markdown,
 loaded lazily; raw HTML and images are never rendered, a line break stays one). Send empties the composer at once and
 shows the message with "Coach is typing…"; a failed send keeps the message in
 the thread with the error, Retry and Edit (back into the composer); the server
-forgets an unanswered message, so Retry makes no copy. 🎤 dictates into the
+forgets an unanswered message, so Retry makes no copy (and a failed send reloads
+the thread, in case the reply was stored just before the connection dropped). Typing stops dictation. 🎤 dictates into the
 composer with the browser's speech recognition (`lib/dictation.ts`, the
 browser's language, one phrase per tap), never sending by itself; Send drops
 what is still being recognised; hidden where the browser has none. Send is off

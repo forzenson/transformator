@@ -35,10 +35,15 @@ export function useDictation(onText: (text: string) => void) {
   })
   // Ends listening and drops whatever is still being recognised, so text
   // that was already sent does not come back.
+  // Also clears an old error. Some browsers send no end event after abort.
   function abort() {
+    setError('')
     const r = rec.current
     if (!r) return
     r.onresult = null
+    r.onend = null
+    rec.current = null
+    setListening(false)
     r.abort()
   }
   useEffect(() => () => abort(), [])

@@ -7,9 +7,7 @@ export function useConversations() {
   return useQuery({
     queryKey: keys.conversations,
     queryFn: ({ signal }) =>
-      request<{ conversations: Conversation[] }>('/api/conversations', { signal }).then(
-        (r) => r.conversations,
-      ),
+      request<{ conversations: Conversation[] }>('/api/conversations', { signal }).then((r) => r.conversations),
   })
 }
 
@@ -76,6 +74,9 @@ export function useSendMessage(conversationId: string) {
         method: 'POST',
         body: { content },
       }),
+    // A reply stored just before the connection dropped shows up instead of
+    // being sent again by Retry.
+    onError: () => void qc.invalidateQueries({ queryKey: keys.messages(conversationId) }),
     onSuccess: ({ messages, created_goals }) => {
       qc.setQueryData<Message[]>(keys.messages(conversationId), (old = []) => [...old, ...messages])
       // The first message titles the conversation.
