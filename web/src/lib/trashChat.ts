@@ -15,7 +15,14 @@ export function useTrashChat() {
         onDone?.()
         showToast({
           text: 'Chat moved to Recently deleted',
-          action: { label: 'Undo', run: () => restore.mutate(c.id) },
+          action: {
+            label: 'Undo',
+            // The screen that deleted the chat may be gone by now: say it here.
+            run: () =>
+              restore
+                .mutateAsync(c.id)
+                .catch(() => showToast({ text: "Couldn't restore the chat. Find it in Recently deleted." })),
+          },
         })
       },
     })

@@ -32,12 +32,12 @@ it('deletes a chat with one tap and brings it back with Undo', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Delete chat Running' }))
   await vi.waitFor(() => expect(screen.queryByText('Running')).not.toBeInTheDocument())
   expect(confirm).not.toHaveBeenCalled()
-  const toast = screen.getByRole('status')
+  const toast = screen.getByRole('status', { name: 'Notice' })
   expect(toast).toHaveTextContent('Chat moved to Recently deleted')
   await userEvent.click(within(toast).getByRole('button', { name: 'Undo' }))
   expect(await screen.findByText('Running')).toBeInTheDocument()
   expect(calls).toEqual(['delete', 'restore'])
-  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.getByRole('status', { name: 'Notice' })).toBeEmptyDOMElement()
 })
 
 it('lists recently deleted chats to restore or delete for good', async () => {
@@ -79,20 +79,25 @@ it('lists recently deleted chats to restore or delete for good', async () => {
   expect(calls).toEqual(['restore c1', 'forever c2'])
 })
 
-it('deletes the open chat and goes back to the list', async () => {
+it('deletes the open chat, goes back to the list, and says when Undo fails there', async () => {
   let deleted = ''
   mockFetch({
     'GET /api/conversations': () => ({ body: { conversations: chats.filter((c) => c.id !== deleted) } }),
     'GET /api/conversations/c1/messages': { body: { messages: [] } },
+    'GET /api/conversations/deleted': { body: { conversations: [] } },
     'DELETE /api/conversations/c1': () => {
       deleted = 'c1'
       return { status: 204 }
     },
+    'POST /api/conversations/c1/restore': { status: 500, body: { error: { code: 'internal', message: 'boom' } } },
   })
   renderApp('/chat/c1', { token: 't' })
   await userEvent.click(await screen.findByRole('button', { name: 'Delete chat' }))
   expect(await screen.findByText('Books')).toBeInTheDocument()
   expect(screen.queryByText('Running')).not.toBeInTheDocument()
+  const toast = screen.getByRole('status', { name: 'Notice' })
+  await userEvent.click(within(toast).getByRole('button', { name: 'Undo' }))
+  expect(await within(toast).findByText("Couldn't restore the chat. Find it in Recently deleted.")).toBeInTheDocument()
 })
 
 it('treats a chat already deleted elsewhere as deleted', async () => {

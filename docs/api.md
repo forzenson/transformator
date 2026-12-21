@@ -54,7 +54,7 @@ type Achievement = {
   reactions: { up: number; poop: number; mine: '' | 'up' | 'poop' }  // others' reactions; never change points
   proof: Proof | null         // null for goals finished before proofs
 }
-type Conversation = { id: string; title: string; created_at: string }
+type Conversation = { id: string; title: string; created_at: string; deleted_at?: string } // deleted_at: set while in Recently deleted
 // proposal: an assistant message that proposes a goal and asks whether to create it
 type Message = { id: string; role: 'user' | 'assistant'; content: string; proposal: boolean; created_at: string }
 ```

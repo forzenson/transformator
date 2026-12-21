@@ -51,7 +51,11 @@ export function useDeletedConversations() {
 export function useRestoreConversation() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => request<Conversation>(`/api/conversations/${id}/restore`, { method: 'POST' }),
+    // Already back (Undo, another tab) counts as restored.
+    mutationFn: (id: string) =>
+      request<Conversation>(`/api/conversations/${id}/restore`, { method: 'POST' }).catch((e) => {
+        if (!isApiError(e, 404)) throw e
+      }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: keys.conversations, exact: true })
       void qc.invalidateQueries({ queryKey: keys.deletedConversations })
