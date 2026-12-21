@@ -38,6 +38,13 @@ func TestFakeReply(t *testing.T) {
 		if got := answer("не)"); len(got.Goals) != 0 {
 			t.Errorf("%q: a no created %+v", c.in, got.Goals)
 		}
+		// The app's quick answers.
+		if got := answer("No, I want to change something"); len(got.Goals) != 0 {
+			t.Errorf("%q: the No button created %+v", c.in, got.Goals)
+		}
+		if got := answer("Yes, create goal"); (len(got.Goals) == 1) != (c.wantTitle != "") {
+			t.Errorf("%q: the Yes button gave %+v", c.in, got.Goals)
+		}
 		yes := answer("так!👍")
 		if c.wantTitle == "" {
 			if len(yes.Goals) != 0 {

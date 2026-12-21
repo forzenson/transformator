@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { RequireAuth } from '../auth/RequireAuth'
-import { ConversationScreen } from '../screens/chat/ConversationScreen'
+import { ConversationRoute } from '../screens/chat/ConversationScreen'
 import { ConversationsScreen } from '../screens/chat/ConversationsScreen'
 import { GoalDetailScreen } from '../screens/goals/GoalDetailScreen'
 import { GoalsScreen } from '../screens/goals/GoalsScreen'
@@ -29,7 +29,7 @@ export const routes: RouteObject[] = [
             element: <AppShell />,
             children: [
               { index: true, element: <ConversationsScreen /> },
-              { path: 'chat/:conversationId', element: <ConversationScreen /> },
+              { path: 'chat/:conversationId', element: <ConversationRoute /> },
               { path: 'goals', element: <GoalsScreen /> },
               { path: 'goals/:goalId', element: <GoalDetailScreen /> },
               { path: 'rating', element: <RatingScreen /> },

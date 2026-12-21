@@ -100,6 +100,7 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 
 	var reply Reply
 	var texts []string
+	refused := false
 	for round := 0; round < maxToolRounds; round++ {
 		resp, err := c.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
 			Model:     c.model,
@@ -126,10 +127,12 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 		if resp.StopReason == anthropic.BetaStopReasonRefusal {
 			// Goals already created in earlier rounds stay.
 			texts = append(texts, "Sorry, I can't help with that one. Let's pick another goal.")
+			refused = true
 			break
 		}
 
 		var results []anthropic.BetaContentBlockParamUnion
+		onlyProposed := true
 		for _, block := range resp.Content {
 			switch b := block.AsAny().(type) {
 			case anthropic.BetaTextBlock:
@@ -139,17 +142,23 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 			case anthropic.BetaToolUseBlock:
 				msg, ok := c.takeGoal(b, &reply)
 				results = append(results, anthropic.NewBetaToolResultBlock(b.ID, msg, !ok))
+				onlyProposed = onlyProposed && b.Name == "propose_goal"
 			}
 		}
 		if resp.StopReason != anthropic.BetaStopReasonToolUse || len(results) == 0 {
+			break
+		}
+		// A proposal with its text needs no further round: the tool only
+		// marks the reply, and the history keeps the text alone.
+		if onlyProposed && len(texts) > 0 {
 			break
 		}
 		// The response goes back unchanged, then one user message with every
 		// tool result.
 		messages = append(messages, resp.ToParam(), anthropic.NewBetaUserMessage(results...))
 	}
-	// A reply that created the goal needs no buttons.
-	reply.Proposal = reply.Proposal && len(reply.Goals) == 0
+	// A reply that created the goal, was refused or says nothing needs no buttons.
+	reply.Proposal = reply.Proposal && len(reply.Goals) == 0 && !refused && len(texts) > 0
 	reply.Text = strings.Join(texts, "\n\n")
 	if reply.Text == "" {
 		reply.Text = "Done."

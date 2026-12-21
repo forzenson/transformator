@@ -17,6 +17,12 @@ import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/Sta
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 
+/** A fresh thread per chat: a pending or failed send never shows in another. */
+export function ConversationRoute() {
+  const { conversationId = '' } = useParams()
+  return <ConversationScreen key={conversationId} />
+}
+
 export function ConversationScreen() {
   const { conversationId = '' } = useParams()
   const messages = useMessages(conversationId)
@@ -38,22 +44,33 @@ export function ConversationScreen() {
 
   // The text leaves the composer at once and shows in the thread; a failed
   // send keeps it there with Retry (the server forgets an unanswered message).
-  function sendText(text: string) {
+  // A second tap in the same frame sees the old render; the ref does not.
+  const inFlight = useRef(false)
+  const busy = send.isPending || send.isError
+  function post(content: string) {
+    if (inFlight.current) return
+    inFlight.current = true
+    dictation.abort()
+    send.mutate(content, {
+      onSettled: () => {
+        inFlight.current = false
+      },
+    })
+  }
+  function sendText(text: string): boolean {
     const content = text.trim()
-    if (!content || send.isPending) return
-    dictation.stop()
-    send.mutate(content)
+    if (!content || busy || inFlight.current) return false
+    post(content)
+    return true
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!draft.trim() || send.isPending) return
-    sendText(draft)
-    setDraft('')
+    if (sendText(draft)) setDraft('')
   }
 
   const last = messages.data?.[count - 1]
-  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && send.isIdle
+  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
 
   return (
     <div className="flex h-full flex-col">
@@ -78,7 +95,7 @@ export function ConversationScreen() {
           <Loading />
         ) : messages.isError ? (
           <ErrorState error={messages.error} onRetry={() => messages.refetch()} />
-        ) : count === 0 && send.isIdle ? (
+        ) : count === 0 && !busy ? (
           <EmptyState title="What do you want to achieve?">
             Tell the coach what you want, e.g. “I want to run a 10k by June”. It checks that the goal is realistic, sets
             its points and adds it to My Goals.
@@ -126,7 +143,7 @@ export function ConversationScreen() {
                       >
                         Edit
                       </Button>
-                      <Button variant="secondary" onClick={() => send.mutate(send.variables ?? '')}>
+                      <Button variant="secondary" onClick={() => post(send.variables ?? '')}>
                         Retry
                       </Button>
                     </div>
@@ -138,7 +155,9 @@ export function ConversationScreen() {
         )}
         <div ref={bottom} />
       </div>
-      {dictation.error ? <p className="bg-white px-3 pt-2 text-sm text-red-600">{dictation.error}</p> : null}
+      <p className="bg-white px-3 text-sm text-red-600 empty:hidden" role="alert">
+        {dictation.error}
+      </p>
       <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-slate-200 bg-white p-3">
         <label htmlFor="composer" className="sr-only">
           Message
@@ -161,7 +180,7 @@ export function ConversationScreen() {
         {dictation.supported ? (
           <button
             type="button"
-            aria-label={dictation.listening ? 'Stop dictation' : 'Dictate'}
+            aria-label="Dictate"
             aria-pressed={dictation.listening}
             onClick={() => (dictation.listening ? dictation.stop() : dictation.start(draft))}
             className={cn(
@@ -172,7 +191,7 @@ export function ConversationScreen() {
             🎤
           </button>
         ) : null}
-        <Button type="submit" disabled={!draft.trim() || send.isPending}>
+        <Button type="submit" disabled={!draft.trim() || busy}>
           Send
         </Button>
       </form>

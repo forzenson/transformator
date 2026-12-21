@@ -8,6 +8,7 @@ type Recognition = {
   continuous: boolean
   start(): void
   stop(): void
+  abort(): void
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
@@ -32,14 +33,23 @@ export function useDictation(onText: (text: string) => void) {
   useEffect(() => {
     latest.current = onText
   })
-  useEffect(() => () => rec.current?.stop(), [])
+  // Ends listening and drops whatever is still being recognised, so text
+  // that was already sent does not come back.
+  function abort() {
+    const r = rec.current
+    if (!r) return
+    r.onresult = null
+    r.abort()
+  }
+  useEffect(() => () => abort(), [])
 
   function start(base: string) {
     if (!ctor || rec.current) return
     const r = new ctor()
     r.lang = navigator.language || 'en-US'
     r.interimResults = true
-    r.continuous = true
+    // One phrase per tap: continuous recognition repeats text on some phones.
+    r.continuous = false
     const prefix = base.trim() ? base.trimEnd() + ' ' : ''
     r.onresult = (e) => {
       let heard = ''
@@ -48,6 +58,8 @@ export function useDictation(onText: (text: string) => void) {
     }
     r.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setError('Microphone access is blocked.')
+      else if (e.error === 'audio-capture') setError('No microphone found.')
+      else if (e.error === 'network') setError('Dictation needs an internet connection.')
       else if (e.error !== 'no-speech' && e.error !== 'aborted') setError('Could not hear you. Try again.')
     }
     r.onend = () => {
@@ -66,5 +78,5 @@ export function useDictation(onText: (text: string) => void) {
     }
   }
 
-  return { supported: !!ctor, listening, error, start, stop: () => rec.current?.stop() }
+  return { supported: !!ctor, listening, error, start, stop: () => rec.current?.stop(), abort }
 }

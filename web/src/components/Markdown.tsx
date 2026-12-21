@@ -1,8 +1,10 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 
-// Raw HTML in the text is never rendered (react-markdown's default); links
-// open in a new tab.
+// Raw HTML in the text is never rendered (react-markdown's default), unsafe
+// link targets are dropped, images are not loaded; links open in a new tab.
+// A single line break stays a line break.
 const components: Components = {
   p: ({ children }) => <p className="[&:not(:first-child)]:mt-2">{children}</p>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
@@ -23,7 +25,12 @@ const components: Components = {
 /** The coach's reply: Markdown with bold, lists and paragraphs. */
 export function Markdown({ text }: { text: string }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkBreaks]}
+      components={components}
+      disallowedElements={['img']}
+      unwrapDisallowed
+    >
       {text}
     </ReactMarkdown>
   )

@@ -104,7 +104,7 @@ With `AI_PROVIDER=claude` the coach (Claude Sonnet 5.5 by default) talks the
 participant into a concrete, measurable, time-bound and realistic achievement,
 proposes it (title, deadline, points, first steps) and asks, calling the
 `propose_goal` tool so the reply is stored with `proposal: true` (not when the
-same reply created a goal); its replies are Markdown (bold, numbered steps,
+same reply created a goal, was refused or has no text); its replies are Markdown (bold, numbered steps,
 bullets). Only after a yes
 does it create it through the `create_goal` tool with a category, 10–100
 points and up to six steps (the description holds the goal itself); an unrealistic request gets a realistic counter-proposal instead. The

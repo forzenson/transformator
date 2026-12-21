@@ -46,13 +46,15 @@ to `?from=` after.
 New chat. `screens/chat/ConversationScreen.tsx`: the thread, message bubbles,
 the composer pinned to the bottom (Enter sends, Shift+Enter new line). The
 coach's replies render as Markdown (`components/Markdown.tsx`, react-markdown,
-loaded lazily, raw HTML never rendered). Send empties the composer at once and
+loaded lazily; raw HTML and images are never rendered, a line break stays one). Send empties the composer at once and
 shows the message with "Coach is typing…"; a failed send keeps the message in
 the thread with the error, Retry and Edit (back into the composer); the server
 forgets an unanswered message, so Retry makes no copy. 🎤 dictates into the
 composer with the browser's speech recognition (`lib/dictation.ts`, the
-browser's language), never sending by itself; hidden where the browser has
-none. Under the latest message, when it is a proposal (`proposal: true`), two
+browser's language, one phrase per tap), never sending by itself; Send drops
+what is still being recognised; hidden where the browser has none. Send is off
+while a message is in flight or failed (Retry or Edit it first), and a double
+tap sends once. `ConversationRoute` gives each chat a fresh screen. Under the latest message, when it is a proposal (`proposal: true`), two
 buttons send "Yes, create goal" or "No, I want to change something". When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
