@@ -66,14 +66,7 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 		return Reply{}, errors.New("ai: the conversation must end with a user message")
 	}
 
-	tool := anthropic.BetaToolParam{
-		Name:        CreateGoalTool["name"].(string),
-		Description: anthropic.String(CreateGoalTool["description"].(string)),
-		InputSchema: anthropic.BetaToolInputSchemaParam{
-			Properties: CreateGoalTool["input_schema"].(map[string]any)["properties"],
-			Required:   CreateGoalTool["input_schema"].(map[string]any)["required"].([]string),
-		},
-	}
+	tools := []anthropic.BetaToolUnionParam{{OfTool: toolParam(CreateGoalTool)}, {OfTool: toolParam(ProposeGoalTool)}}
 	// The date lets the model judge a deadline; the open goals, as a JSON
 	// array of data, stop it from creating one twice. They change from turn
 	// to turn, so the cache breakpoint sits on the fixed prompt before them.
@@ -113,7 +106,7 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 			MaxTokens: 16000,
 			System:    system,
 			Messages:  messages,
-			Tools:     []anthropic.BetaToolUnionParam{{OfTool: &tool}},
+			Tools:     tools,
 			// A chat reply needs little deliberation; low effort keeps it quick.
 			OutputConfig: anthropic.BetaOutputConfigParam{Effort: anthropic.BetaOutputConfigEffortLow},
 			// A declined request is answered by a fallback model instead of failing.
@@ -155,6 +148,8 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 		// tool result.
 		messages = append(messages, resp.ToParam(), anthropic.NewBetaUserMessage(results...))
 	}
+	// A reply that created the goal needs no buttons.
+	reply.Proposal = reply.Proposal && len(reply.Goals) == 0
 	reply.Text = strings.Join(texts, "\n\n")
 	if reply.Text == "" {
 		reply.Text = "Done."
@@ -165,7 +160,12 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 // takeGoal validates one create_goal call and, when it is sound, adds the
 // goal to reply. It returns the text the model reads as the tool result.
 func (c *Claude) takeGoal(b anthropic.BetaToolUseBlock, reply *Reply) (string, bool) {
-	if b.Name != "create_goal" {
+	switch b.Name {
+	case "propose_goal":
+		reply.Proposal = true
+		return "The participant will see Yes / No buttons under your message. Create nothing until they say yes.", true
+	case "create_goal":
+	default:
 		return "unknown tool " + b.Name, false
 	}
 	raw, err := json.Marshal(b.Input)
@@ -187,6 +187,19 @@ func (c *Claude) takeGoal(b anthropic.BetaToolUseBlock, reply *Reply) (string, b
 	}
 	reply.Goals = append(reply.Goals, d)
 	return fmt.Sprintf("Created %q worth %d points.", d.Title, d.Points), true
+}
+
+// toolParam turns one of the tool schemas above into the API's shape.
+func toolParam(t map[string]any) *anthropic.BetaToolParam {
+	schema := t["input_schema"].(map[string]any)
+	return &anthropic.BetaToolParam{
+		Name:        t["name"].(string),
+		Description: anthropic.String(t["description"].(string)),
+		InputSchema: anthropic.BetaToolInputSchemaParam{
+			Properties: schema["properties"],
+			Required:   schema["required"].([]string),
+		},
+	}
 }
 
 // draftFrom checks a create_goal input and turns it into a GoalDraft; a

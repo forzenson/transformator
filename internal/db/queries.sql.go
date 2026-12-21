@@ -206,17 +206,23 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 }
 
 const createMessage = `-- name: CreateMessage :one
-INSERT INTO messages (conversation_id, role, content) VALUES ($1, $2, $3) RETURNING id, conversation_id, role, content, created_at
+INSERT INTO messages (conversation_id, role, content, proposal) VALUES ($1, $2, $3, $4) RETURNING id, conversation_id, role, content, created_at, proposal
 `
 
 type CreateMessageParams struct {
 	ConversationID uuid.UUID `json:"conversation_id"`
 	Role           string    `json:"role"`
 	Content        string    `json:"content"`
+	Proposal       bool      `json:"proposal"`
 }
 
 func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (Message, error) {
-	row := q.db.QueryRow(ctx, createMessage, arg.ConversationID, arg.Role, arg.Content)
+	row := q.db.QueryRow(ctx, createMessage,
+		arg.ConversationID,
+		arg.Role,
+		arg.Content,
+		arg.Proposal,
+	)
 	var i Message
 	err := row.Scan(
 		&i.ID,
@@ -224,6 +230,7 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (M
 		&i.Role,
 		&i.Content,
 		&i.CreatedAt,
+		&i.Proposal,
 	)
 	return i, err
 }
@@ -855,7 +862,7 @@ func (q *Queries) ListGoalsToTranslate(ctx context.Context) ([]ListGoalsToTransl
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, conversation_id, role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at
+SELECT id, conversation_id, role, content, created_at, proposal FROM messages WHERE conversation_id = $1 ORDER BY created_at
 `
 
 func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([]Message, error) {
@@ -873,6 +880,7 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 			&i.Role,
 			&i.Content,
 			&i.CreatedAt,
+			&i.Proposal,
 		); err != nil {
 			return nil, err
 		}

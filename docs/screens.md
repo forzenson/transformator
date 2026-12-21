@@ -44,10 +44,18 @@ to `?from=` after.
 
 `screens/chat/ConversationsScreen.tsx`: the conversations, newest first, and
 New chat. `screens/chat/ConversationScreen.tsx`: the thread, message bubbles,
-the composer pinned to the bottom (Enter sends, Shift+Enter new line). While a
-message is in flight the user's bubble shows faded with "Assistant is
-thinking…". The coach asks before it creates a goal. When the reply created goals, an "Achievement created · N pts" card per goal, with its first steps, sits
-under the reply and links to the goal.
+the composer pinned to the bottom (Enter sends, Shift+Enter new line). The
+coach's replies render as Markdown (`components/Markdown.tsx`, react-markdown,
+loaded lazily, raw HTML never rendered). Send empties the composer at once and
+shows the message with "Coach is typing…"; a failed send keeps the message in
+the thread with the error, Retry and Edit (back into the composer); the server
+forgets an unanswered message, so Retry makes no copy. 🎤 dictates into the
+composer with the browser's speech recognition (`lib/dictation.ts`, the
+browser's language), never sending by itself; hidden where the browser has
+none. Under the latest message, when it is a proposal (`proposal: true`), two
+buttons send "Yes, create goal" or "No, I want to change something". When the
+reply created goals, an "Achievement created · N pts" card per goal, with its
+first steps and an Open goal button, sits under the reply.
 
 Delete chat: a 🗑 button on each row of the list and in the thread's header asks
 (`lib/confirmDelete.ts`, `window.confirm`) and deletes the chat with its
@@ -63,7 +71,7 @@ messages; from the thread it goes back to the list. Goals created in the chat st
   query cache (`useCreatedGoals`) for the session; after a reload they are gone,
   because `GET …/messages` does not say which goals a message created. The API
   would need e.g. `created_goal_ids` on assistant messages. Also: streaming
-  replies, retry of a failed send, rename a conversation (no API yet).
+  replies, rename a conversation (no API yet).
 
 ## Goals — `/goals?status=active|done|abandoned|all&category=`
 

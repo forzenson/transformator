@@ -113,9 +113,11 @@ type Conversation struct {
 }
 
 type Message struct {
-	ID        uuid.UUID `json:"id"`
-	Role      string    `json:"role"`
-	Content   string    `json:"content"`
+	ID      uuid.UUID `json:"id"`
+	Role    string    `json:"role"`
+	Content string    `json:"content"`
+	// The coach proposes a goal and asks whether to create it.
+	Proposal  bool      `json:"proposal"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -156,7 +158,7 @@ func toGoals(gs []db.Goal) []Goal {
 }
 
 func toMessage(m db.Message) Message {
-	return Message{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
+	return Message{ID: m.ID, Role: m.Role, Content: m.Content, Proposal: m.Proposal, CreatedAt: m.CreatedAt}
 }
 
 func toConversation(c db.Conversation) Conversation {

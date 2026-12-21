@@ -46,6 +46,7 @@ type Message struct {
 	Role           string    `json:"role"`
 	Content        string    `json:"content"`
 	CreatedAt      time.Time `json:"created_at"`
+	Proposal       bool      `json:"proposal"`
 }
 
 type Proof struct {

@@ -24,6 +24,9 @@ func TestFakeReply(t *testing.T) {
 		if len(r.Goals) != 0 {
 			t.Errorf("%q: created a goal before asking: %+v", c.in, r.Goals)
 		}
+		if r.Proposal != (c.wantTitle != "") {
+			t.Errorf("%q: proposal %v", c.in, r.Proposal)
+		}
 		answer := func(a string) Reply {
 			h := append(append([]Message{}, ask...), Message{Role: RoleAssistant, Content: r.Text}, Message{Role: RoleUser, Content: a})
 			out, err := Fake{Points: 10}.Reply(context.Background(), Request{History: h})

@@ -94,6 +94,8 @@ export type Message = {
   id: string
   role: 'user' | 'assistant'
   content: string
+  /** The coach proposes a goal and asks whether to create it. */
+  proposal: boolean
   created_at: string
 }
 

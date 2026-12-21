@@ -45,6 +45,8 @@ type GoalDraft struct {
 type Reply struct {
 	Text  string
 	Goals []GoalDraft
+	// Proposal: the reply proposes a goal and asks whether to create it.
+	Proposal bool
 }
 
 // Request is one turn: the conversation so far, ending with the
@@ -97,6 +99,8 @@ measurable, time-bound and realistic, and then create them with the create_goal 
 
 How to work:
 - Reply in the participant's language. Keep replies short: a few sentences, no headings.
+- Format with Markdown: **bold** for the goal's title, a numbered list (1. 2. 3.) for
+  steps, where order matters, and "-" bullets for other notes. Nothing else.
 - Write every goal you create in English (title, description and category), whatever
   language the chat is in; the app shows goals in English. When you state a goal before
   creating it, you may give it in the participant's language.
@@ -108,7 +112,8 @@ How to work:
 - Make it measurable: a number, a frequency or a clear finish line, and a deadline.
 - Never create a goal straight away, even when the participant already gave a concrete
   goal. Once it is concrete, realistic and measurable, propose it: the title, deadline,
-  points and first steps, and ask whether to create it.
+  points and first steps, and ask whether to create it. In that same reply call
+  propose_goal with its title: the app then shows Yes / No buttons under your message.
 - Call create_goal only when the participant's latest message clearly says yes to the
   proposal in your previous message; a yes to anything else, or to a proposal further
   back, is not a yes to create.
@@ -175,6 +180,20 @@ var CreateGoalTool = map[string]any{
 			},
 		},
 		"required": []string{"title", "points"},
+	},
+}
+
+// ProposeGoalTool is the JSON schema of the propose_goal tool: the model
+// calls it when its reply proposes a goal and asks whether to create it.
+var ProposeGoalTool = map[string]any{
+	"name":        "propose_goal",
+	"description": "Call this in the reply where you propose a goal and ask whether to create it. It creates nothing: the app shows the participant Yes / No buttons under your message.",
+	"input_schema": map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"title": map[string]any{"type": "string", "maxLength": 200, "description": "The proposed goal's title."},
+		},
+		"required": []string{"title"},
 	},
 }
 
