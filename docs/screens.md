@@ -104,7 +104,7 @@ each and a progress bar), the title / description / target date / category
 form and Save changes, the main button: it sends only what changed (asking first
 only when points would drop; steps never drop them) and goes back to My Goals,
 or just goes back when nothing changed. A tick on steps whose text is not being
-edited is saved at once, in order; a failed tick goes back, and if the steps changed elsewhere the screen takes the server's. Mark as done (opens `CompleteGoalSheet`: proof text
+edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). A failed tick puts back the ticks the server last took, or its steps if they changed elsewhere. Mark as done (opens `CompleteGoalSheet`: proof text
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
 ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).

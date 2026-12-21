@@ -144,40 +144,44 @@ function ActiveGoal({ goal }: { goal: Goal }) {
     setSteps((old) => old.map((st, j) => (j === i ? { ...st, ...patch } : st)))
   }
 
+  // The server's goal as of now, for callbacks made on an earlier render.
+  const latest = useRef(goal)
+  useEffect(() => {
+    latest.current = goal
+  })
+  // While a tick is being saved the steps can only be ticked, not edited,
+  // so they line up with the server's by position.
+  const ticking = tick.isPending
+
   // A tick on saved steps is saved at once; with steps being edited it goes
   // with Save.
   function onTick(i: number, done: boolean) {
     setStep(i, { done })
     if (!textsSaved) return
     const ticks = steps.map((st, j) => (j === i ? done : st.done))
-    const sentTexts = steps.map((st) => st.text)
     tick.mutate(
       { steps_done: ticks },
       {
-        onError: () => {
-          setStep(i, { done: !done })
-          void resync(sentTexts)
+        // Every tick sends them all: go back to the ticks the server last
+        // took, or to its steps if they changed elsewhere.
+        onError: (e) => {
+          if (isApiError(e, 409)) void reload()
+          else setSteps((old) => old.map((st, j) => ({ ...st, done: !!latest.current.steps_done[j] })))
         },
       },
     )
   }
 
-  // After a failed tick: take the server's ticks, and its steps only when
-  // they changed elsewhere (otherwise keep what is being typed and focus).
-  async function resync(sentTexts: string[]) {
-    let fresh: Goal
-    // Fetched apart from the goal's query: a failure here must not swap the
-    // screen for an error.
+  // Fetched apart from the goal's query: a failure here must not swap the
+  // screen for an error.
+  async function reload() {
     try {
-      fresh = await request<Goal>(`/api/goals/${goal.id}`)
+      const fresh = await request<Goal>(`/api/goals/${goal.id}`)
+      qc.setQueryData(keys.goal(goal.id), fresh)
+      if (fresh.status === 'active') setSteps(toSteps(fresh))
     } catch {
-      return
+      setSteps((old) => old.map((st, j) => ({ ...st, done: !!latest.current.steps_done[j] })))
     }
-    qc.setQueryData(keys.goal(goal.id), fresh)
-    if (fresh.status !== 'active') return
-    const same = fresh.steps.length === sentTexts.length && fresh.steps.every((t, j) => t === sentTexts[j])
-    if (same) setSteps((old) => old.map((st, j) => ({ ...st, done: !!fresh.steps_done[j] })))
-    else setSteps(toSteps(fresh))
   }
 
   function onSave(e: FormEvent) {
@@ -238,6 +242,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                   value={st.text}
                   maxLength={300}
                   onChange={(e) => setStep(i, { text: e.target.value })}
+                  readOnly={ticking}
                   aria-label={`Step ${i + 1}`}
                   placeholder="What to do"
                 />
@@ -250,6 +255,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                     setSteps((old) => old.filter((_, j) => j !== i))
                   }}
                   aria-label={`Remove step ${i + 1}`}
+                  disabled={ticking}
                 >
                   ✕
                 </button>
@@ -261,6 +267,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               ref={addButton}
               type="button"
               variant="ghost"
+              disabled={ticking}
               className="self-start"
               onClick={() => {
                 const key = nextKey++
@@ -277,7 +284,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
         <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
         <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
         <CategoryInput value={category} onChange={setCategory} />
-        <Button type="submit" disabled={!title.trim()} loading={update.isPending}>
+        <Button type="submit" disabled={!title.trim() || ticking} loading={update.isPending}>
           Save changes
         </Button>
         <ErrorText error={update.error} />

@@ -203,3 +203,39 @@ it('unticks again when saving a tick fails and the server cannot be reached', as
   await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).not.toBeChecked())
   expect(screen.getByLabelText('Step 1')).toHaveValue('Buy shoes.')
 })
+
+it('locks step editing while a tick is saved, and puts back the server’s ticks when ticks fail', async () => {
+  const g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [false, false] })
+  const fetch = mockFetch({
+    'GET /api/goals/g1': () => ({ status: 503, body: { error: { code: 'down', message: 'down' } } }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': () => ({ status: 503, body: { error: { code: 'down', message: 'down' } } }),
+  })
+  // The first load works; every PATCH waits until released.
+  const answer = fetch.getMockImplementation()!
+  let release = () => {}
+  let loaded = false
+  const held = new Promise<void>((r) => (release = r))
+  fetch.mockImplementation(async (input, init) => {
+    if (init?.method === 'PATCH') await held
+    else if (new URL(String(input), 'http://localhost').pathname === '/api/goals/g1' && !loaded) {
+      loaded = true
+      return new Response(JSON.stringify(g), { headers: { 'Content-Type': 'application/json' } })
+    }
+    return answer(input, init)
+  })
+
+  renderApp('/goals/g1', { token: 't' })
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Step 1 done' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Step 2 done' }))
+  expect(screen.getByLabelText('Step 1')).toHaveAttribute('readonly')
+  expect(screen.getByRole('button', { name: 'Remove step 1' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '+ Add step' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+
+  release()
+  await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2 done' })).not.toBeChecked())
+  expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).not.toBeChecked()
+  expect(screen.getByLabelText('Step 1')).not.toHaveAttribute('readonly')
+})
