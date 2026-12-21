@@ -1,4 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRating } from '../../api/hooks/rating'
+import { RankProgress } from '../../components/Rank'
 import { Link } from 'react-router'
 import {
   useClearAvatar,
@@ -19,6 +21,21 @@ import { PageHeader } from '../../components/PageHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import { squareJpeg } from '../../lib/avatar'
 import { formatDate, LOCALE, plural } from '../../lib/format'
+
+/** My rank from my points in the Rating (none there yet: 0 points). */
+function MyRank({ id }: { id: string }) {
+  const rating = useRating()
+  if (!rating.data) return null
+  const points = rating.data.find((p) => p.id === id)?.points ?? 0
+  return (
+    <section aria-label="My rank" className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+      <p className="text-sm text-slate-700">
+        <span className="font-semibold text-amber-700">{points}</span> points
+      </p>
+      <RankProgress points={points} />
+    </section>
+  )
+}
 
 export function ProfileScreen() {
   const me = useMe()
@@ -42,6 +59,7 @@ export function ProfileScreen() {
         ) : (
           <>
             <AvatarPicker user={me.data} />
+            <MyRank id={me.data.id} />
             <ProfileForm key={me.data.id} user={me.data} />
             <GarminSection user={me.data} />
           </>

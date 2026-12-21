@@ -20,6 +20,11 @@ export function GoalCard({ goal, to }: Props) {
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
         {goal.points > 0 ? <span className="font-medium text-amber-700">{goal.points} pts</span> : null}
         {goal.category ? <span>{goal.category}</span> : null}
+        {goal.steps.length > 0 ? (
+          <span>
+            {goal.steps_done.filter(Boolean).length}/{goal.steps.length} steps
+          </span>
+        ) : null}
         {goal.target_date ? <span>Target {formatDate(goal.target_date)}</span> : null}
         {goal.from_chat ? <span>From chat</span> : null}
       </div>

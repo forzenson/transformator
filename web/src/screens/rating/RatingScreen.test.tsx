@@ -81,10 +81,13 @@ it('ranks participants and opens a card with their achievements', async () => {
   expect(rows).toHaveLength(2)
   expect(within(rows[0]!).getByText('Ann')).toBeInTheDocument()
   expect(within(rows[0]!).getByLabelText('Place 1')).toBeInTheDocument()
+  expect(within(rows[0]!).getByLabelText('Rank Newbie')).toBeInTheDocument()
   expect(await within(rows[1]!).findByText('(you)')).toBeInTheDocument()
 
   await userEvent.click(within(rows[0]!).getByRole('link'))
   const done = await screen.findByRole('region', { name: '1 achievement' })
+  expect(screen.getByRole('progressbar', { name: 'Progress to Cool Guy' })).toHaveAttribute('aria-valuenow', '80')
+  expect(screen.getByText('20 pts to Cool Guy')).toBeInTheDocument()
   expect(within(done).getByText('🏅 Read 3 books')).toBeInTheDocument()
   const inProgress = screen.getByRole('region', { name: 'In progress' })
   expect(within(inProgress).getByText('⏳ Run a 10k')).toBeInTheDocument()

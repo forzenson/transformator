@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { mockFetch } from '../../test/fetch'
@@ -139,4 +139,42 @@ it('opens How it works with the video from the Profile', async () => {
   await userEvent.click(await screen.findByRole('link', { name: 'How it works' }))
   expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute('src', '/how-it-works.mp4')
   expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('text-brand')
+})
+
+it('shows my rank and the way to the next one', async () => {
+  mockFetch({
+    'GET /api/me': { body: userFixture({ id: 'u1' }) },
+    'GET /api/rating': {
+      body: {
+        participants: [
+          {
+            id: 'u1',
+            display_name: 'Ann',
+            avatar_url: '',
+            goals_private: false,
+            rank: 1,
+            points: 130,
+            completed: 3,
+            active: 0,
+          },
+        ],
+      },
+    },
+  })
+  renderApp('/profile', { token: 't' })
+  const rank = await screen.findByRole('region', { name: 'My rank' })
+  expect(within(rank).getByLabelText('Rank Cool Guy')).toBeInTheDocument()
+  expect(rank).toHaveTextContent('70 pts to Pro')
+  expect(within(rank).getByRole('progressbar', { name: 'Progress to Pro' })).toHaveAttribute('aria-valuenow', '30')
+})
+
+it('starts as a Newbie with no points in the Rating', async () => {
+  mockFetch({
+    'GET /api/me': { body: userFixture({ id: 'u9' }) },
+    'GET /api/rating': { body: { participants: [] } },
+  })
+  renderApp('/profile', { token: 't' })
+  const rank = await screen.findByRole('region', { name: 'My rank' })
+  expect(within(rank).getByLabelText('Rank Newbie')).toBeInTheDocument()
+  expect(rank).toHaveTextContent('100 pts to Cool Guy')
 })
