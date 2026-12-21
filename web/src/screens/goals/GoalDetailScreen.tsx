@@ -151,11 +151,14 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   })
   // While a tick is being saved the steps can only be ticked, not edited,
   // so they line up with the server's by position.
-  const ticking = tick.isPending
+  const [reloading, setReloading] = useState(false)
+  const ticking = tick.isPending || reloading
 
   // A tick on saved steps is saved at once; with steps being edited it goes
   // with Save.
   function onTick(i: number, done: boolean) {
+    // Save is sending these ticks already.
+    if (update.isPending) return
     setStep(i, { done })
     if (!textsSaved) return
     const ticks = steps.map((st, j) => (j === i ? done : st.done))
@@ -175,12 +178,15 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   // Fetched apart from the goal's query: a failure here must not swap the
   // screen for an error.
   async function reload() {
+    setReloading(true)
     try {
       const fresh = await request<Goal>(`/api/goals/${goal.id}`)
       qc.setQueryData(keys.goal(goal.id), fresh)
       if (fresh.status === 'active') setSteps(toSteps(fresh))
     } catch {
       setSteps((old) => old.map((st, j) => ({ ...st, done: !!latest.current.steps_done[j] })))
+    } finally {
+      setReloading(false)
     }
   }
 
