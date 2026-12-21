@@ -80,8 +80,8 @@ it('ranks participants and opens a card with their achievements', async () => {
   const rows = await screen.findAllByRole('listitem')
   expect(rows).toHaveLength(2)
   expect(within(rows[0]!).getByText('Ann')).toBeInTheDocument()
-  expect(within(rows[0]!).getByLabelText('Place 1')).toBeInTheDocument()
-  expect(within(rows[0]!).getByLabelText('Rank Newbie')).toBeInTheDocument()
+  expect(within(rows[0]!).getByText('Place 1')).toBeInTheDocument()
+  expect(within(rows[0]!).getByText('Newbie')).toHaveTextContent('Rank Newbie')
   expect(await within(rows[1]!).findByText('(you)')).toBeInTheDocument()
 
   await userEvent.click(within(rows[0]!).getByRole('link'))

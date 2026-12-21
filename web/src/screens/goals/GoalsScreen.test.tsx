@@ -78,3 +78,27 @@ it('filters goals with and without points, and shows step progress on cards', as
   expect(screen.getByText('Tidy the garage')).toBeInTheDocument()
   expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
 })
+
+it('keeps the points filter in the URL with the other filters', async () => {
+  mockFetch({
+    'GET /api/goals': {
+      body: {
+        goals: [
+          goal({ id: 'g1', title: 'Run 10k', points: 40, category: 'Sport' }),
+          goal({ id: 'g2', title: 'Stretch', points: 0, category: 'Sport' }),
+          goal({ id: 'g3', title: 'Old walk', points: 0, category: 'Sport', status: 'done' }),
+        ],
+      },
+    },
+    'GET /api/categories': { body: { categories: ['Sport'] } },
+  })
+  renderApp('/goals?points=without&category=Sport', { token: 't' })
+  expect(await screen.findByText('Stretch')).toBeInTheDocument()
+  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
+  await userEvent.click(
+    within(screen.getByRole('group', { name: 'Filter by status' })).getByRole('button', { name: 'All' }),
+  )
+  expect(screen.getByText('Old walk')).toBeInTheDocument()
+  expect(screen.getByText('Stretch')).toBeInTheDocument()
+  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
+})

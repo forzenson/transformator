@@ -12,10 +12,8 @@ const colors: Record<string, string> = {
 export function RankBadge({ points, className }: { points: number; className?: string }) {
   const { name } = rankFor(points)
   return (
-    <span
-      className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-semibold', colors[name], className)}
-      aria-label={`Rank ${name}`}
-    >
+    <span className={cn('inline-block rounded-full px-2 py-0.5 text-xs font-semibold', colors[name], className)}>
+      <span className="sr-only">Rank </span>
       {name}
     </span>
   )

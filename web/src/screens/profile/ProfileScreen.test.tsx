@@ -148,11 +148,21 @@ it('shows my rank and the way to the next one', async () => {
       body: {
         participants: [
           {
+            id: 'u2',
+            display_name: 'Bob',
+            avatar_url: '',
+            goals_private: false,
+            rank: 1,
+            points: 350,
+            completed: 9,
+            active: 0,
+          },
+          {
             id: 'u1',
             display_name: 'Ann',
             avatar_url: '',
             goals_private: false,
-            rank: 1,
+            rank: 2,
             points: 130,
             completed: 3,
             active: 0,
@@ -163,7 +173,7 @@ it('shows my rank and the way to the next one', async () => {
   })
   renderApp('/profile', { token: 't' })
   const rank = await screen.findByRole('region', { name: 'My rank' })
-  expect(within(rank).getByLabelText('Rank Cool Guy')).toBeInTheDocument()
+  expect(within(rank).getByText('Cool Guy')).toHaveTextContent('Rank Cool Guy')
   expect(rank).toHaveTextContent('70 pts to Pro')
   expect(within(rank).getByRole('progressbar', { name: 'Progress to Pro' })).toHaveAttribute('aria-valuenow', '30')
 })
@@ -175,6 +185,6 @@ it('starts as a Newbie with no points in the Rating', async () => {
   })
   renderApp('/profile', { token: 't' })
   const rank = await screen.findByRole('region', { name: 'My rank' })
-  expect(within(rank).getByLabelText('Rank Newbie')).toBeInTheDocument()
+  expect(within(rank).getByText('Newbie')).toHaveTextContent('Rank Newbie')
   expect(rank).toHaveTextContent('100 pts to Cool Guy')
 })

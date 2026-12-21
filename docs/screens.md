@@ -148,8 +148,7 @@ Record it again when the screens change.
 
 ## Profile — `/profile`
 
-`screens/profile/ProfileScreen.tsx`. My points and rank with a bar to the next
-rank (from `GET /api/rating`; not in it yet means 0 points, Newbie). Photo (upload: cropped to a square and
+`screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
 resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
 Google photo) and email (from Google); an optional form: name, country, city,
 about, height, weight, age, gender (`sex` in the API), and whether achievements are public or
@@ -159,7 +158,11 @@ summary of the activities and steps the coach gets, `GarminActivity`) or an
 alert that Garmin refused the key; Sign out, app version (from
 `web/package.json`). The coach reads the filled-in profile and the Garmin data.
 
-- API: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
+Under the photo: my points and rank with a bar to the next rank (from
+`GET /api/rating`; not in it yet means 0 points, Newbie).
+
+- API: `GET /api/rating` (`useRating`, for my rank).
+  Also: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
   `GET /api/me/garmin/activity` (`hooks/auth.ts`).
 - TODO: delete account.
 

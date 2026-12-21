@@ -25,6 +25,7 @@ import { formatDate, LOCALE, plural } from '../../lib/format'
 /** My rank from my points in the Rating (none there yet: 0 points). */
 function MyRank({ id }: { id: string }) {
   const rating = useRating()
+  if (rating.isError) return <ErrorText error={rating.error} />
   if (!rating.data) return null
   const points = rating.data.find((p) => p.id === id)?.points ?? 0
   return (

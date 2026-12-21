@@ -49,8 +49,9 @@ function ParticipantRow({ participant: p, isMe }: { participant: Participant; is
         isMe ? 'ring-brand' : 'ring-slate-200',
       )}
     >
-      <span className="w-8 text-center text-lg font-semibold text-slate-500" aria-label={`Place ${p.rank}`}>
-        {medals[p.rank] ?? p.rank}
+      <span className="w-8 text-center text-lg font-semibold text-slate-500">
+        <span className="sr-only">Place {p.rank}</span>
+        <span aria-hidden="true">{medals[p.rank] ?? p.rank}</span>
       </span>
       <Avatar name={p.display_name} url={p.avatar_url} />
       <div className="min-w-0 flex-1">
