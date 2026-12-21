@@ -1,3 +1,4 @@
+import { isApiError } from '../api/client'
 import { useDeleteConversation, useRestoreConversation } from '../api/hooks/chat'
 import type { Conversation } from '../api/types'
 import { showToast } from './toast'
@@ -18,13 +19,15 @@ export function useTrashChat() {
           action: {
             label: 'Undo',
             // The screen that deleted the chat may be gone by now: say it here.
+            // A 404 means it is already back (another tab).
             run: () =>
-              restore
-                .mutateAsync(c.id)
-                .catch(() => showToast({ text: "Couldn't restore the chat. Find it in Recently deleted." })),
+              restore.mutateAsync(c.id).catch((e) => {
+                if (!isApiError(e, 404)) showToast({ text: "Couldn't restore the chat. Find it in Recently deleted." })
+              }),
           },
         })
       },
     })
-  return { trash, isPending: remove.isPending, error: remove.error ?? restore.error }
+  // A failed Undo speaks through its toast.
+  return { trash, isPending: remove.isPending, error: remove.error }
 }
