@@ -101,10 +101,10 @@ target date, category with suggestions); goals added by hand earn no points.
 `screens/goals/GoalDetailScreen.tsx`. A points note (worth / earned / none).
 An active goal has its steps (edit the text, add up to 10, remove; a checkbox
 each and a progress bar), the title / description / target date / category
-form and Save changes, the main button: it saves what changed (asking first
+form and Save changes, the main button: it sends only what changed (asking first
 only when points would drop; steps never drop them) and goes back to My Goals,
 or just goes back when nothing changed. A tick on steps whose text is not being
-edited is saved at once. Mark as done (opens `CompleteGoalSheet`: proof text
+edited is saved at once, in order; if the steps changed elsewhere the screen takes the server's. Mark as done (opens `CompleteGoalSheet`: proof text
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
 ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).

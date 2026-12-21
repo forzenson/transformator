@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
-import { isApiError } from '../../api/client'
+import { isApiError, request } from '../../api/client'
 import { useAbandonGoal, useDeleteGoal, useGoal, useUpdateGoal } from '../../api/hooks/goals'
-import type { Goal } from '../../api/types'
+import { keys } from '../../api/keys'
+import type { Goal, UpdateGoalInput } from '../../api/types'
 import { Button } from '../../components/Button'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
@@ -96,11 +98,16 @@ function FinishedGoal({ goal }: { goal: Goal }) {
 
 const MAX_STEPS = 10
 
-type Step = { text: string; done: boolean }
+type Step = { key: number; text: string; done: boolean }
+
+let nextKey = 0
+const toSteps = (g: Goal): Step[] => g.steps.map((text, i) => ({ key: nextKey++, text, done: !!g.steps_done[i] }))
 
 function ActiveGoal({ goal }: { goal: Goal }) {
   const update = useUpdateGoal(goal.id)
-  const tick = useUpdateGoal(goal.id)
+  // Ticks are saved in the order they were made.
+  const tick = useUpdateGoal(goal.id, 'ticks')
+  const qc = useQueryClient()
   const abandon = useAbandonGoal(goal.id)
   const navigate = useNavigate()
   const [completing, setCompleting] = useState(false)
@@ -110,7 +117,18 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   const [description, setDescription] = useState(savedDescription)
   const [targetDate, setTargetDate] = useState(goal.target_date ?? '')
   const [category, setCategory] = useState(goal.category)
-  const [steps, setSteps] = useState<Step[]>(() => goal.steps.map((text, i) => ({ text, done: !!goal.steps_done[i] })))
+  const [steps, setSteps] = useState<Step[]>(() => toSteps(goal))
+  const stepInputs = useRef(new Map<number, HTMLInputElement>())
+  // Where focus goes after the steps change; applied once they render.
+  const focusNext = useRef<number | 'add' | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const k = focusNext.current
+    if (k === null) return
+    focusNext.current = null
+    if (k === 'add') addButton.current?.focus()
+    else stepInputs.current.get(k)?.focus()
+  }, [steps])
 
   const kept = steps.filter((st) => st.text.trim())
   const textsSaved = steps.length === goal.steps.length && steps.every((st, i) => st.text === goal.steps[i])
@@ -132,7 +150,21 @@ function ActiveGoal({ goal }: { goal: Goal }) {
     setStep(i, { done })
     if (!textsSaved) return
     const ticks = steps.map((st, j) => (j === i ? done : st.done))
-    tick.mutate({ steps_done: ticks }, { onError: () => setStep(i, { done: !done }) })
+    tick.mutate(
+      { steps_done: ticks },
+      {
+        // Back to what the server holds now; the steps themselves too if
+        // they changed elsewhere.
+        onError: async () => {
+          const fresh = await qc.fetchQuery<Goal>({
+            queryKey: keys.goal(goal.id),
+            queryFn: () => request<Goal>(`/api/goals/${goal.id}`),
+            staleTime: 0,
+          })
+          if (fresh.status === 'active') setSteps(toSteps(fresh))
+        },
+      },
+    )
   }
 
   function onSave(e: FormEvent) {
@@ -149,16 +181,17 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       )
     )
       return
-    update.mutate(
-      {
-        title: title.trim(),
-        description,
-        target_date: targetDate || null,
-        category: category.trim(),
-        ...(stepsDirty ? { steps: kept.map((st) => st.text.trim()), steps_done: kept.map((st) => st.done) } : {}),
-      },
-      { onSuccess: () => navigate('/goals') },
-    )
+    // Only what changed: an untouched field must never drop the points.
+    const patch: UpdateGoalInput = {}
+    if (title.trim() !== goal.title) patch.title = title.trim()
+    if (description !== savedDescription) patch.description = description
+    if (targetDate !== (goal.target_date ?? '')) patch.target_date = targetDate || null
+    if (category.trim() !== goal.category) patch.category = category.trim()
+    if (stepsDirty) {
+      patch.steps = kept.map((st) => st.text.trim())
+      patch.steps_done = kept.map((st) => st.done)
+    }
+    update.mutate(patch, { onSuccess: () => navigate('/goals') })
   }
 
   function onAbandon() {
@@ -175,7 +208,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           {steps.length === 0 ? <p className="text-sm text-slate-500">No steps yet. Add the first one.</p> : null}
           <ol className="flex flex-col gap-2">
             {steps.map((st, i) => (
-              <li key={i} className="flex items-center gap-2">
+              <li key={st.key} className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   className="size-5 shrink-0 accent-emerald-600"
@@ -184,6 +217,10 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                   aria-label={`Step ${i + 1} done`}
                 />
                 <input
+                  ref={(el) => {
+                    if (el) stepInputs.current.set(st.key, el)
+                    else stepInputs.current.delete(st.key)
+                  }}
                   className="min-h-10 min-w-0 flex-1 rounded-lg px-2 text-sm ring-1 ring-slate-200 focus:ring-brand"
                   value={st.text}
                   maxLength={300}
@@ -194,7 +231,11 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                 <button
                   type="button"
                   className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                  onClick={() => setSteps((old) => old.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    // Focus moves to the next step, or to Add step.
+                    focusNext.current = steps[i + 1]?.key ?? steps[i - 1]?.key ?? 'add'
+                    setSteps((old) => old.filter((_, j) => j !== i))
+                  }}
                   aria-label={`Remove step ${i + 1}`}
                 >
                   ✕
@@ -204,10 +245,15 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           </ol>
           {steps.length < MAX_STEPS ? (
             <Button
+              ref={addButton}
               type="button"
               variant="ghost"
               className="self-start"
-              onClick={() => setSteps((old) => [...old, { text: '', done: false }])}
+              onClick={() => {
+                const key = nextKey++
+                setSteps((old) => [...old, { key, text: '', done: false }])
+                focusNext.current = key
+              }}
             >
               + Add step
             </Button>

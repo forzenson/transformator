@@ -132,15 +132,19 @@ it('edits, adds and removes steps, saved with Save, without asking about points'
   // A tick while the texts are being edited waits for Save.
   await userEvent.click(screen.getByRole('checkbox', { name: 'Step 2 done' }))
   await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }))
+  // Focus moves to what is now step 1, not onto another Remove button.
+  expect(screen.getByLabelText('Step 1')).toHaveFocus()
   await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
-  await userEvent.type(screen.getByLabelText('Step 2'), '  Run 10 km.  ')
+  expect(screen.getByLabelText('Step 2')).toHaveFocus()
+  await userEvent.keyboard('  Run 10 km.  ')
   await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
   expect(patches).toEqual([])
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
   expect(patches).toHaveLength(1)
-  expect(patches[0]).toMatchObject({ steps: ['Run 5 km.', 'Run 10 km.'], steps_done: [true, false] })
+  // Only the steps: untouched fields are not sent, so they can't drop points.
+  expect(patches[0]).toEqual({ steps: ['Run 5 km.', 'Run 10 km.'], steps_done: [true, false] })
   expect(confirm).not.toHaveBeenCalled()
 })
 
@@ -159,4 +163,23 @@ it('makes Save the main button: with nothing changed it goes back to My Goals', 
   await userEvent.click(save)
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
   expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false)
+})
+
+it('takes the server’s steps when a tick no longer fits them', async () => {
+  let g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [false, false] })
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': () => {
+      // Edited on another device meanwhile.
+      g = { ...g, steps: ['Run 5 km.'], steps_done: [true] }
+      return { status: 409, body: { error: { code: 'steps_changed', message: 'the steps changed meanwhile' } } }
+    },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Step 2 done' }))
+  await vi.waitFor(() => expect(screen.getByLabelText('Step 1')).toHaveValue('Run 5 km.'))
+  expect(screen.queryByLabelText('Step 2')).not.toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).toBeChecked()
 })

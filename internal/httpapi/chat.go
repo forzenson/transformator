@@ -255,7 +255,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		category, _ = cleanCategory(category)
 		g, err := q.CreateGoal(ctx, db.CreateGoalParams{
 			OwnerID: u.ID, Category: category, Points: clampPoints(d.Points), Title: d.Title, Description: d.Description,
-			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID, Steps: d.Steps,
+			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID, Steps: coachSteps(d.Steps),
 		})
 		if err != nil {
 			internalError(w, r, err)

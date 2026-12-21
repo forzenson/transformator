@@ -27,7 +27,13 @@ func TestEditingAndTickingSteps(t *testing.T) {
 		t.Fatalf("after a tick: %v", got)
 	}
 	// Ticks must match the steps.
-	ann.do("PATCH", path, map[string]any{"steps_done": []bool{true}}, 409)
+	if e := ann.do("PATCH", path, map[string]any{"steps_done": []bool{true}}, 409); errCode(e) != "steps_changed" {
+		t.Fatalf("ticks against other steps: %v", e)
+	}
+	// null leaves steps and ticks alone.
+	if got := ann.do("PATCH", path, map[string]any{"steps": nil, "steps_done": nil}, 200); !reflect.DeepEqual(got["steps"], g["steps"]) {
+		t.Fatalf("null steps: %v", got)
+	}
 	ann.do("PATCH", path, map[string]any{"steps": []string{"a", "b"}, "steps_done": []bool{true}}, 400)
 
 	// Editing the steps keeps the points; new steps start unticked unless
@@ -61,6 +67,15 @@ func TestEditingAndTickingSteps(t *testing.T) {
 	// A finished goal's steps stay as they are.
 	ann.do("PATCH", path, map[string]any{"steps": []string{"Run"}}, 200)
 	ann.do("POST", path+"/abandon", nil, 200)
-	ann.do("PATCH", path, map[string]any{"steps": []string{"Walk"}}, 409)
-	ann.do("PATCH", path, map[string]any{"steps_done": []bool{true}}, 409)
+	for _, body := range []map[string]any{{"steps": []string{"Walk"}}, {"steps_done": []bool{true}}} {
+		if e := ann.do("PATCH", path, body, 409); errCode(e) != "not_active" {
+			t.Fatalf("%v on a finished goal: %v", body, e)
+		}
+	}
+}
+
+func errCode(body map[string]any) string {
+	e, _ := body["error"].(map[string]any)
+	code, _ := e["code"].(string)
+	return code
 }

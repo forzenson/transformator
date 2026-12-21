@@ -173,7 +173,8 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 				p.SetTargetDate = true
 			}
 		case "steps":
-			if err = json.Unmarshal(val, &p.Steps); err == nil {
+			// null leaves the steps as they are, like the other fields.
+			if err = json.Unmarshal(val, &p.Steps); err == nil && p.Steps != nil {
 				var ok bool
 				if p.Steps, ok = cleanSteps(p.Steps); !ok {
 					writeError(w, http.StatusBadRequest, "invalid", fmt.Sprintf("steps: at most %d, each 1–%d characters", maxSteps, maxStepLen))
@@ -181,9 +182,7 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 				}
 			}
 		case "steps_done":
-			if err = json.Unmarshal(val, &p.StepsDone); err == nil && p.StepsDone == nil {
-				p.StepsDone = []bool{}
-			}
+			err = json.Unmarshal(val, &p.StepsDone)
 		case "category":
 			err = json.Unmarshal(val, &p.Category)
 			if err == nil && p.Category != nil {
@@ -258,11 +257,8 @@ const (
 	maxStepLen = 300
 )
 
-// cleanSteps trims each step and checks the limits; nil stays nil.
+// cleanSteps trims each step and checks the limits.
 func cleanSteps(steps []string) ([]string, bool) {
-	if steps == nil {
-		return []string{}, true
-	}
 	if len(steps) > maxSteps {
 		return nil, false
 	}
@@ -275,4 +271,20 @@ func cleanSteps(steps []string) ([]string, bool) {
 		out[i] = t
 	}
 	return out, true
+}
+
+// coachSteps fits the coach's steps to the limits a participant edits them
+// under: trimmed, empty ones dropped, each cut to maxStepLen, at most maxSteps.
+func coachSteps(steps []string) []string {
+	out := []string{}
+	for _, st := range steps {
+		t := strings.TrimSpace(st)
+		if rs := []rune(t); len(rs) > maxStepLen {
+			t = strings.TrimSpace(string(rs[:maxStepLen]))
+		}
+		if t != "" && len(out) < maxSteps {
+			out = append(out, t)
+		}
+	}
+	return out
 }

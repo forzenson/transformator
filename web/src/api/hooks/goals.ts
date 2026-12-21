@@ -14,8 +14,7 @@ export function useGoals() {
 export function useCategories() {
   return useQuery({
     queryKey: keys.categories,
-    queryFn: ({ signal }) =>
-      request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
+    queryFn: ({ signal }) => request<{ categories: string[] }>('/api/categories', { signal }).then((r) => r.categories),
   })
 }
 
@@ -44,8 +43,7 @@ function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
 export function useCreateGoal() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGoalInput) =>
-      request<Goal>('/api/goals', { method: 'POST', body: input }),
+    mutationFn: (input: CreateGoalInput) => request<Goal>('/api/goals', { method: 'POST', body: input }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(g.id), g)
       refreshLists(qc)
@@ -53,11 +51,12 @@ export function useCreateGoal() {
   })
 }
 
-export function useUpdateGoal(id: string) {
+/** `queue`: changes with the same name run one after another, in order. */
+export function useUpdateGoal(id: string, queue?: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (patch: UpdateGoalInput) =>
-      request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
+    scope: queue ? { id: `${queue}-${id}` } : undefined,
+    mutationFn: (patch: UpdateGoalInput) => request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
