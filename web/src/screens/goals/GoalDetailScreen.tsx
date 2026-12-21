@@ -150,21 +150,34 @@ function ActiveGoal({ goal }: { goal: Goal }) {
     setStep(i, { done })
     if (!textsSaved) return
     const ticks = steps.map((st, j) => (j === i ? done : st.done))
+    const sentTexts = steps.map((st) => st.text)
     tick.mutate(
       { steps_done: ticks },
       {
-        // Back to what the server holds now; the steps themselves too if
-        // they changed elsewhere.
-        onError: async () => {
-          const fresh = await qc.fetchQuery<Goal>({
-            queryKey: keys.goal(goal.id),
-            queryFn: () => request<Goal>(`/api/goals/${goal.id}`),
-            staleTime: 0,
-          })
-          if (fresh.status === 'active') setSteps(toSteps(fresh))
+        onError: () => {
+          setStep(i, { done: !done })
+          void resync(sentTexts)
         },
       },
     )
+  }
+
+  // After a failed tick: take the server's ticks, and its steps only when
+  // they changed elsewhere (otherwise keep what is being typed and focus).
+  async function resync(sentTexts: string[]) {
+    let fresh: Goal
+    // Fetched apart from the goal's query: a failure here must not swap the
+    // screen for an error.
+    try {
+      fresh = await request<Goal>(`/api/goals/${goal.id}`)
+    } catch {
+      return
+    }
+    qc.setQueryData(keys.goal(goal.id), fresh)
+    if (fresh.status !== 'active') return
+    const same = fresh.steps.length === sentTexts.length && fresh.steps.every((t, j) => t === sentTexts[j])
+    if (same) setSteps((old) => old.map((st, j) => ({ ...st, done: !!fresh.steps_done[j] })))
+    else setSteps(toSteps(fresh))
   }
 
   function onSave(e: FormEvent) {

@@ -183,3 +183,23 @@ it('takes the server’s steps when a tick no longer fits them', async () => {
   expect(screen.queryByLabelText('Step 2')).not.toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).toBeChecked()
 })
+
+it('unticks again when saving a tick fails and the server cannot be reached', async () => {
+  const g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [false, false] })
+  let down = false
+  mockFetch({
+    'GET /api/goals/g1': () =>
+      down ? { status: 503, body: { error: { code: 'down', message: 'down' } } } : { body: g },
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': () => {
+      down = true
+      return { status: 503, body: { error: { code: 'down', message: 'down' } } }
+    },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  const box = await screen.findByRole('checkbox', { name: 'Step 1 done' })
+  await userEvent.click(box)
+  await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).not.toBeChecked())
+  expect(screen.getByLabelText('Step 1')).toHaveValue('Buy shoes.')
+})
