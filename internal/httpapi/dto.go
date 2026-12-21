@@ -110,6 +110,8 @@ type Conversation struct {
 	ID        uuid.UUID `json:"id"`
 	Title     string    `json:"title"`
 	CreatedAt time.Time `json:"created_at"`
+	// Set while the chat is in Recently deleted.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
 
 type Message struct {
@@ -162,5 +164,5 @@ func toMessage(m db.Message) Message {
 }
 
 func toConversation(c db.Conversation) Conversation {
-	return Conversation{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt}
+	return Conversation{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt, DeletedAt: c.DeletedAt}
 }

@@ -22,7 +22,7 @@ export function useCreateConversation() {
   })
 }
 
-/** Deletes a chat and its messages; the goals created in it stay. */
+/** Moves a chat to Recently deleted, where it can be restored for 30 days. */
 export function useDeleteConversation() {
   const qc = useQueryClient()
   return useMutation({
@@ -33,8 +33,43 @@ export function useDeleteConversation() {
       }),
     onSuccess: (_, id) => {
       qc.setQueryData<Conversation[]>(keys.conversations, (old) => old?.filter((c) => c.id !== id))
-      // The thread may still be on screen until it navigates away; its
-      // messages are left to the cache's own clean-up so it does not refetch.
+      void qc.invalidateQueries({ queryKey: keys.deletedConversations })
+    },
+  })
+}
+
+/** Chats in Recently deleted, the most recently deleted first. */
+export function useDeletedConversations() {
+  return useQuery({
+    queryKey: keys.deletedConversations,
+    queryFn: ({ signal }) =>
+      request<{ conversations: Conversation[] }>('/api/conversations/deleted', { signal }).then((r) => r.conversations),
+  })
+}
+
+/** Brings a chat back from Recently deleted. */
+export function useRestoreConversation() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => request<Conversation>(`/api/conversations/${id}/restore`, { method: 'POST' }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.conversations, exact: true })
+      void qc.invalidateQueries({ queryKey: keys.deletedConversations })
+    },
+  })
+}
+
+/** Deletes a chat in Recently deleted for good; the goals created in it stay. */
+export function useDeleteConversationForever() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      request<void>(`/api/conversations/${id}/forever`, { method: 'DELETE' }).catch((e) => {
+        if (!isApiError(e, 404)) throw e
+      }),
+    onSuccess: (_, id) => {
+      qc.setQueryData<Conversation[]>(keys.deletedConversations, (old) => old?.filter((c) => c.id !== id))
+      qc.removeQueries({ queryKey: keys.messages(id) })
       qc.removeQueries({ queryKey: keys.createdGoals(id) })
     },
   })

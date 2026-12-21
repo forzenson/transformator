@@ -1,15 +1,15 @@
 import { Link, useNavigate } from 'react-router'
-import { useConversations, useCreateConversation, useDeleteConversation } from '../../api/hooks/chat'
+import { useConversations, useCreateConversation } from '../../api/hooks/chat'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
-import { confirmDelete } from '../../lib/confirmDelete'
 import { LOCALE } from '../../lib/format'
+import { useTrashChat } from '../../lib/trashChat'
 
 export function ConversationsScreen() {
   const conversations = useConversations()
   const create = useCreateConversation()
-  const remove = useDeleteConversation()
+  const remove = useTrashChat()
   const navigate = useNavigate()
 
   const newChat = () => create.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
@@ -45,7 +45,7 @@ export function ConversationsScreen() {
                   type="button"
                   aria-label={`Delete chat ${c.title || 'New chat'}`}
                   disabled={remove.isPending}
-                  onClick={() => confirmDelete(c) && remove.mutate(c.id)}
+                  onClick={() => remove.trash(c)}
                   className="mr-2 min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                 >
                   🗑
@@ -54,6 +54,12 @@ export function ConversationsScreen() {
             ))}
           </ul>
         )}
+        <Link
+          to="/chats/deleted"
+          className="mt-4 block text-center text-sm font-medium text-slate-500 hover:text-brand"
+        >
+          Recently deleted
+        </Link>
       </div>
     </>
   )

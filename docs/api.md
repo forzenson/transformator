@@ -78,7 +78,10 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | GET | `/api/me/garmin/activity` | | `{from, to, activities: [...], daily_steps?: [...]}`: what the coach gets (activities of the last 4 weeks, steps of the last week; plain fields as Garmin names them); 404 without a key, 409 `garmin_rejected` when Garmin refused it, 502 when Garmin does not answer (remembered for 5 min), 503 when the server has no `GARMIN_ENCRYPTION_KEY` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
-| DELETE | `/api/conversations/{id}` | | 204; deletes the chat and its messages, the goals created in it stay (`from_chat` stays true); 404 if not yours |
+| DELETE | `/api/conversations/{id}` | | 204; moves the chat to Recently deleted: out of the list, its messages 404 and it takes none; 404 if not yours or already deleted |
+| GET | `/api/conversations/deleted` | | `{conversations: Conversation[]}` in Recently deleted (with `deleted_at`), most recently deleted first; only the last 30 days |
+| POST | `/api/conversations/{id}/restore` | | `Conversation`, back in the list with its messages; 404 if not in your Recently deleted (or deleted over 30 days ago) |
+| DELETE | `/api/conversations/{id}/forever` | | 204; deletes a chat in Recently deleted with its messages for good, the goals created in it stay (`from_chat` stays true); 404 otherwise |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |
 | POST | `/api/conversations/{id}/messages` | `{content}` | `{messages: [user, assistant], created_goals: Goal[]}` |
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |

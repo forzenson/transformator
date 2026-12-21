@@ -3,13 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router'
 import {
   useConversations,
   useCreatedGoals,
-  useDeleteConversation,
   useMessages,
   useSendMessage,
 } from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
 import { useDictation } from '../../lib/dictation'
-import { confirmDelete } from '../../lib/confirmDelete'
+import { useTrashChat } from '../../lib/trashChat'
 import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
@@ -29,10 +28,9 @@ export function ConversationScreen() {
   const createdGoals = useCreatedGoals(conversationId).data ?? {}
   const send = useSendMessage(conversationId)
   const title = useConversations().data?.find((c) => c.id === conversationId)?.title || 'New chat'
-  const remove = useDeleteConversation()
+  const remove = useTrashChat()
   const navigate = useNavigate()
-  const onDelete = () =>
-    confirmDelete({ title }) && remove.mutate(conversationId, { onSuccess: () => navigate('/', { replace: true }) })
+  const onDelete = () => remove.trash({ id: conversationId }, () => navigate('/', { replace: true }))
   const [draft, setDraft] = useState('')
   const dictation = useDictation(setDraft)
   const bottom = useRef<HTMLDivElement>(null)

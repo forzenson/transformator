@@ -76,14 +76,34 @@ WHERE s.token_hash = $1 AND s.expires_at > now();
 INSERT INTO conversations (owner_id, title) VALUES ($1, $2) RETURNING *;
 
 -- name: ListConversations :many
-SELECT * FROM conversations WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 100;
+SELECT * FROM conversations WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100;
 
+-- A chat in Recently deleted is not found here: it takes no messages.
 -- name: GetConversation :one
-SELECT * FROM conversations WHERE id = $1 AND owner_id = $2;
+SELECT * FROM conversations WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL;
 
--- Deletes a chat and its messages; goals created from it stay.
--- name: DeleteConversation :execrows
-DELETE FROM conversations WHERE id = $1 AND owner_id = $2;
+-- Moves a chat to Recently deleted.
+-- name: TrashConversation :execrows
+UPDATE conversations SET deleted_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL;
+
+-- name: RestoreConversation :one
+UPDATE conversations SET deleted_at = NULL
+WHERE id = $1 AND owner_id = $2 AND deleted_at > now() - interval '30 days'
+RETURNING *;
+
+-- name: ListDeletedConversations :many
+SELECT * FROM conversations
+WHERE owner_id = $1 AND deleted_at > now() - interval '30 days'
+ORDER BY deleted_at DESC LIMIT 100;
+
+-- Deletes a chat in Recently deleted, with its messages, for good; goals
+-- created from it stay.
+-- name: DeleteConversationForever :execrows
+DELETE FROM conversations WHERE id = $1 AND owner_id = $2 AND deleted_at IS NOT NULL;
+
+-- Chats in Recently deleted for 30 days go for good, with their messages.
+-- name: PurgeDeletedConversations :execrows
+DELETE FROM conversations WHERE deleted_at <= now() - interval '30 days';
 
 -- name: CreateMessage :one
 INSERT INTO messages (conversation_id, role, content, proposal) VALUES ($1, $2, $3, $4) RETURNING *;

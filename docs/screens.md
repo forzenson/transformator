@@ -59,13 +59,21 @@ buttons send "Yes, create goal" or "No, I want to change something". When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
 
-Delete chat: a 🗑 button on each row of the list and in the thread's header asks
-(`lib/confirmDelete.ts`, `window.confirm`) and deletes the chat with its
-messages; from the thread it goes back to the list. Goals created in the chat stay.
+Delete chat: a 🗑 button on each row of the list and in the thread's header
+moves the chat to Recently deleted at once (`lib/trashChat.ts`); a toast
+(`lib/toast.ts`, `components/Toaster.tsx` in `AppShell`) offers Undo for six
+seconds. From the thread it goes back to the list. "Recently deleted" under the
+list opens `/chats/deleted` (`screens/chat/RecentlyDeletedScreen.tsx`): each
+chat with the days left, Restore, and Delete for good (asks first,
+`lib/confirmDelete.ts`). The server purges chats deleted 30 days ago every hour
+(`PurgeDeletedConversations`, started in `cmd/api`). Goals created in a chat
+always stay.
 
 - API: `GET/POST /api/conversations` (`useConversations`,
   `useCreateConversation`), `DELETE /api/conversations/{id}`
-  (`useDeleteConversation`; a 404 counts as deleted), `GET/POST /api/conversations/{id}/messages`
+  (`useDeleteConversation`; a 404 counts as deleted), `GET /api/conversations/deleted`
+  (`useDeletedConversations`), `POST …/restore` (`useRestoreConversation`),
+  `DELETE …/forever` (`useDeleteConversationForever`), `GET/POST /api/conversations/{id}/messages`
   (`useMessages`, `useSendMessage`). Sending refreshes the conversation list
   (the first message titles it) and, when goals were created, goals and
   categories (the assistant may set a new category).
