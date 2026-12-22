@@ -35,7 +35,10 @@ export function AppShell() {
   useLayoutEffect(() => {
     const moved = at.current.pathname !== pathname
     at.current = { pathname, key }
-    if (moved && main.current) main.current.scrollTop = (back && places.current.get(key)) || 0
+    if (!main.current) return
+    if (moved) main.current.scrollTop = (back && places.current.get(key)) || 0
+    // The same screen under a new address (a filter): it stays where it is.
+    else places.current.set(key, main.current.scrollTop)
   }, [pathname, key, back])
   const waiting = useGoalRequests().data?.filter((q) => q.incoming).length ?? 0
   return (

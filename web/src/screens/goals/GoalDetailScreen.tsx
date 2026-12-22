@@ -246,8 +246,11 @@ function ActiveGoal({ goal }: { goal: Goal }) {
     setSteps((old) => old.map((st, j) => ({ ...st, done: j === i ? done : st.done, unsent: undefined })))
   }
 
+  const canSave = !!title.trim() && !ticking && !update.isPending
   function onSave(e: FormEvent) {
     e.preventDefault()
+    // Enter in a step gets here even while the Save button is disabled.
+    if (!canSave) return
     if (!dirty) {
       navigate('/goals')
       return
@@ -337,7 +340,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
                     e.preventDefault()
-                    if (!ticking) e.currentTarget.form?.requestSubmit()
+                    e.currentTarget.form?.requestSubmit()
                   }}
                   readOnly={ticking}
                   aria-label={`Step ${i + 1}`}
@@ -392,7 +395,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               <CategoryInput value={category} onChange={setCategory} />
             </>
           ) : null}
-          <Button type="submit" block disabled={!title.trim() || ticking} loading={update.isPending}>
+          <Button type="submit" block disabled={!canSave} loading={update.isPending}>
             Save changes
           </Button>
           {isApiError(update.error, 409) ? (

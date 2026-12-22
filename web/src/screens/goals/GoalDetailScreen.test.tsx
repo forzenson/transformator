@@ -417,3 +417,36 @@ it('saves on Enter in a step', async () => {
   await screen.findByRole('heading', { name: 'My Goals' })
   expect(patches[0]).toMatchObject({ steps: ['A!', 'B', 'C'] })
 })
+
+it('saves once when Enter is pressed again while saving', async () => {
+  const { patches } = await openShared()
+  const answer = fetch
+  vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+    if (args[1]?.method === 'PATCH') await new Promise((done) => setTimeout(done, 100))
+    return answer(...args)
+  })
+  await userEvent.type(screen.getByLabelText('Step 1'), '!{Enter}{Enter}')
+  await screen.findByRole('heading', { name: 'My Goals' })
+  expect(patches).toHaveLength(1)
+})
+
+it('asks for the open requests again when a goal ends', async () => {
+  let g: Goal = goalFixture()
+  const fetch = mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'GET /api/goal-requests': { body: { requests: [] } },
+    'POST /api/goals/g1/abandon': () => {
+      g = { ...g, status: 'abandoned' }
+      return { body: g }
+    },
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const asked = () => fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/goal-requests')).length
+  renderApp('/goals/g1', { token: 't' })
+  const abandon = await screen.findByRole('button', { name: 'Abandon' })
+  await vi.waitFor(() => expect(asked()).toBe(1))
+  await userEvent.click(abandon)
+  await vi.waitFor(() => expect(asked()).toBe(2))
+})

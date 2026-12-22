@@ -27,11 +27,13 @@ export function useGoal(id: string) {
   })
 }
 
-// A goal change can add a category and, when it is done, moves the Rating.
+// A goal change can add a category, when it is done moves the Rating, and ends
+// or renames what its open requests are about.
 function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
   void qc.invalidateQueries({ queryKey: keys.categories })
   void qc.invalidateQueries({ queryKey: keys.rating })
+  void qc.invalidateQueries({ queryKey: keys.goalRequests })
 }
 
 // 409: the goal was finished elsewhere (another device); show it as it is.
