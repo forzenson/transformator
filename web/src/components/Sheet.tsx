@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { IconButton } from './IconButton'
 
 type Props = {
   open: boolean
@@ -7,31 +9,59 @@ type Props = {
   children: ReactNode
 }
 
-/** A bottom sheet on phones, a centred card on wide screens. Escape or the backdrop closes it. */
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
+
+/** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
 export function Sheet({ open, title, onClose, children }: Props) {
+  const panel = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  // Focus moves in (unless a field took it) and goes back to the opener after.
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement
+    if (!panel.current?.contains(opener)) panel.current?.focus()
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [open])
+
+  function keepFocus(e: KeyboardEvent) {
+    if (e.key !== 'Tab') return
+    const all = panel.current!.querySelectorAll<HTMLElement>(FOCUSABLE)
+    const first = all[0]
+    const last = all[all.length - 1]
+    const at = document.activeElement
+    if (e.shiftKey ? at === first || at === panel.current : at === last) {
+      e.preventDefault()
+      ;(e.shiftKey ? last : first)?.focus()
+    }
+  }
+
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <div className="absolute inset-0 animate-fade-in bg-onyx/60" onClick={onClose} aria-hidden="true" />
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-md rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl"
+        tabIndex={-1}
+        onKeyDown={keepFocus}
+        className="relative max-h-[92dvh] w-full max-w-md animate-sheet-up overflow-y-auto rounded-t-sheet bg-aqua px-5 pt-5 pb-[calc(28px+env(safe-area-inset-bottom))] text-onyx focus:outline-none"
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-            ✕
-          </button>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <h2 className="font-display text-sheet">{title}</h2>
+          <IconButton label="Close" onClick={onClose}>
+            <X aria-hidden="true" size={20} />
+          </IconButton>
         </div>
         {children}
       </div>

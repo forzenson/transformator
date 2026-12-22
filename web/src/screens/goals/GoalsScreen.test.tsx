@@ -1,40 +1,126 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
+import type { Goal } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
 import { goal } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
-it('filters by status and by category in separate rows, with the standard categories', async () => {
-  mockFetch({
-    'GET /api/goals': {
-      body: {
-        goals: [
-          goal({ id: 'g1', title: 'Paint the kitchen', category: 'Household' }),
-          goal({ id: 'g2', title: 'Run 5k', category: 'Sport' }),
-          goal({ id: 'g3', title: 'Learn chess', category: 'Chess' }),
-        ],
-      },
-    },
-    'GET /api/categories': { body: { categories: ['Chess', 'Sport', 'Household'] } },
-  })
+const serve = (goals: Goal[], categories: string[] = []) =>
+  mockFetch({ 'GET /api/goals': { body: { goals } }, 'GET /api/categories': { body: { categories } } })
 
-  renderApp('/goals', { token: 't' })
-  const statuses = await screen.findByRole('group', { name: 'Filter by status' })
-  const cats = screen.getByRole('group', { name: 'Filter by category' })
-  expect(
-    within(statuses)
-      .getAllByRole('button')
-      .map((b) => b.textContent),
-  ).toEqual(['Active', 'Done', 'Abandoned', 'All'])
-  for (const c of ['Household', 'Career', 'Chess']) {
-    expect(await within(cats).findByRole('button', { name: c })).toBeInTheDocument()
+const three = [
+  goal({ id: 'g1', title: 'Paint the kitchen', category: 'Household', points: 0 }),
+  goal({ id: 'g2', title: 'Run 5k', category: 'Sport', points: 40 }),
+  goal({ id: 'g3', title: 'Learn chess', category: 'Chess', points: 20, status: 'done' }),
+]
+
+const openFilters = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: /^Filters/ }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Filters' }))
+  return {
+    ...sheet,
+    pick: (group: string, name: string) =>
+      userEvent.click(within(sheet.getByRole('group', { name: group })).getByRole('button', { name })),
   }
-  await screen.findByText('Run 5k')
+}
+const titles = () => screen.queryAllByRole('article').map((a) => within(a).getByRole('heading').textContent)
 
-  await userEvent.click(within(cats).getByRole('button', { name: 'Household' }))
-  expect(screen.getByText('Paint the kitchen')).toBeInTheDocument()
-  expect(screen.queryByText('Run 5k')).not.toBeInTheDocument()
+it('shows active goals by default and applies the sheet only on Show goals', async () => {
+  serve(three, ['Chess'])
+  const { router } = renderApp('/goals', { token: 't' })
+  await screen.findByText('Run 5k')
+  expect(titles()).toEqual(['Paint the kitchen', 'Run 5k'])
+
+  let sheet = await openFilters()
+  expect(within(sheet.getByRole('group', { name: 'Category' })).getByRole('button', { name: 'Chess' })).toBeVisible()
+  await sheet.pick('Status', 'All')
+  await userEvent.click(sheet.getByRole('button', { name: 'Close' }))
+  expect(titles()).toEqual(['Paint the kitchen', 'Run 5k'])
+
+  // The choice that was not applied is forgotten.
+  sheet = await openFilters()
+  expect(sheet.getByRole('button', { name: 'Active' })).toHaveAttribute('aria-pressed', 'true')
+  await sheet.pick('Status', 'All')
+  await sheet.pick('Category', 'Sport')
+  await sheet.pick('Category', 'Chess')
+  await userEvent.click(sheet.getByRole('button', { name: 'Show goals' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(titles()).toEqual(['Run 5k', 'Learn chess'])
+  expect(router.state.location.search).toBe('?status=all&category=Sport&category=Chess')
+})
+
+it('counts the applied filters and removes them one by one', async () => {
+  serve(three)
+  renderApp('/goals?status=all&points=with&category=Sport', { token: 't' })
+  await screen.findByText('Run 5k')
+  expect(titles()).toEqual(['Run 5k'])
+  expect(screen.getByRole('button', { name: 'Filters, 3 applied' })).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Remove filter Sport' }))
+  expect(titles()).toEqual(['Run 5k', 'Learn chess'])
+  await userEvent.click(screen.getByRole('button', { name: 'Remove filter With points' }))
+  expect(titles()).toHaveLength(3)
+  await userEvent.click(screen.getByRole('button', { name: 'Remove filter All statuses' }))
+  expect(titles()).toEqual(['Paint the kitchen', 'Run 5k'])
+  expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'Applied filters' })).not.toBeInTheDocument()
+})
+
+it('offers to reset filters that match nothing', async () => {
+  serve(three)
+  renderApp('/goals?points=without&category=Sport', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Reset filters' }))
+  expect(titles()).toEqual(['Paint the kitchen', 'Run 5k'])
+})
+
+it('resets the choices in the sheet to the defaults', async () => {
+  serve(three)
+  renderApp('/goals?status=done&points=with&category=Chess', { token: 't' })
+  const sheet = await openFilters()
+  await userEvent.click(sheet.getByRole('button', { name: 'Reset' }))
+  for (const name of ['Active', 'Any', 'Every category']) {
+    expect(sheet.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await userEvent.click(sheet.getByRole('button', { name: 'Show goals' }))
+  expect(titles()).toEqual(['Paint the kitchen', 'Run 5k'])
+})
+
+it('expands the only goal into tiles, leaving out what it does not have', async () => {
+  serve([goal({ points: 40, target_date: '2027-01-17', steps: ['a', 'b', 'c'], steps_done: [true, false, true] })])
+  const { unmount } = renderApp('/goals', { token: 't' })
+  expect(await screen.findByRole('region', { name: 'Points' })).toHaveTextContent('40')
+  expect(screen.getByRole('region', { name: 'Target' })).toHaveTextContent('17 Jan')
+  expect(screen.getByRole('region', { name: 'Target' })).toHaveTextContent('2027')
+  expect(screen.getByRole('img', { name: '2 of 3 steps done' })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  unmount()
+
+  serve([
+    goal({
+      points: 0,
+      target_date: null,
+      steps: ['a', 'b', 'c', 'd', 'e'],
+      steps_done: [true, false, false, false, false],
+    }),
+  ])
+  renderApp('/goals', { token: 't' })
+  expect(await screen.findByRole('progressbar', { name: 'Steps done' })).toHaveAttribute('aria-valuenow', '1')
+  expect(screen.queryByRole('region', { name: 'Points' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Target' })).not.toBeInTheDocument()
+})
+
+it('keeps focus in the sheet and gives it back when it closes', async () => {
+  serve(three)
+  renderApp('/goals', { token: 't' })
+  const sheet = await openFilters()
+  expect(screen.getByRole('dialog')).toHaveFocus()
+  await userEvent.tab({ shift: true })
+  expect(sheet.getByRole('button', { name: 'Show goals' })).toHaveFocus()
+  await userEvent.tab()
+  expect(sheet.getByRole('button', { name: 'Close' })).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
 })
 
 it('names the tabs Coach, My Goals, Rating and Profile', async () => {
@@ -51,54 +137,4 @@ it('names the tabs Coach, My Goals, Rating and Profile', async () => {
     expect.stringContaining('Rating'),
     expect.stringContaining('Profile'),
   ])
-})
-
-it('filters goals with and without points, and shows step progress on cards', async () => {
-  mockFetch({
-    'GET /api/goals': {
-      body: {
-        goals: [
-          goal({ id: 'g1', title: 'Run 10k', points: 40, steps: ['a', 'b', 'c'], steps_done: [true, false, true] }),
-          goal({ id: 'g2', title: 'Tidy the garage', points: 0 }),
-        ],
-      },
-    },
-    'GET /api/categories': { body: { categories: [] } },
-  })
-  renderApp('/goals', { token: 't' })
-  const pts = await screen.findByRole('group', { name: 'Filter by points' })
-  expect(await screen.findByText('2/3 steps')).toBeInTheDocument()
-  expect(screen.getByText('Tidy the garage')).toBeInTheDocument()
-
-  await userEvent.click(within(pts).getByRole('button', { name: 'With points' }))
-  expect(screen.getByText('Run 10k')).toBeInTheDocument()
-  expect(screen.queryByText('Tidy the garage')).not.toBeInTheDocument()
-
-  await userEvent.click(within(pts).getByRole('button', { name: 'Without points' }))
-  expect(screen.getByText('Tidy the garage')).toBeInTheDocument()
-  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
-})
-
-it('keeps the points filter in the URL with the other filters', async () => {
-  mockFetch({
-    'GET /api/goals': {
-      body: {
-        goals: [
-          goal({ id: 'g1', title: 'Run 10k', points: 40, category: 'Sport' }),
-          goal({ id: 'g2', title: 'Stretch', points: 0, category: 'Sport' }),
-          goal({ id: 'g3', title: 'Old walk', points: 0, category: 'Sport', status: 'done' }),
-        ],
-      },
-    },
-    'GET /api/categories': { body: { categories: ['Sport'] } },
-  })
-  renderApp('/goals?points=without&category=Sport', { token: 't' })
-  expect(await screen.findByText('Stretch')).toBeInTheDocument()
-  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
-  await userEvent.click(
-    within(screen.getByRole('group', { name: 'Filter by status' })).getByRole('button', { name: 'All' }),
-  )
-  expect(screen.getByText('Old walk')).toBeInTheDocument()
-  expect(screen.getByText('Stretch')).toBeInTheDocument()
-  expect(screen.queryByText('Run 10k')).not.toBeInTheDocument()
 })

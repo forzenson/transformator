@@ -83,15 +83,23 @@ always stay.
   would need e.g. `created_goal_ids` on assistant messages. Also: streaming
   replies, rename a conversation (no API yet).
 
-## Goals — `/goals?status=active|done|abandoned|all&points=with|without&category=`
+## Goals — `/goals?status=done|abandoned|all&points=with|without&category=…&category=…`
 
-`screens/goals/GoalsScreen.tsx`, titled My Goals. Status chips (Active by default),
-a divider, points chips (Any points / With points / Without points), a divider,
-then category chips: the standard set (`lib/categories.ts`: Sport,
-Health, Mind, Learning, Career, Finance, Household) and the user's
-other categories; all filters are in the URL. Goal cards
-show points, category and ticked steps (2/5 steps). Add goal opens `AddGoalSheet` (title, description,
-target date, category with suggestions); goals added by hand earn no points.
+`screens/goals/GoalsScreen.tsx`, titled My Goals, with the number of goals
+shown. One goal is an expanded card with tiles for steps, points and target
+date (`GoalCardExpanded`); two or more are compact cards, the first full width,
+the rest two in a row (three on a wide screen); a card whose longest word does
+not fit takes the row alone. A card's colour comes from its category
+(`lib/tones.ts`); the participant's own categories and none are white.
+
+The filter icon opens `FilterSheet`: Status (Active by default), Points and
+Category (several at once: the standard set in `lib/categories.ts` and the
+user's own). Only Show goals applies the choices; Reset sets the defaults in the
+sheet. What differs from the defaults is in the URL (`lib/goalFilters.ts`),
+counted on the icon and listed above the goals, each removable. When nothing
+matches, a card offers Reset filters. Add goal opens `AddGoalSheet` (title,
+description, target date, category with suggestions); goals added by hand earn
+no points.
 
 - API: `GET /api/goals` (`useGoals`, filtered on the client),
   `GET /api/categories` (`useCategories`), `POST /api/goals` (`useCreateGoal`).
@@ -184,8 +192,9 @@ is not obvious. Re-export new hook files from `src/api/index.ts`. Never call
 `fetch` from a screen.
 
 **A new component.** Put shared, data-free UI in `src/components/` (one
-component per file, props typed, Tailwind classes; the brand colour is
-`brand`/`brand-dark` from `src/index.css`). A component used by one screen
+component per file, props typed, Tailwind classes; colours, fonts, sizes and
+radii only from the tokens in `src/index.css`, icons from `lucide-react`; the
+old `brand` colours go away with #57). A component used by one screen
 stays next to that screen (e.g. `AddGoalSheet`). Helpers
 that are not components go to `src/lib/` (fast refresh wants component files to
 export only components).

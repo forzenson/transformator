@@ -39,11 +39,18 @@ function AddGoalForm({ onDone, initialCategory = '' }: { onDone: () => void; ini
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      <Input
+        label="Title"
+        required
+        maxLength={200}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        autoFocus
+      />
       <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
       <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
       <CategoryInput value={category} onChange={setCategory} />
-      <p className="text-xs text-slate-500">
+      <p className="text-body font-medium opacity-72">
         Goals added here earn no points. To score one in the Rating, set it with the Coach.
       </p>
       <ErrorText error={create.error} />

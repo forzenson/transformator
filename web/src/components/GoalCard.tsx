@@ -1,41 +1,224 @@
+import { ArrowUpRight, Check, MessageCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Goal } from '../api/types'
-import { formatDate } from '../lib/format'
-import { StatusBadge } from './StatusBadge'
+import { cn } from '../lib/cn'
+import { dateParts, statusLabel } from '../lib/format'
+import { categoryTone, tones } from '../lib/tones'
+import { CategoryIcon } from './CategoryIcon'
+import { ProgressBar } from './ProgressBar'
 
-type Props = {
-  goal: Goal
-  /** Where the card links; omit for a card that does not link. */
-  to?: string
+type Props = { goal: Goal; to: string }
+
+/** The title's link covers the whole card, so the card is one target with a short name. */
+function TitleLink({ to, className, children }: { to: string; className: string; children: string }) {
+  return (
+    <h2 className={cn('font-extrabold wrap-break-word', className)}>
+      <Link
+        to={to}
+        className="after:absolute after:inset-0 after:rounded-card focus-visible:shadow-none focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-6 focus-visible:after:outline-current"
+      >
+        {children}
+      </Link>
+    </h2>
+  )
 }
 
-export function GoalCard({ goal, to }: Props) {
-  const body = (
-    <>
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-medium text-slate-900">{goal.title}</p>
-        <StatusBadge status={goal.status} />
-      </div>
-      {goal.description ? <p className="mt-1 line-clamp-2 text-sm text-slate-600">{goal.description}</p> : null}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
-        {goal.points > 0 ? <span className="font-medium text-amber-700">{goal.points} pts</span> : null}
-        {goal.category ? <span>{goal.category}</span> : null}
-        {goal.steps.length > 0 ? (
-          <span>
-            {goal.steps_done.filter(Boolean).length}/{goal.steps.length} steps
-          </span>
-        ) : null}
-        {goal.target_date ? <span>Target {formatDate(goal.target_date)}</span> : null}
-        {goal.from_chat ? <span>From chat</span> : null}
-      </div>
-    </>
+function Arrow() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current"
+    >
+      <ArrowUpRight size={18} />
+    </span>
   )
-  const cls = 'block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200'
-  return to ? (
-    <Link to={to} className={cls + ' hover:ring-brand/40'}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+}
+
+/** One card of many: category, title, step count, points and progress. `wide` is the full-width first card. */
+export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
+  const { card, dark } = tones[categoryTone(goal.category)]
+  const total = goal.steps.length
+  const done = goal.steps_done.filter(Boolean).length
+  const bar = <ProgressBar label="Steps done" value={done} max={total} dark={dark} className={wide ? 'flex-1' : ''} />
+  return (
+    <article
+      className={cn(
+        'relative flex h-full flex-col rounded-card transition active:scale-[0.99]',
+        wide ? 'p-[18px] pt-4' : 'p-3.5',
+        card,
+      )}
+    >
+      <div className="flex items-center gap-1.5">
+        <CategoryIcon category={goal.category} />
+        {/* w-0 grow: a long label is cut rather than widening the card. */}
+        <span className={cn('w-0 flex-1 truncate font-semibold', wide ? 'text-body' : 'text-label')}>
+          {goal.category || 'No category'}
+        </span>
+        <Arrow />
+      </div>
+      <TitleLink to={to} className="mt-3 mb-4 line-clamp-3 text-goal-sm">
+        {goal.title}
+      </TitleLink>
+      <div className="mt-auto flex flex-col gap-3">
+        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+          {total > 0 ? (
+            <span className="font-display text-count" aria-label={`${done} of ${total} steps done`} role="img">
+              {done}/{total}
+            </span>
+          ) : null}
+          {total > 0 && wide ? bar : null}
+          {goal.status !== 'active' ? <span className="text-label font-bold">{statusLabel[goal.status]}</span> : null}
+          {goal.points > 0 ? (
+            <span
+              className={cn(
+                'ml-auto rounded-full px-3 py-1.5 font-display text-badge whitespace-nowrap',
+                categoryTone(goal.category) === 'white' ? 'bg-lime' : 'border-[1.5px] border-current',
+              )}
+            >
+              {goal.points} pts
+            </span>
+          ) : null}
+        </div>
+        {total > 0 && !wide ? bar : null}
+      </div>
+    </article>
+  )
+}
+
+/** The only goal in the list: the card with its description, then tiles for steps, points and the target date. */
+export function GoalCardExpanded({ goal, to }: Props) {
+  const { card, dark } = tones[categoryTone(goal.category)]
+  const pill = 'inline-flex min-h-8 min-w-0 items-center gap-2 rounded-full px-3 text-body'
+  return (
+    <div className="flex flex-col gap-pack">
+      <article className={cn('relative rounded-card p-5 pt-[18px] transition active:scale-[0.99]', card)}>
+        <div className="flex items-center gap-1.5">
+          <span className={cn(pill, 'font-bold', dark ? 'bg-white text-onyx' : 'bg-onyx text-white')}>
+            <CategoryIcon category={goal.category} />
+            <span className="truncate">{goal.category || 'No category'}</span>
+          </span>
+          <span className={cn(pill, 'shrink-0 border-[1.5px] border-current font-semibold')}>
+            {statusLabel[goal.status]}
+          </span>
+          <span className="ml-auto">
+            <Arrow />
+          </span>
+        </div>
+        <TitleLink to={to} className="mt-3.5 text-goal">
+          {goal.title}
+        </TitleLink>
+        {goal.description ? (
+          <p className="mt-3 line-clamp-2 text-body font-medium wrap-break-word opacity-72">{goal.description}</p>
+        ) : null}
+        {goal.from_chat ? (
+          <p className="mt-3 flex items-center gap-2 text-body font-semibold">
+            <MessageCircle aria-hidden="true" size={16} />
+            From chat
+          </p>
+        ) : null}
+      </article>
+      <Tiles goal={goal} />
+    </div>
+  )
+}
+
+function Tiles({ goal }: { goal: Goal }) {
+  const target = goal.target_date ? dateParts(goal.target_date) : null
+  const points =
+    goal.points > 0 ? (
+      <Tile label="Points" className={tones.crimson.card}>
+        <p className="font-display text-figure">{goal.points}</p>
+      </Tile>
+    ) : null
+  const date = target ? (
+    <Tile label="Target" aside={target.year} className={tones.teal.card}>
+      <p className="font-display text-figure-sm whitespace-nowrap">{target.day}</p>
+    </Tile>
+  ) : null
+  const side = points || date
+  if (goal.steps.length === 0) {
+    return side ? (
+      <div className="flex gap-pack *:flex-1">
+        {points}
+        {date}
+      </div>
+    ) : null
+  }
+  return (
+    <div className="flex min-h-[264px] gap-pack">
+      <StepsTile goal={goal} />
+      {side ? (
+        <div className="flex min-w-0 flex-[162] flex-col gap-pack *:flex-1">
+          {points}
+          {date}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Tile(props: { label: string; aside?: string; className: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={props.label}
+      className={cn('flex min-h-32 min-w-0 flex-col justify-between gap-4 rounded-card p-[18px]', props.className)}
+    >
+      <div className="flex justify-between gap-2 text-body font-semibold">
+        <h3>{props.label}</h3>
+        {props.aside ? <span>{props.aside}</span> : null}
+      </div>
+      {props.children}
+    </section>
+  )
+}
+
+/** With up to this many steps each one is a block; more become a bar. */
+const MAX_BLOCKS = 4
+
+function StepsTile({ goal }: { goal: Goal }) {
+  const total = goal.steps.length
+  const done = goal.steps_done.filter(Boolean).length
+  const figure = (
+    <p className="font-display text-figure" role="img" aria-label={`${done} of ${total} steps done`}>
+      {done}/{total}
+    </p>
+  )
+  const box = cn('flex min-w-0 flex-[188] rounded-card', tones.aqua.card)
+  if (total > MAX_BLOCKS) {
+    return (
+      <section aria-label="Steps" className={cn(box, 'flex-col justify-between p-[18px]')}>
+        <h3 className="text-body font-semibold">Steps</h3>
+        <div className="flex flex-col gap-5">
+          {figure}
+          <ProgressBar label="Steps done" value={done} max={total} />
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section aria-label="Steps" className={cn(box, 'justify-between gap-2 p-3.5 pl-[18px]')}>
+      <div className="flex flex-col justify-between pt-1 pb-1.5">
+        <h3 className="text-body font-semibold">Steps</h3>
+        {figure}
+      </div>
+      {/* Fills from the bottom up, like the count next to it. */}
+      <div aria-hidden="true" className="flex w-[60px] shrink-0 flex-col gap-[5px]">
+        {goal.steps.map((_, i) => {
+          const filled = i >= total - done
+          return (
+            <span
+              key={i}
+              className={cn(
+                'flex flex-1 items-center justify-center rounded-3xl border-[1.5px] border-onyx',
+                filled && 'bg-onyx text-lime',
+              )}
+            >
+              {filled ? <Check size={18} strokeWidth={2.5} /> : null}
+            </span>
+          )
+        })}
+      </div>
+    </section>
   )
 }

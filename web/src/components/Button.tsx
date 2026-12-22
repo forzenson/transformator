@@ -4,10 +4,10 @@ import { cn } from '../lib/cn'
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-dark disabled:bg-brand/50',
-  secondary: 'bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50',
-  danger: 'bg-white text-red-600 ring-1 ring-red-200 hover:bg-red-50',
-  ghost: 'text-brand hover:bg-brand/10',
+  primary: 'bg-onyx text-white',
+  secondary: 'border-[1.5px] border-current text-onyx',
+  danger: 'border-[1.5px] border-current text-crimson',
+  ghost: 'text-onyx underline underline-offset-4',
 }
 
 type Props = ComponentProps<'button'> & {
@@ -31,9 +31,9 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex items-center justify-center gap-2 rounded-full font-bold transition active:scale-97 disabled:cursor-not-allowed disabled:opacity-50',
         variants[variant],
-        block && 'w-full',
+        block ? 'min-h-[58px] w-full px-5 text-action' : 'min-h-[46px] px-4 text-body',
         className,
       )}
       {...rest}

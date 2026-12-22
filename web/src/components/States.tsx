@@ -41,7 +41,7 @@ export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null
   const message = error instanceof Error ? error.message : 'Something went wrong.'
   return (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-body font-semibold text-crimson">
       {message}
     </p>
   )
