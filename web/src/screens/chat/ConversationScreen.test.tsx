@@ -176,58 +176,6 @@ it('offers Yes / No under the latest proposal only, and sends the answer', async
   expect(screen.queryByRole('listitem', { name: 'Quick answers' })).not.toBeInTheDocument()
 })
 
-it('dictates into the composer without sending, and hides the mic without support', async () => {
-  const instances: FakeRecognition[] = []
-  class FakeRecognition {
-    lang = ''
-    interimResults = false
-    continuous = false
-    onresult: ((e: { results: { transcript: string }[][] }) => void) | null = null
-    onerror: ((e: { error: string }) => void) | null = null
-    onend: (() => void) | null = null
-    start = vi.fn()
-    stop = vi.fn(() => this.onend?.())
-    abort = vi.fn(() => this.onend?.())
-    constructor() {
-      instances.push(this)
-    }
-  }
-  vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
-  const fetch = mockFetch({
-    'GET /api/conversations': conversations,
-    'GET /api/conversations/c1/messages': { body: { messages: [] } },
-  })
-  renderApp('/chat/c1', { token: 't' })
-  await userEvent.type(await screen.findByLabelText('Message'), 'Goal:')
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  expect(instances).toHaveLength(1)
-  act(() => instances[0]!.onresult!({ results: [[{ transcript: 'run 10 km' }], [{ transcript: ' by March' }]] }))
-  expect(screen.getByLabelText('Message')).toHaveValue('Goal: run 10 km by March')
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'true')
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
-  expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
-
-  // Typing while listening stops dictation, so it cannot overwrite the text.
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  const second = instances[1]!
-  await userEvent.type(screen.getByLabelText('Message'), '!')
-  expect(second.abort).toHaveBeenCalled()
-  expect(second.onresult).toBeNull()
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByLabelText('Message')).toHaveValue('Goal: run 10 km by March!')
-})
-
-it('shows no mic where the browser cannot dictate', async () => {
-  mockFetch({
-    'GET /api/conversations': conversations,
-    'GET /api/conversations/c1/messages': { body: { messages: [] } },
-  })
-  renderApp('/chat/c1', { token: 't' })
-  await screen.findByLabelText('Message')
-  expect(screen.queryByRole('button', { name: 'Dictate' })).not.toBeInTheDocument()
-})
-
 it('offers Yes / No under a proposal that just arrived', async () => {
   mockFetch({
     'GET /api/conversations': conversations,
@@ -249,23 +197,7 @@ it('offers Yes / No under a proposal that just arrived', async () => {
   expect(within(answers).getByRole('button', { name: 'Yes, create goal' })).toBeInTheDocument()
 })
 
-it('sends once when tapped twice, and drops what dictation still hears after Send', async () => {
-  const instances: { onresult: ((e: unknown) => void) | null; abort: () => void }[] = []
-  class FakeRecognition {
-    lang = ''
-    interimResults = false
-    continuous = false
-    onresult: ((e: unknown) => void) | null = null
-    onerror = null
-    onend: (() => void) | null = null
-    start = vi.fn()
-    stop = vi.fn()
-    abort = vi.fn(() => this.onend?.())
-    constructor() {
-      instances.push(this)
-    }
-  }
-  vi.stubGlobal('webkitSpeechRecognition', FakeRecognition)
+it('sends once when tapped twice', async () => {
   let posts = 0
   mockFetch({
     'GET /api/conversations': conversations,
@@ -278,19 +210,12 @@ it('sends once when tapped twice, and drops what dictation still hears after Sen
     },
   })
   renderApp('/chat/c1', { token: 't' })
-  await userEvent.click(await screen.findByRole('button', { name: 'Dictate' }))
-  const rec = instances[0]!
-  const onresult = rec.onresult!
-  act(() => onresult({ results: [[{ transcript: 'run 10 km' }]] }))
+  await userEvent.type(await screen.findByLabelText('Message'), 'run 10 km')
   const form = screen.getByLabelText('Message').closest('form')!
   act(() => {
     form.requestSubmit()
     form.requestSubmit()
   })
-  // A late result after Send must not refill the composer: the browser has
-  // no handler left to call.
-  expect(rec.abort).toHaveBeenCalled()
-  expect(rec.onresult).toBeNull()
   expect(await screen.findByText('Nice.')).toBeInTheDocument()
   expect(posts).toBe(1)
   expect(screen.getByLabelText('Message')).toHaveValue('')

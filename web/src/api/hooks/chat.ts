@@ -11,12 +11,18 @@ export function useConversations() {
   })
 }
 
+/** Starts a chat with the coach; the caller opens it. */
 export function useCreateConversation() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => request<Conversation>('/api/conversations', { method: 'POST', body: {} }),
-    onSuccess: (c) => {
-      qc.setQueryData<Conversation[]>(keys.conversations, (old) => (old ? [c, ...old] : [c]))
+    onSuccess: async (c) => {
+      // A list on its way may lack this chat. One not loaded yet stays so:
+      // seeded with one chat it would hide the rest.
+      const list = { queryKey: keys.conversations, exact: true }
+      await qc.cancelQueries(list)
+      qc.setQueryData<Conversation[]>(keys.conversations, (old) => old && [c, ...old])
+      void qc.invalidateQueries(list)
       qc.setQueryData<Message[]>(keys.messages(c.id), [])
     },
   })

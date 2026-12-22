@@ -53,10 +53,7 @@ coach's replies render as Markdown (`components/Markdown.tsx`, react-markdown,
 loaded lazily; raw HTML and images are never rendered, a line break stays one). Send empties the composer at once and
 shows the message with "Coach is typing…"; a failed send keeps the message in
 the thread with the error, Retry and Edit (back into the composer); the server
-forgets a message the coach failed to answer, so Retry then makes no copy. Typing stops dictation. The microphone dictates into the
-composer with the browser's speech recognition (`lib/dictation.ts`, the
-browser's language, one phrase per tap), never sending by itself; Send drops
-what is still being recognised; hidden where the browser has none. Send is off
+forgets a message the coach failed to answer, so Retry then makes no copy. Send is off
 while a message is in flight or failed (Retry or Edit it first), and a double
 tap sends once. `ConversationRoute` gives each chat a fresh screen. Under the latest message, when it is a proposal (`proposal: true`), two
 buttons send "Yes, create goal" or "No, I want to change something". When the
@@ -101,16 +98,16 @@ Category (several at once: the standard set in `lib/categories.ts` and the
 user's own). Only Show goals applies the choices; Reset sets the defaults in the
 sheet. What differs from the defaults is in the URL (`lib/goalFilters.ts`),
 counted on the icon and listed above the goals, each removable. When nothing
-matches, a card offers Reset filters. Add goal opens `AddGoalSheet` (title,
-description, target date, category with suggestions); goals added by hand earn
-no points.
+matches, a card offers Reset filters. Add goal starts a new chat with the
+Coach, who forms the goal and scores it; there is no form to add one by hand.
 
 Proposals to do a goal together (`GoalRequests`) are at the top: those to
 answer (Do it together / Decline) first, then the user's own (Take back). The My
 Goals tab carries a dot while one waits for an answer.
 
 - API: `GET /api/goals` (`useGoals`, filtered on the client),
-  `GET /api/categories` (`useCategories`), `POST /api/goals` (`useCreateGoal`).
+  `GET /api/categories` (`useCategories`), `POST /api/conversations`
+  (`useCreateConversation`).
 - TODO: search, sort, pull to refresh.
 
 ## Goal — `/goals/:goalId`
@@ -214,7 +211,7 @@ is not obvious. Re-export new hook files from `src/api/index.ts`. Never call
 component per file, props typed, Tailwind classes; colours, fonts, sizes and
 radii only from the tokens in `src/index.css`, icons from `lucide-react`; the
 text colour of each card colour is in `src/lib/tones.ts`). A component used by one screen
-stays next to that screen (e.g. `AddGoalSheet`). Helpers
+stays next to that screen (e.g. `FilterSheet`). Helpers
 that are not components go to `src/lib/` (fast refresh wants component files to
 export only components).
 
@@ -227,7 +224,8 @@ export only components).
 
 ## Open product questions
 
-- Points come only from the assistant; a goal added by hand stays at 0, stays
+- Points come only from the assistant; a goal added by hand (old ones, or through
+  the API) stays at 0, stays
   out of the Rating, and points cannot be edited. Editing the title,
   description or deadline of a scored goal drops its points to 0.
 - `GET /api/conversations/{id}/messages` does not say which goals a message

@@ -1,9 +1,8 @@
-import { ArrowUp, Mic, Trash2 } from 'lucide-react'
+import { ArrowUp, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useConversations, useCreatedGoals, useMessages, useSendMessage } from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
-import { useDictation } from '../../lib/dictation'
 import { useTrashChat } from '../../lib/trashChat'
 import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
@@ -31,7 +30,6 @@ export function ConversationScreen() {
   const navigate = useNavigate()
   const onDelete = () => remove.trash({ id: conversationId }, () => navigate('/', { replace: true }))
   const [draft, setDraft] = useState('')
-  const dictation = useDictation(setDraft)
   const bottom = useRef<HTMLDivElement>(null)
 
   const count = messages.data?.length ?? 0
@@ -47,7 +45,6 @@ export function ConversationScreen() {
   function post(content: string) {
     if (inFlight.current) return
     inFlight.current = true
-    dictation.abort()
     send.mutate(content, {
       onSettled: () => {
         inFlight.current = false
@@ -126,7 +123,6 @@ export function ConversationScreen() {
                       <Button
                         variant="ghost"
                         onClick={() => {
-                          dictation.abort()
                           setDraft(send.variables ?? '')
                           send.reset()
                         }}
@@ -145,9 +141,6 @@ export function ConversationScreen() {
         )}
         <div ref={bottom} />
       </div>
-      <p className="px-1 pb-2 text-body font-semibold text-crimson empty:hidden" role="alert">
-        {dictation.error}
-      </p>
       <form onSubmit={onSubmit} className="flex items-end gap-1.5">
         <label htmlFor="composer" className="sr-only">
           Message
@@ -157,31 +150,16 @@ export function ConversationScreen() {
           rows={1}
           value={draft}
           maxLength={4000}
-          onChange={(e) => {
-            // Typing takes over from dictation, which would overwrite it.
-            if (dictation.listening) dictation.abort()
-            setDraft(e.target.value)
-          }}
+          onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               e.currentTarget.form?.requestSubmit()
             }
           }}
-          placeholder={dictation.listening ? 'Listening…' : 'Message the coach'}
+          placeholder="Message the coach"
           className="field-sizing-content max-h-32 min-h-[52px] min-w-0 flex-1 resize-none rounded-field border-[1.5px] border-onyx bg-white px-5 py-3.5 text-base leading-snug font-medium placeholder:text-onyx/60"
         />
-        {dictation.supported ? (
-          <IconButton
-            label="Dictate"
-            aria-pressed={dictation.listening}
-            onClick={() => (dictation.listening ? dictation.stop() : dictation.start(draft))}
-            size="lg"
-            className={cn(dictation.listening && 'animate-pulse bg-crimson text-white')}
-          >
-            <Mic aria-hidden="true" size={20} />
-          </IconButton>
-        ) : null}
         <IconButton
           type="submit"
           label="Send"

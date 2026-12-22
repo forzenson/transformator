@@ -66,6 +66,11 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 		writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
 		return
 	}
+	person, err := s.q.GetUser(r.Context(), id)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
 	as, err := s.q.ListAchievements(r.Context(), db.ListAchievementsParams{Viewer: u.ID, Participant: id})
 	if err != nil {
 		internalError(w, r, err)
@@ -76,7 +81,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 			Partner:   toPerson(a.OtherID, a.OtherName, a.OtherAvatarUrl, a.OtherAvatarSetAt),
-			Join:      joinState(a, u.ID),
+			Join:      joinState(a, u.ID, s.canSignIn(person)),
 		})
 		if a.TargetDate != nil {
 			d := a.TargetDate.Format(dateLayout)
@@ -89,7 +94,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 	writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
 }
 
-func joinState(a db.ListAchievementsRow, viewer uuid.UUID) string {
+func joinState(a db.ListAchievementsRow, viewer uuid.UUID, ownerCanAnswer bool) string {
 	switch {
 	case a.Status != "active" || a.OtherID != nil || a.OwnerID == viewer:
 		return ""
@@ -97,6 +102,8 @@ func joinState(a db.ListAchievementsRow, viewer uuid.UUID) string {
 		return "asked"
 	case a.Request == "invite":
 		return "invited"
+	case !ownerCanAnswer:
+		return ""
 	default:
 		return "open"
 	}

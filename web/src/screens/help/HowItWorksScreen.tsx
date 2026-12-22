@@ -8,7 +8,7 @@ import { RANKS } from '../../lib/rank'
 const steps = [
   'Tell the Coach what you want to achieve. It checks that the goal is realistic for you and proposes it with points and first steps.',
   'Say yes and the goal lands in My Goals. Nothing is created until you agree.',
-  'Points show how hard a goal is, from 10 to 100. Only goals set with the Coach have them; goals you add by hand earn none.',
+  'Points show how hard a goal is, from 10 to 100. Changing the title, description or date of a goal later drops them to 0.',
   'When you finish, mark the goal done with a short proof: text and, if you like, a photo. Only then the points are yours.',
   `Points add up to your rank: ${RANKS.map((r) => `${r.name} from ${r.from}`).join(', ')}.`,
   'Do a goal together with someone: you share the steps, and each of you gets half of the points.',
@@ -42,7 +42,7 @@ export function HowItWorksScreen() {
       <div className="flex flex-col gap-pack">
         <video
           // The number is new with each recording, so no browser plays an old copy.
-          src="/how-it-works.mp4?v=2"
+          src="/how-it-works.mp4?v=3"
           controls
           playsInline
           // It has no sound; browsers start only muted video by themselves.

@@ -112,12 +112,12 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | GET | `/api/goals/{id}/proof/photo` | | the photo; for the goal's owner and partner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
 | DELETE | `/api/goals/{id}` | | 204; 409 `shared` while it has a partner, unless abandoned |
 | POST | `/api/goals/{id}/invite` | `{user_id}` | 204; the owner proposes an active goal without a partner to someone; 409 `already_requested`, `shared` or `not_active` |
-| POST | `/api/goals/{id}/join` | | 204; asks the owner of a goal in progress in the Rating to do it together; 404 when it is hidden, finished, one's own or has a partner; 409 `already_requested` |
+| POST | `/api/goals/{id}/join` | | 204; asks the owner of a goal in progress in the Rating to do it together; 404 when it is hidden, finished, one's own, has a partner or its owner cannot sign in; 409 `already_requested` |
 | POST | `/api/goals/{id}/leave` | | 204; the partner of an active goal steps out and its owner goes on alone; 409 `not_partner` for its owner, `not_active` when finished |
 | GET | `/api/goal-requests` | | `{requests: GoalRequest[]}` to and from the user, newest first; only about goals still open to a partner |
 | POST | `/api/goal-requests/{id}/accept` | | `Goal`, now shared; only the side it was made to; the goal's other requests are dropped; 404 when it is no longer open |
 | DELETE | `/api/goal-requests/{id}` | | 204; declines a request, or takes back one's own |
-| GET | `/api/people` | | `{people: Person[]}` everyone else with an account, A–Z, to invite |
+| GET | `/api/people` | | `{people: Person[]}` everyone else who can sign in (Google or a password; dev accounts only while dev sign-in is on), A–Z, to invite |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
 | GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` scored goals in progress, then done ones newest first (none for others when `goals_private`); 404 for a user with no scored goals |

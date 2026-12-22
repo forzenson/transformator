@@ -1,6 +1,9 @@
--- Everyone else who has an account, to invite to a goal.
+-- Everyone else who can sign in and see an invitation. Accounts from the dev
+-- sign-in (a name, no way back in) count only while it is on.
 -- name: ListPeople :many
-SELECT id, display_name, avatar_url, avatar_set_at FROM users WHERE id <> $1 ORDER BY lower(display_name), id LIMIT 1000;
+SELECT id, display_name, avatar_url, avatar_set_at FROM users
+WHERE id <> sqlc.arg(user_id) AND (google_sub IS NOT NULL OR password_hash IS NOT NULL OR sqlc.arg(dev_login)::bool)
+ORDER BY lower(display_name), id LIMIT 1000;
 
 -- An owner's invitation. No row: they already have a request about this goal.
 -- name: InviteToGoal :execrows
@@ -11,11 +14,13 @@ WHERE g.id = sqlc.arg(goal_id) AND g.owner_id = sqlc.arg(owner_id) AND g.status 
 ON CONFLICT DO NOTHING;
 
 -- Someone else's goal that the user may ask to join: they can see it in the
--- Rating, it is in progress and has no partner yet.
+-- Rating, it is in progress, has no partner yet and its owner can sign in to
+-- answer.
 -- name: GetJoinable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
 WHERE g.id = sqlc.arg(goal_id) AND g.owner_id <> sqlc.arg(user_id) AND g.partner_id IS NULL
-  AND g.status = 'active' AND g.points > 0 AND u.goals_public;
+  AND g.status = 'active' AND g.points > 0 AND u.goals_public
+  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR sqlc.arg(dev_login)::bool);
 
 -- name: AskToJoinGoal :execrows
 INSERT INTO goal_requests (goal_id, user_id, kind) VALUES ($1, $2, 'ask') ON CONFLICT DO NOTHING;

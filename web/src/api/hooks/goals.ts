@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { isApiError, request, requestBlob } from '../client'
 import { keys } from '../keys'
-import type { CreateGoalInput, Goal, UpdateGoalInput } from '../types'
+import type { Goal, UpdateGoalInput } from '../types'
 
 export function useGoals() {
   return useQuery({
@@ -42,17 +42,6 @@ function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
     void qc.invalidateQueries({ queryKey: keys.goal(id), exact: true })
     refreshLists(qc)
   }
-}
-
-export function useCreateGoal() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreateGoalInput) => request<Goal>('/api/goals', { method: 'POST', body: input }),
-    onSuccess: (g) => {
-      qc.setQueryData(keys.goal(g.id), g)
-      refreshLists(qc)
-    },
-  })
 }
 
 /** `queue`: changes with the same name run one after another, in order. */

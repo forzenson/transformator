@@ -156,13 +156,6 @@ export type DevLoginResponse = {
 
 export type SendMessageResponse = { messages: [Message, Message]; created_goals: Goal[] }
 
-export type CreateGoalInput = {
-  title: string
-  description?: string
-  target_date?: string | null
-  category?: string
-}
-
 /** A missing key leaves the field alone; `null` clears target_date. */
 export type UpdateGoalInput = Partial<
   Pick<Goal, 'title' | 'description' | 'target_date' | 'category' | 'steps' | 'steps_done'> & {
