@@ -21,6 +21,7 @@ import { Card } from '../../components/Card'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
+import { AppleWatchSection } from './AppleWatchSection'
 import { squareJpeg } from '../../lib/avatar'
 import { formatDate, LOCALE, plural } from '../../lib/format'
 
@@ -69,6 +70,7 @@ export function ProfileScreen() {
             <MyRank id={me.data.id} />
             <ProfileForm key={me.data.id} user={me.data} />
             <GarminSection user={me.data} />
+            <AppleWatchSection user={me.data} />
           </>
         )}
         <Button variant="secondary" className="mt-3" onClick={signOut}>

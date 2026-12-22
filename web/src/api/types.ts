@@ -22,6 +22,17 @@ export type User = {
   goals_public: boolean
   /** rejected: Garmin refused the key (expired or deleted). */
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }
+  /** The Apple Watch key; it comes back only once, when it is made. */
+  apple: { connected: boolean; set_at: string | null; last_data_at: string | null }
+}
+
+/** One day's totals from an Apple Watch; null for what the phone does not send. */
+export type AppleDay = {
+  date: string
+  steps: number | null
+  distance_m: number | null
+  exercise_min: number | null
+  energy_kcal: number | null
 }
 
 /** Which sign-in methods this server has on. */

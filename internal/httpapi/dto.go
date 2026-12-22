@@ -30,6 +30,7 @@ type User struct {
 	Sex          string `json:"sex"` // '' | male | female | other
 	GoalsPublic  bool   `json:"goals_public"`
 	Garmin       Garmin `json:"garmin"`
+	Apple        Apple  `json:"apple"`
 }
 
 // avatarURL is where a participant's picture is: our own copy of an upload
@@ -142,6 +143,7 @@ func toUser(u db.User) User {
 		Country: u.Country, City: u.City, About: u.About,
 		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,
 		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt, Rejected: u.GarminKeyRejectedAt != nil},
+		Apple:  Apple{Connected: u.AppleKeyHash != nil, SetAt: u.AppleKeySetAt, LastDataAt: u.AppleDataAt},
 	}
 }
 

@@ -86,6 +86,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/me/garmin", auth(s.clearGarminKey))
 	mux.Handle("GET /api/me/garmin/activity", auth(s.garminActivity))
 
+	mux.Handle("PUT /api/me/apple", auth(s.createAppleKey))
+	mux.Handle("DELETE /api/me/apple", auth(s.clearAppleKey))
+	mux.Handle("GET /api/me/apple", auth(s.listAppleDays))
+	// The iPhone Shortcut signs in with the participant's own key.
+	mux.HandleFunc("POST /api/health/apple", s.receiveAppleHealth)
+
 	mux.Handle("GET /api/conversations", auth(s.listConversations))
 	mux.Handle("POST /api/conversations", auth(s.createConversation))
 	mux.Handle("DELETE /api/conversations/{id}", auth(s.deleteConversation))
