@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
-const THEME = '#4f46e5'
+const THEME = '#0a100d'
 const out = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url))
 
 // `pad` shrinks the drawing towards the centre: maskable icons need their
@@ -15,7 +15,7 @@ function svg({ rounded = true, pad = 0 } = {}) {
   const t = (256 * pad).toFixed(1)
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="${THEME}"/>
-  <g transform="translate(${t} ${t}) scale(${s})" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(${t} ${t}) scale(${s})" fill="none" stroke="#beee62" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="256" cy="256" r="150" stroke-width="32"/>
     <circle cx="256" cy="256" r="70" stroke-width="32" opacity="0.55"/>
     <path d="M196 262l44 44 92-100" stroke-width="40"/>

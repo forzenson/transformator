@@ -1,14 +1,25 @@
+import { Check } from 'lucide-react'
+import { cn } from '../lib/cn'
 import { plural } from '../lib/format'
+import { ProgressBar } from './ProgressBar'
 
-/** The goal's steps, numbered Step 1, Step 2, …; ticked ones when `done` is given. */
+/** The goal's steps, numbered; with `done` given, ticked ones are struck through and dimmed. */
 export function GoalSteps({ steps, done, className }: { steps: string[]; done?: boolean[]; className?: string }) {
   if (steps.length === 0) return null
   return (
-    <ol aria-label="Steps" className={className ?? 'flex flex-col gap-1.5'}>
+    <ol aria-label="Steps" className={cn('flex flex-col gap-3 text-body font-medium', className)}>
       {steps.map((s, i) => (
-        <li key={i} className={done?.[i] ? 'text-sm text-slate-400 line-through' : 'text-sm text-slate-700'}>
-          {done ? <span aria-label={done[i] ? 'Done' : 'Not done'}>{done[i] ? '☑' : '☐'} </span> : null}
-          <span className="font-medium text-slate-900">Step {i + 1}.</span> {s}
+        <li key={i} className="flex gap-3">
+          <span
+            className={cn(
+              'flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current text-label font-bold',
+              done?.[i] && 'bg-onyx text-lime',
+            )}
+          >
+            {done?.[i] ? <Check aria-hidden="true" size={16} strokeWidth={2.5} /> : i + 1}
+            {done ? <span className="sr-only">{done[i] ? 'Done: ' : 'Not done: '}</span> : null}
+          </span>
+          <span className={cn('min-w-0 pt-0.5 wrap-break-word', done?.[i] && 'line-through opacity-72')}>{s}</span>
         </li>
       ))}
     </ol>
@@ -19,20 +30,11 @@ export function GoalSteps({ steps, done, className }: { steps: string[]; done?: 
 export function StepsProgress({ done, total }: { done: number; total: number }) {
   if (total === 0) return null
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-xs text-slate-500">
+    <div className="flex flex-col gap-2">
+      <p className="text-body font-medium opacity-72">
         {done} of {plural(total, 'step')} done
       </p>
-      <div
-        role="progressbar"
-        aria-label="Steps done"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        className="h-1.5 overflow-hidden rounded-full bg-slate-100"
-      >
-        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(done / total) * 100}%` }} />
-      </div>
+      <ProgressBar label="Steps done" value={done} max={total} />
     </div>
   )
 }

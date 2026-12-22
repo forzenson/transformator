@@ -80,8 +80,8 @@ it('shows a finished goal’s steps with their ticks', async () => {
   renderApp('/goals/g1', { token: 't' })
   const steps = await screen.findByRole('list', { name: 'Steps' })
   expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-    '☑ Step 1. Buy shoes.',
-    '☐ Step 2. Run 2 km on Monday.',
+    'Done: Buy shoes.',
+    '2Not done: Run 2 km on Monday.',
   ])
   expect(screen.getByRole('progressbar', { name: 'Steps done' })).toHaveAttribute('aria-valuenow', '1')
   expect(screen.queryByLabelText('Step 1')).not.toBeInTheDocument()
@@ -134,10 +134,10 @@ it('edits, adds and removes steps, saved with Save, without asking about points'
   await userEvent.click(screen.getByRole('button', { name: 'Remove step 1' }))
   // Focus moves to what is now step 1, not onto another Remove button.
   expect(screen.getByLabelText('Step 1')).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add step' }))
   expect(screen.getByLabelText('Step 2')).toHaveFocus()
   await userEvent.keyboard('  Run 10 km.  ')
-  await userEvent.click(screen.getByRole('button', { name: '+ Add step' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add step' }))
   expect(patches).toEqual([])
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
@@ -231,7 +231,7 @@ it('locks step editing while a tick is saved, and puts back the server’s ticks
   await userEvent.click(screen.getByRole('checkbox', { name: 'Step 2 done' }))
   expect(screen.getByLabelText('Step 1')).toHaveAttribute('readonly')
   expect(screen.getByRole('button', { name: 'Remove step 1' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: '+ Add step' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Add step' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
   release()

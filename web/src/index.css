@@ -34,6 +34,10 @@
   --text-count--line-height: 0.85;
   --text-badge: 18px;
   --text-badge--line-height: 1;
+  /* A screen title people wrote: a goal, a name, a chat. */
+  --text-written: 28px;
+  --text-written--line-height: 1.2;
+  --text-written--letter-spacing: -0.02em;
   --text-goal: 22px;
   --text-goal--line-height: 1.25;
   --text-goal--letter-spacing: -0.02em;
@@ -70,9 +74,6 @@
     }
   }
 
-  /* The old look; goes away with the last screen that uses it (#57). */
-  --color-brand: #4f46e5;
-  --color-brand-dark: #4338ca;
 }
 
 html,
@@ -98,7 +99,21 @@ body {
   box-shadow: 0 0 0 2px var(--color-white);
 }
 
+/* A goal's card grows into its screen; the tab bar stays above. */
+::view-transition-group(*) {
+  animation-duration: 220ms;
+}
+::view-transition-group(tab-bar) {
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

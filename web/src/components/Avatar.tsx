@@ -19,7 +19,7 @@ export function Avatar({ name, url, size = 'size-10' }: { name: string; url?: st
   return (
     <span
       aria-hidden="true"
-      className={cn('flex shrink-0 items-center justify-center rounded-full bg-brand/10 font-semibold text-brand', size)}
+      className={cn('flex shrink-0 items-center justify-center rounded-full bg-aqua font-extrabold text-onyx', size)}
     >
       {name.trim().charAt(0).toUpperCase() || '?'}
     </span>

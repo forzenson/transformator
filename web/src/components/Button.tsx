@@ -5,9 +5,9 @@ type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-onyx text-white',
-  secondary: 'border-[1.5px] border-current text-onyx',
-  danger: 'border-[1.5px] border-current text-crimson',
-  ghost: 'text-onyx underline underline-offset-4',
+  secondary: 'border-[1.5px] border-current',
+  danger: 'border-[1.5px] border-crimson text-crimson',
+  ghost: 'underline underline-offset-4',
 }
 
 type Props = ComponentProps<'button'> & {

@@ -9,12 +9,12 @@ export function Toaster() {
   return (
     <div role="status" aria-label="Notice" className="empty:hidden">
       {toast ? (
-        <div className="mx-3 mb-2 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">
+        <div className="mb-pack flex min-h-14 animate-fade-in items-center gap-3 rounded-card bg-onyx py-1.5 pr-2 pl-5 text-body font-semibold text-white outline-1 -outline-offset-1 outline-white/32">
           <span className="min-w-0 flex-1">{toast.text}</span>
           {toast.action ? (
             <button
               type="button"
-              className="min-h-9 rounded-lg px-2 font-semibold text-indigo-300 hover:bg-white/10"
+              className="min-h-11 rounded-full bg-lime px-4 font-bold text-onyx transition active:scale-97"
               onClick={() => {
                 const run = toast.action!.run
                 dismissToast()

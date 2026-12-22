@@ -17,7 +17,9 @@ import { useAuth } from '../../auth/useAuth'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Input, Select, TextArea } from '../../components/Input'
-import { PageHeader } from '../../components/PageHeader'
+import { Card } from '../../components/Card'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import { squareJpeg } from '../../lib/avatar'
 import { formatDate, LOCALE, plural } from '../../lib/format'
@@ -29,12 +31,13 @@ function MyRank({ id }: { id: string }) {
   if (!rating.data) return null
   const points = rating.data.find((p) => p.id === id)?.points ?? 0
   return (
-    <section aria-label="My rank" className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <p className="text-sm text-slate-700">
-        <span className="font-semibold text-amber-700">{points}</span> points
+    <Card aria-label="My rank" className="flex flex-col gap-5">
+      <p className="flex items-end gap-2">
+        <span className="font-display text-figure">{points}</span>{' '}
+        <span className="text-body font-semibold">points</span>
       </p>
       <RankProgress points={points} />
-    </section>
+    </Card>
   )
 }
 
@@ -43,16 +46,19 @@ export function ProfileScreen() {
   const { signOut } = useAuth()
 
   return (
-    <>
-      <PageHeader
+    <Screen tone="teal">
+      <ScreenHeader
         title="Profile"
         actions={
-          <Link to="/how-it-works" className="rounded-lg px-2 py-1 text-sm font-medium text-brand">
+          <Link
+            to="/how-it-works"
+            className="inline-flex min-h-[46px] shrink-0 items-center rounded-full border-[1.5px] border-current px-4 text-body font-bold transition active:scale-97"
+          >
             How it works
           </Link>
         }
       />
-      <div className="flex flex-col gap-6 p-4">
+      <div className="flex flex-col gap-pack">
         {me.isPending ? (
           <Loading />
         ) : me.isError ? (
@@ -65,12 +71,12 @@ export function ProfileScreen() {
             <GarminSection user={me.data} />
           </>
         )}
-        <Button variant="secondary" onClick={signOut}>
+        <Button variant="secondary" className="mt-3" onClick={signOut}>
           Sign out
         </Button>
-        <p className="text-center text-xs text-slate-400">TRANSFORMATOR v{__APP_VERSION__}</p>
+        <p className="mt-2 text-center text-label font-medium opacity-72">TRANSFORMATOR v{__APP_VERSION__}</p>
       </div>
-    </>
+    </Screen>
   )
 }
 
@@ -113,8 +119,8 @@ function ProfileForm({ user }: { user: User }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="font-semibold">About you</h2>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-card bg-white p-5 text-onyx">
+      <h2 className="font-display text-section">About you</h2>
       <Input
         label="Name"
         name="display_name"
@@ -123,7 +129,7 @@ function ProfileForm({ user }: { user: User }) {
         value={f.display_name}
         onChange={(e) => set('display_name', e.target.value)}
       />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <Input
           label="Country"
           name="country"
@@ -141,7 +147,7 @@ function ProfileForm({ user }: { user: User }) {
         onChange={(e) => set('about', e.target.value)}
         placeholder="What are you working on? How active are you now?"
       />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2">
         <Input
           label="Height, cm"
           name="height_cm"
@@ -180,45 +186,47 @@ function ProfileForm({ user }: { user: User }) {
         <option value="other">Other</option>
       </Select>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">Your goals in the Rating</legend>
-        <label className="flex items-start gap-2 text-sm">
+        <legend className="mb-1 text-body font-semibold">Your goals in the Rating</legend>
+        <label className="flex min-h-11 items-start gap-3 text-body">
           <input
             type="radio"
             name="goals_public"
-            className="mt-1"
+            className="mt-0.5 size-5 shrink-0 accent-onyx"
             checked={f.goals_public}
             onChange={() => set('goals_public', true)}
           />
           <span>
-            <span className="font-medium">Public</span>
-            <span className="block text-slate-500">
+            <span className="font-bold">Public</span>
+            <span className="block font-medium opacity-72">
               Everyone sees your goals from the coach, in progress and done, with your proof.
             </span>
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex min-h-11 items-start gap-3 text-body">
           <input
             type="radio"
             name="goals_public"
-            className="mt-1"
+            className="mt-0.5 size-5 shrink-0 accent-onyx"
             checked={!f.goals_public}
             onChange={() => set('goals_public', false)}
           />
           <span>
-            <span className="font-medium">Private</span>
-            <span className="block text-slate-500">Others see only your points and place.</span>
+            <span className="font-bold">Private</span>
+            <span className="block font-medium opacity-72">Others see only your points and place.</span>
           </span>
         </label>
       </fieldset>
-      <p className="text-xs text-slate-500">
+      <p className="text-body font-medium opacity-72">
         All fields are optional. Your name and picture show in the Rating; the rest stays private and helps the coach
         set goals that fit you.
       </p>
-      {badNumber ? <p className="text-sm text-red-700">Height, weight and age take whole numbers.</p> : null}
-      <Button type="submit" loading={update.isPending} disabled={!changed || !patch.display_name || badNumber}>
+      {badNumber ? (
+        <p className="text-body font-semibold text-crimson">Height, weight and age take whole numbers.</p>
+      ) : null}
+      <Button type="submit" block loading={update.isPending} disabled={!changed || !patch.display_name || badNumber}>
         Save
       </Button>
-      {update.isSuccess && !changed ? <p className="text-sm text-emerald-700">Saved.</p> : null}
+      {update.isSuccess && !changed ? <p className="text-body font-bold">Saved.</p> : null}
       <ErrorText error={update.error} />
     </form>
   )
@@ -243,29 +251,19 @@ function AvatarPicker({ user }: { user: User }) {
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <Avatar name={user.display_name} url={user.avatar_url} size="size-16 text-2xl" />
+    <Card className="flex items-center gap-4">
+      <Avatar name={user.display_name} url={user.avatar_url} size="size-20 text-section" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="min-w-0">
-          <p className="truncate font-semibold">{user.display_name}</p>
-          {user.email ? <p className="truncate text-xs text-slate-500">{user.email}</p> : null}
+          <p className="truncate text-goal-sm font-extrabold">{user.display_name}</p>
+          {user.email ? <p className="truncate text-body font-medium opacity-72">{user.email}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            className="min-h-9 px-3"
-            loading={upload.isPending}
-            onClick={() => input.current?.click()}
-          >
+          <Button variant="secondary" loading={upload.isPending} onClick={() => input.current?.click()}>
             {user.custom_avatar ? 'Change photo' : 'Upload photo'}
           </Button>
           {user.custom_avatar ? (
-            <Button
-              variant="secondary"
-              className="min-h-9 px-3"
-              loading={clear.isPending}
-              onClick={() => clear.mutate()}
-            >
+            <Button variant="secondary" loading={clear.isPending} onClick={() => clear.mutate()}>
               Remove
             </Button>
           ) : null}
@@ -273,7 +271,7 @@ function AvatarPicker({ user }: { user: User }) {
         <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Photo" onChange={onPick} />
         <ErrorText error={readError ?? upload.error ?? clear.error} />
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -289,13 +287,13 @@ function GarminSection({ user }: { user: User }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <h2 className="font-semibold">Garmin</h2>
+    <Card className="flex flex-col gap-4">
+      <h2 className="font-display text-section">Garmin</h2>
       {g.connected ? (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-slate-700" data-testid="garmin-saved">
+          <p className="text-body font-medium" data-testid="garmin-saved">
             Key ending in <span className="font-mono">…{g.last4}</span>
-            {g.set_at ? <span className="text-slate-500">, saved {formatDate(g.set_at.slice(0, 10))}</span> : null}
+            {g.set_at ? <span className="opacity-72">, saved {formatDate(g.set_at.slice(0, 10))}</span> : null}
           </p>
           <Button
             variant="secondary"
@@ -309,12 +307,12 @@ function GarminSection({ user }: { user: User }) {
         </div>
       ) : null}
       {g.connected && g.rejected ? (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">
+        <p className="rounded-field bg-crimson p-4 text-body font-medium text-white" role="alert">
           Garmin refused this key; it may have expired. Create a new key in Garmin Connect and save it below.
         </p>
       ) : null}
       {g.connected && !g.rejected ? <GarminActivity /> : null}
-      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <Input
           label={g.connected ? 'Replace the key' : 'Personal API key'}
           name="garmin_key"
@@ -325,23 +323,23 @@ function GarminSection({ user }: { user: User }) {
           value={key}
           onChange={(e) => setKey(e.target.value)}
         />
-        <p className="text-xs text-slate-500">
+        <p className="text-body font-medium opacity-72">
           Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach reads
           your activities of the last four weeks and your steps of the last week.
         </p>
-        <Button type="submit" loading={save.isPending} disabled={key.trim().length < 16}>
+        <Button type="submit" variant="secondary" loading={save.isPending} disabled={key.trim().length < 16}>
           Save key
         </Button>
       </form>
       <ErrorText error={save.error ?? clear.error} />
-    </section>
+    </Card>
   )
 }
 
 /** What the coach sees from Garmin, so the participant can check the key works. */
 function GarminActivity() {
   const act = useGarminActivity(true)
-  if (act.isPending) return <p className="text-sm text-slate-500">Reading Garmin…</p>
+  if (act.isPending) return <p className="text-body font-medium opacity-72">Reading Garmin…</p>
   if (act.isError) return <ErrorText error={act.error} />
   const { activities, daily_steps: steps = [] } = act.data
   const byType = new Map<string, number>()
@@ -352,8 +350,8 @@ function GarminActivity() {
   const stepCounts = steps.map((d) => Number(d.totalSteps)).filter((n) => Number.isFinite(n))
   const avgSteps = stepCounts.length ? Math.round(stepCounts.reduce((a, b) => a + b, 0) / stepCounts.length) : null
   return (
-    <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" data-testid="garmin-activity">
-      <p className="font-medium">The coach sees</p>
+    <div className="rounded-field bg-aqua p-4 text-body font-medium" data-testid="garmin-activity">
+      <p className="font-bold">The coach sees</p>
       <p>
         {plural(activities.length, 'activity', 'activities')} since {formatDate(act.data.from)}
         {byType.size > 0 ? ': ' + [...byType].map(([t, n]) => `${t.replace(/_/g, ' ')} ×${n}`).join(', ') : ''}

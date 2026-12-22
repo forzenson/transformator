@@ -19,22 +19,19 @@ const tabs: Tab[] = [
 
 /**
  * The signed-in layout: the screen fills the window and scrolls inside <main>,
- * under the floating tab bar. The canvas colour follows the screen.
+ * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
 export function AppShell() {
   const { pathname } = useLocation()
-  // Screens not redesigned yet (#57) keep their light canvas.
-  const goals = pathname === '/goals'
-  // A chat fills the window exactly and scrolls inside; the others grow with their content.
-  const chat = pathname.startsWith('/chat/')
   return (
-    <div className={cn('relative h-full', goals ? 'bg-onyx' : 'bg-slate-50')}>
-      <main className="h-full overflow-y-auto pb-[calc(var(--spacing-nav)+32px+env(safe-area-inset-bottom))]">
-        <div className={cn('mx-auto max-w-md', chat ? 'h-full' : 'min-h-full', goals && 'md:max-w-3xl')}>
-          <Outlet />
-        </div>
+    <div className="relative h-full">
+      <main className="h-full overflow-y-auto">
+        <Outlet />
       </main>
-      <div className="pointer-events-none absolute inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-gutter *:pointer-events-auto">
+      <div
+        style={{ viewTransitionName: 'tab-bar' }}
+        className="pointer-events-none absolute inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-gutter *:pointer-events-auto"
+      >
         <Toaster />
         <nav
           aria-label="Main"

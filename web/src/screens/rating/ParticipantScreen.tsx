@@ -1,3 +1,4 @@
+import { Award, createLucideIcon, Hourglass, ThumbsUp, type LucideIcon } from 'lucide-react'
 import { useParams } from 'react-router'
 import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
@@ -5,7 +6,10 @@ import { useMe } from '../../api/hooks/auth'
 import { useParticipant, useReact } from '../../api/hooks/rating'
 import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
-import { PageHeader } from '../../components/PageHeader'
+import { Card } from '../../components/Card'
+import { CategoryIcon } from '../../components/CategoryIcon'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
@@ -17,8 +21,8 @@ export function ParticipantScreen() {
   const card = useParticipant(userId)
 
   return (
-    <>
-      <PageHeader title={card.data?.participant.display_name ?? 'Participant'} back="/rating" />
+    <Screen tone="lime">
+      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back="/rating" written />
       {card.isPending ? (
         <Loading />
       ) : card.isError ? (
@@ -28,34 +32,33 @@ export function ParticipantScreen() {
           <ErrorState error={card.error} onRetry={() => card.refetch()} />
         )
       ) : (
-        <Card card={card.data} />
+        <ParticipantView card={card.data} />
       )}
-    </>
+    </Screen>
   )
 }
 
-function Card({ card: { participant: p, achievements } }: { card: ParticipantCard }) {
+function Fact({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <section className="flex flex-col items-center gap-2 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-        <Avatar name={p.display_name} url={p.avatar_url} size="size-16 text-2xl" />
-        <p className="text-lg font-semibold">{p.display_name}</p>
-        <RankProgress points={p.points} />
-        <dl className="grid w-full grid-cols-3 text-center">
-          <div>
-            <dt className="text-xs text-slate-500">Place</dt>
-            <dd className="text-lg font-semibold">#{p.rank}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Points</dt>
-            <dd className="text-lg font-semibold text-amber-700">{p.points}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">In progress</dt>
-            <dd className="text-lg font-semibold">{p.active}</dd>
-          </div>
+    <div className="flex flex-col gap-2">
+      <dt className="text-label font-semibold opacity-72">{label}</dt>
+      <dd className="font-display text-figure-sm">{value}</dd>
+    </div>
+  )
+}
+
+function ParticipantView({ card: { participant: p, achievements } }: { card: ParticipantCard }) {
+  return (
+    <div className="flex flex-col gap-pack">
+      <Card tone="onyx" className="flex flex-col gap-6">
+        <Avatar name={p.display_name} url={p.avatar_url} size="size-20 text-section" />
+        <dl className="grid grid-cols-3 gap-2">
+          <Fact label="Place" value={p.rank} />
+          <Fact label="Points" value={p.points} />
+          <Fact label="In progress" value={p.active} />
         </dl>
-      </section>
+        <RankProgress points={p.points} dark />
+      </Card>
       {p.goals_private && achievements.length === 0 ? (
         <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>
       ) : (
@@ -86,33 +89,35 @@ function Section({
 }) {
   if (items.length === 0 && !empty) return null
   return (
-    <section className="flex flex-col gap-3" aria-label={title}>
-      <h2 className="font-semibold">{title}</h2>
+    <section className="flex flex-col gap-3 pt-4" aria-label={title}>
+      <h2 className="px-1 font-display text-section">{title}</h2>
       {items.length === 0 ? (
         <EmptyState title={empty ?? ''} />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-pack">
           {items.map((a) => (
-            <li key={a.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-              <div className="flex items-start justify-between gap-2">
-                <p className="font-medium text-slate-900">
-                  {a.status === 'done' ? '🏅' : '⏳'} {a.title}
-                </p>
-                <span className="shrink-0 text-sm font-semibold text-amber-700">{a.points} pts</span>
+            <li key={a.id} className="rounded-card bg-white p-5">
+              <div className="flex items-center gap-2">
+                <CategoryIcon category={a.category} />
+                <span className="w-0 flex-1 truncate text-body font-semibold">{a.category || 'No category'}</span>
+                <span className="rounded-full bg-lime px-3 py-1.5 font-display text-badge whitespace-nowrap">
+                  {a.points} pts
+                </span>
               </div>
-              <p className="mt-1 text-xs text-slate-500">
-                {[
-                  a.category,
-                  a.status === 'done'
-                    ? a.completed_at
-                      ? formatDay(a.completed_at)
-                      : ''
-                    : a.target_date
-                      ? `by ${formatDate(a.target_date)}`
-                      : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+              <p className="mt-3 text-goal-sm font-extrabold wrap-break-word">{a.title}</p>
+              <p className="mt-2 flex items-center gap-2 text-body font-medium opacity-72">
+                {a.status === 'done' ? (
+                  <Award aria-hidden="true" size={16} className="shrink-0" />
+                ) : (
+                  <Hourglass aria-hidden="true" size={16} className="shrink-0" />
+                )}
+                {a.status === 'done'
+                  ? a.completed_at
+                    ? `Done ${formatDay(a.completed_at)}`
+                    : 'Done'
+                  : a.target_date
+                    ? `In progress, by ${formatDate(a.target_date)}`
+                    : 'In progress'}
               </p>
               {a.proof ? (
                 <div className="mt-3">
@@ -129,7 +134,19 @@ function Section({
 }
 
 const reactionLabels: Record<ReactionKind, string> = { up: 'Big up', poop: 'Poop' }
-const reactionIcons: Record<ReactionKind, string> = { up: '👍', poop: '💩' }
+// Not in the icon set; drawn in its style.
+const Poop = createLucideIcon('poop', [
+  [
+    'path',
+    {
+      d: 'M6 20h12a3 3 0 0 0 1.3-5.7A3 3 0 0 0 16.6 10 3.2 3.2 0 0 0 14 5.6C13.9 4 12.9 3 11.4 2.6c.3 1.6-.4 2.5-1.7 3A3.2 3.2 0 0 0 7.4 10a3 3 0 0 0-2.7 4.3A3 3 0 0 0 6 20Z',
+      key: 'pile',
+    },
+  ],
+  ['path', { d: 'M9.8 12h.01M14.2 12h.01', key: 'eyes' }],
+  ['path', { d: 'M9.5 15.5c1.5 1.3 3.5 1.3 5 0', key: 'smile' }],
+])
+const reactionIcons: Record<ReactionKind, LucideIcon> = { up: ThumbsUp, poop: Poop }
 
 /** Counts under an achievement; others' achievements take a tap to react. */
 function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement: Achievement }) {
@@ -138,24 +155,21 @@ function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement
   // Counts only until we know who is looking, and on your own achievements.
   const own = !me.data || me.data.id === ownerId
   return (
-    <div className="mt-3 flex flex-col gap-1">
+    <div className="mt-4 flex flex-col gap-2">
       <div className="flex gap-2">
         {(['up', 'poop'] as const).map((kind) => {
           const mine = a.reactions.mine === kind
           const count = a.reactions[kind]
+          const Icon = reactionIcons[kind]
           const content = (
             <>
-              <span aria-hidden="true">{reactionIcons[kind]}</span>
+              <Icon aria-hidden="true" size={20} />
               <span>{count}</span>
             </>
           )
-          const look = 'flex min-h-8 items-center gap-1 rounded-full border px-3 text-sm'
+          const look = 'flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-bold'
           return own ? (
-            <span
-              key={kind}
-              className={cn(look, 'border-slate-200 text-slate-600')}
-              aria-label={`${reactionLabels[kind]}: ${count}`}
-            >
+            <span key={kind} className={cn(look, 'bg-onyx/10')} aria-label={`${reactionLabels[kind]}: ${count}`}>
               {content}
             </span>
           ) : (
@@ -168,8 +182,8 @@ function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement
               onClick={() => react.mutate({ goalId: a.id, kind: mine ? '' : kind })}
               className={cn(
                 look,
-                'transition disabled:opacity-60',
-                mine ? 'border-brand bg-brand/10 font-semibold text-brand' : 'border-slate-300 bg-white text-slate-700',
+                'border-[1.5px] border-onyx transition active:scale-95 disabled:opacity-60',
+                mine && 'bg-onyx text-lime',
               )}
             >
               {content}

@@ -6,6 +6,8 @@ import { cn } from '../lib/cn'
 import { dateParts, statusLabel } from '../lib/format'
 import { categoryTone, tones } from '../lib/tones'
 import { CategoryIcon } from './CategoryIcon'
+import { CategoryPill } from './CategoryPill'
+import { StatusBadge } from './StatusBadge'
 import { ProgressBar } from './ProgressBar'
 
 type Props = { goal: Goal; to: string }
@@ -16,6 +18,7 @@ function TitleLink({ to, className, children }: { to: string; className: string;
     <h2 className={cn('font-extrabold wrap-break-word', className)}>
       <Link
         to={to}
+        viewTransition
         className="after:absolute after:inset-0 after:rounded-card focus-visible:shadow-none focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-6 focus-visible:after:outline-current"
       >
         {children}
@@ -43,6 +46,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
   const bar = <ProgressBar label="Steps done" value={done} max={total} dark={dark} className={wide ? 'flex-1' : ''} />
   return (
     <article
+      style={{ viewTransitionName: `goal-${goal.id}` }}
       className={cn(
         'relative flex h-full flex-col rounded-card transition active:scale-[0.99]',
         wide ? 'p-[18px] pt-4' : 'p-3.5',
@@ -89,18 +93,15 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
 /** The only goal in the list: the card with its description, then tiles for steps, points and the target date. */
 export function GoalCardExpanded({ goal, to }: Props) {
   const { card, dark } = tones[categoryTone(goal.category)]
-  const pill = 'inline-flex min-h-8 min-w-0 items-center gap-2 rounded-full px-3 text-body'
   return (
     <div className="flex flex-col gap-pack">
-      <article className={cn('relative rounded-card p-5 pt-[18px] transition active:scale-[0.99]', card)}>
+      <article
+        style={{ viewTransitionName: `goal-${goal.id}` }}
+        className={cn('relative rounded-card p-5 pt-[18px] transition active:scale-[0.99]', card)}
+      >
         <div className="flex items-center gap-1.5">
-          <span className={cn(pill, 'font-bold', dark ? 'bg-white text-onyx' : 'bg-onyx text-white')}>
-            <CategoryIcon category={goal.category} />
-            <span className="truncate">{goal.category || 'No category'}</span>
-          </span>
-          <span className={cn(pill, 'shrink-0 border-[1.5px] border-current font-semibold')}>
-            {statusLabel[goal.status]}
-          </span>
+          <CategoryPill category={goal.category} dark={dark} />
+          <StatusBadge status={goal.status} />
           <span className="ml-auto">
             <Arrow />
           </span>

@@ -1,47 +1,41 @@
 import type { ReactNode } from 'react'
 import { isApiError } from '../api/client'
-import { Button } from './Button'
+import { MessageCard } from './MessageCard'
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
-  return (
-    <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
-      <span className="size-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-      {label}
-    </div>
-  )
+  return <MessageCard role="status" title={label} />
 }
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <p className="text-base font-semibold text-slate-800">{title}</p>
-      {children ? <p className="text-sm text-slate-500">{children}</p> : null}
-      {action ? <div className="mt-2">{action}</div> : null}
-    </div>
+    <MessageCard title={title} action={action}>
+      {children}
+    </MessageCard>
   )
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message = isApiError(error) || error instanceof Error ? error.message : 'Something went wrong.'
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <p className="text-base font-semibold text-slate-800">Could not load this</p>
-      <p className="text-sm text-slate-500">{message}</p>
-      {onRetry ? (
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
-        </Button>
-      ) : null}
-    </div>
+    <MessageCard
+      role="alert"
+      title="Could not load this"
+      action={onRetry ? { label: 'Try again', run: onRetry } : undefined}
+    >
+      {message}
+    </MessageCard>
   )
 }
 
-/** Inline error under a form or button. */
+/** Inline error under a form or button; on its own light pill, so it reads on every canvas. */
 export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null
   const message = error instanceof Error ? error.message : 'Something went wrong.'
   return (
-    <p role="alert" className="text-body font-semibold text-crimson">
+    <p
+      role="alert"
+      className="rounded-field bg-crimson px-4 py-2 text-body font-semibold text-white outline-1 -outline-offset-1 outline-white/30"
+    >
       {message}
     </p>
   )

@@ -15,7 +15,7 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   const id = useId()
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-body font-semibold text-onyx">
+      <label htmlFor={id} className="text-body font-semibold">
         {label}
       </label>
       {children(id)}

@@ -1,10 +1,13 @@
-import { Plus, Settings2, X } from 'lucide-react'
+import { Settings2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useCategories, useGoals } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
+import { ActionBlock } from '../../components/ActionBlock'
 import { GoalCard, GoalCardExpanded } from '../../components/GoalCard'
 import { IconButton } from '../../components/IconButton'
+import { MessageCard } from '../../components/MessageCard'
+import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { withStandard } from '../../lib/categories'
 import { cn } from '../../lib/cn'
@@ -19,7 +22,6 @@ import {
 } from '../../lib/goalFilters'
 import { AddGoalSheet } from './AddGoalSheet'
 import { FilterSheet } from './FilterSheet'
-import { GoalsMessage } from './GoalsMessage'
 
 export function GoalsScreen() {
   const goals = useGoals()
@@ -35,7 +37,7 @@ export function GoalsScreen() {
 
   const kind = filters.status === 'all' ? 'goal' : `${filters.status} goal`
   return (
-    <div className="px-gutter text-white">
+    <Screen tone="onyx" wide>
       <ScreenHeader
         title="My Goals"
         subtitle={goals.data ? plural(shown.length, kind) : null}
@@ -43,7 +45,8 @@ export function GoalsScreen() {
           <IconButton
             label={applied.length > 0 ? `Filters, ${applied.length} applied` : 'Filters'}
             onClick={() => setSheet('filters')}
-            className="size-13 border-white/50"
+            size="lg"
+            className="border-white/50"
           >
             <Settings2 aria-hidden="true" size={20} className="-scale-x-100" />
             {applied.length > 0 ? (
@@ -74,42 +77,28 @@ export function GoalsScreen() {
           ))}
         </ul>
       ) : null}
-      <button
-        type="button"
-        onClick={() => setSheet('add')}
-        className="flex w-full items-center justify-between rounded-t-card bg-lime pt-[11px] pr-3 pb-[calc(11px+var(--spacing-overlap))] pl-5 text-[18px] font-bold text-onyx"
-      >
-        Add goal
-        <span
-          aria-hidden="true"
-          className="flex size-[46px] items-center justify-center rounded-full bg-onyx text-white"
-        >
-          <Plus size={20} />
-        </span>
-      </button>
+      <ActionBlock label="Add goal" tone="lime" onClick={() => setSheet('add')} />
       {/* The first card, or the message, overlaps Add goal's bottom edge. */}
       <div className="relative -mt-overlap">
         {goals.isPending ? (
-          <GoalsMessage loading title="Loading your goals…" />
+          <MessageCard role="status" title="Loading your goals…" />
         ) : goals.isError ? (
-          <GoalsMessage
-            alert
+          <MessageCard
+            role="alert"
             title="Could not load your goals"
             action={{ label: 'Try again', run: () => goals.refetch() }}
           >
             {goals.error.message}
-          </GoalsMessage>
+          </MessageCard>
         ) : goals.data.length === 0 ? (
-          <GoalsMessage title="No goals yet">
-            Add one yourself, or tell the Coach what you want to achieve.
-          </GoalsMessage>
+          <MessageCard title="No goals yet">Add one yourself, or tell the Coach what you want to achieve.</MessageCard>
         ) : shown.length === 0 ? (
-          <GoalsMessage
+          <MessageCard
             title={applied.length > 0 ? 'No goals match' : 'No active goals'}
             action={applied.length > 0 ? { label: 'Reset filters', run: () => apply(defaultFilters) } : undefined}
           >
             {applied.length > 0 ? 'Nothing fits these filters.' : 'Finished and abandoned ones are under Filters.'}
-          </GoalsMessage>
+          </MessageCard>
         ) : (
           <GoalList goals={shown} />
         )}
@@ -129,7 +118,7 @@ export function GoalsScreen() {
         }}
         onClose={close}
       />
-    </div>
+    </Screen>
   )
 }
 

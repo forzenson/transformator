@@ -1,20 +1,19 @@
+import { ArrowUp, Mic, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import {
-  useConversations,
-  useCreatedGoals,
-  useMessages,
-  useSendMessage,
-} from '../../api/hooks/chat'
+import { useConversations, useCreatedGoals, useMessages, useSendMessage } from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
 import { useDictation } from '../../lib/dictation'
 import { useTrashChat } from '../../lib/trashChat'
 import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
-import { PageHeader } from '../../components/PageHeader'
+import { IconButton } from '../../components/IconButton'
+import { Screen } from '../../components/Screen'
+import { BackLink } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { categoryTone, tones } from '../../lib/tones'
 
 /** A fresh thread per chat: a pending or failed send never shows in another. */
 export function ConversationRoute() {
@@ -71,24 +70,16 @@ export function ConversationScreen() {
   const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
 
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        title={title}
-        back="/"
-        actions={
-          <button
-            type="button"
-            aria-label="Delete chat"
-            disabled={remove.isPending || send.isPending}
-            onClick={onDelete}
-            className="min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-          >
-            🗑
-          </button>
-        }
-      />
+    <Screen tone="aqua" fill>
+      <header className="flex items-center gap-3 pt-[calc(16px+env(safe-area-inset-top))] pb-3">
+        <BackLink to="/" />
+        <h1 className="min-w-0 flex-1 truncate text-goal-sm font-extrabold">{title}</h1>
+        <IconButton label="Delete chat" disabled={remove.isPending || send.isPending} onClick={onDelete}>
+          <Trash2 aria-hidden="true" size={20} />
+        </IconButton>
+      </header>
       <ErrorText error={remove.error} />
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="-mx-gutter min-h-0 flex-1 overflow-y-auto px-gutter pb-3">
         {messages.isPending ? (
           <Loading />
         ) : messages.isError ? (
@@ -99,7 +90,7 @@ export function ConversationScreen() {
             its points and adds it to My Goals.
           </EmptyState>
         ) : (
-          <ol className="flex flex-col gap-3">
+          <ol className="flex flex-col gap-pack">
             {messages.data.map((m) => (
               <li key={m.id} className="flex flex-col gap-2">
                 <Bubble message={m} />
@@ -109,7 +100,7 @@ export function ConversationScreen() {
               </li>
             ))}
             {offerAnswers ? (
-              <li className="flex flex-wrap gap-2" aria-label="Quick answers">
+              <li className="flex flex-wrap gap-2 py-1" aria-label="Quick answers">
                 <Button onClick={() => sendText(YES)}>{YES}</Button>
                 <Button variant="secondary" onClick={() => sendText(NO)}>
                   {NO}
@@ -120,11 +111,11 @@ export function ConversationScreen() {
               <li className="flex flex-col gap-2">
                 <Bubble message={{ role: 'user', content: send.variables ?? '' }} failed={send.isError} />
                 {send.isPending ? (
-                  <span className="flex items-center gap-2 text-sm text-slate-500" role="status">
+                  <span className="flex items-center gap-2 px-1 py-2 text-body font-semibold" role="status">
                     <span className="flex gap-1" aria-hidden="true">
-                      <span className="size-1.5 animate-bounce rounded-full bg-slate-400" />
-                      <span className="size-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:150ms]" />
-                      <span className="size-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:300ms]" />
+                      <span className="size-2 animate-bounce rounded-full bg-onyx" />
+                      <span className="size-2 animate-bounce rounded-full bg-onyx [animation-delay:150ms]" />
+                      <span className="size-2 animate-bounce rounded-full bg-onyx [animation-delay:300ms]" />
                     </span>
                     Coach is typing…
                   </span>
@@ -154,10 +145,10 @@ export function ConversationScreen() {
         )}
         <div ref={bottom} />
       </div>
-      <p className="bg-white px-3 text-sm text-red-600 empty:hidden" role="alert">
+      <p className="px-1 pb-2 text-body font-semibold text-crimson empty:hidden" role="alert">
         {dictation.error}
       </p>
-      <form onSubmit={onSubmit} className="flex items-end gap-2 border-t border-slate-200 bg-white p-3">
+      <form onSubmit={onSubmit} className="flex items-end gap-1.5">
         <label htmlFor="composer" className="sr-only">
           Message
         </label>
@@ -178,27 +169,30 @@ export function ConversationScreen() {
             }
           }}
           placeholder={dictation.listening ? 'Listening…' : 'Message the coach'}
-          className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:border-brand focus:outline-none"
+          className="field-sizing-content max-h-32 min-h-[52px] min-w-0 flex-1 resize-none rounded-field border-[1.5px] border-onyx bg-white px-5 py-3.5 text-base leading-snug font-medium placeholder:text-onyx/60"
         />
         {dictation.supported ? (
-          <button
-            type="button"
-            aria-label="Dictate"
+          <IconButton
+            label="Dictate"
             aria-pressed={dictation.listening}
             onClick={() => (dictation.listening ? dictation.stop() : dictation.start(draft))}
-            className={cn(
-              'min-h-11 min-w-11 rounded-xl text-lg ring-1',
-              dictation.listening ? 'animate-pulse bg-red-50 text-red-600 ring-red-300' : 'bg-white ring-slate-300',
-            )}
+            size="lg"
+            className={cn(dictation.listening && 'animate-pulse bg-crimson text-white')}
           >
-            🎤
-          </button>
+            <Mic aria-hidden="true" size={20} />
+          </IconButton>
         ) : null}
-        <Button type="submit" disabled={!draft.trim() || busy}>
-          Send
-        </Button>
+        <IconButton
+          type="submit"
+          label="Send"
+          disabled={!draft.trim() || busy}
+          size="lg"
+          className="border-onyx bg-onyx text-white disabled:opacity-50"
+        >
+          <ArrowUp aria-hidden="true" size={22} />
+        </IconButton>
       </form>
-    </div>
+    </Screen>
   )
 }
 
@@ -214,10 +208,10 @@ function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'
   return (
     <div
       className={cn(
-        'max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px]',
+        'max-w-[88%] rounded-field px-4 py-3 text-body font-medium wrap-break-word',
         mine
-          ? cn('self-end whitespace-pre-wrap rounded-br-sm text-white', failed ? 'bg-brand/60' : 'bg-brand')
-          : 'self-start rounded-bl-sm bg-white ring-1 ring-slate-200',
+          ? cn('self-end rounded-br-md bg-onyx whitespace-pre-wrap text-white', failed && 'opacity-72')
+          : 'self-start rounded-bl-md bg-white',
       )}
     >
       {mine ? (
@@ -232,22 +226,24 @@ function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'
 }
 
 function CreatedGoalCard({ goal }: { goal: Goal }) {
+  // On the aqua canvas an aqua card would vanish.
+  const tone = categoryTone(goal.category)
   return (
     <div
-      className="flex max-w-[85%] flex-col self-start rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm"
+      className={cn('flex flex-col gap-3 rounded-card p-5', tones[tone === 'aqua' ? 'lime' : tone].card)}
       data-testid="created-goal"
     >
-      <span className="block text-xs font-medium text-emerald-700">
+      <span className="text-body font-semibold">
         Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
       </span>
-      <span className="block font-medium text-slate-900">{goal.title}</span>
+      <span className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</span>
       {goal.target_date ? (
-        <span className="block text-xs text-slate-600">Target {formatDate(goal.target_date)}</span>
+        <span className="text-body font-medium opacity-72">Target {formatDate(goal.target_date)}</span>
       ) : null}
-      <GoalSteps steps={goal.steps} className="mt-1.5 flex flex-col gap-1" />
+      <GoalSteps steps={goal.steps} />
       <Link
         to={`/goals/${goal.id}`}
-        className="mt-2 self-start rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-brand ring-1 ring-emerald-200"
+        className="mt-1 inline-flex min-h-[46px] items-center self-start rounded-full border-[1.5px] border-current px-5 text-body font-bold transition active:scale-97"
       >
         Open goal
       </Link>

@@ -10,7 +10,7 @@ web/src/
   app/         App (providers), routes.tsx (every route), router.ts, AppShell (tab bar), queryClient
   api/         client.ts (fetch + ApiError), types.ts (mirror of api.md), keys.ts, hooks/<resource>.ts
   auth/        token storage (localStorage), AuthProvider, useAuth, RequireAuth
-  components/  small shared UI: Button, Input, Sheet, States, PageHeader, GoalCard, CategoryInput, Avatar…
+  components/  small shared UI: Button, Input, Sheet, States, Screen, ScreenHeader, Card, GoalCard, CategoryInput, Avatar…
   screens/     one folder per area; a screen is a component a route renders
   lib/         formatting helpers
   test/        fetch mock, renderApp (the real routes in a memory router), fixtures
@@ -20,6 +20,10 @@ Every screen has a loading, an empty and an error state. Signed-in screens sit
 inside the `AppShell` (bottom tabs Coach, My Goals, Rating, Profile); the sign-in
 page does not. A 401 from any call drops the token and sends the
 user to `/sign-in?from=<where they were>`.
+
+Canvas colours: Coach aqua, My Goals onyx, a goal its category's colour, Rating
+green yellow, Profile and How it works teal. A tapped goal card grows into its
+screen (view transitions, off with reduced motion).
 
 Screenshots from a real run are in [screenshots/](screenshots/).
 
@@ -49,7 +53,7 @@ coach's replies render as Markdown (`components/Markdown.tsx`, react-markdown,
 loaded lazily; raw HTML and images are never rendered, a line break stays one). Send empties the composer at once and
 shows the message with "Coach is typing…"; a failed send keeps the message in
 the thread with the error, Retry and Edit (back into the composer); the server
-forgets a message the coach failed to answer, so Retry then makes no copy. Typing stops dictation. 🎤 dictates into the
+forgets a message the coach failed to answer, so Retry then makes no copy. Typing stops dictation. The microphone dictates into the
 composer with the browser's speech recognition (`lib/dictation.ts`, the
 browser's language, one phrase per tap), never sending by itself; Send drops
 what is still being recognised; hidden where the browser has none. Send is off
@@ -59,7 +63,7 @@ buttons send "Yes, create goal" or "No, I want to change something". When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
 
-Delete chat: a 🗑 button on each row of the list and in the thread's header
+Delete chat: a bin button on each row of the list and in the thread's header
 moves the chat to Recently deleted at once (`lib/trashChat.ts`); a toast
 (`lib/toast.ts`, `components/Toaster.tsx` in `AppShell`) offers Undo for six
 seconds. From the thread it goes back to the list. "Recently deleted" under the
@@ -129,15 +133,15 @@ Delete (confirm).
 ## Rating — `/rating` and `/rating/:userId`
 
 `screens/rating/RatingScreen.tsx`: every participant with a scored goal, ranked by the
-points of their done goals (medals for the top three, ties share a place, the
-signed-in user highlighted), each with a rank badge. Ranks come from points
+points of their done goals (the first three as large cards, the rest as rows; ties share a place, the
+signed-in user marked "(you)"), each with a rank badge. Ranks come from points
 (`lib/rank.ts`: 0–99 Newbie, 100–199 Cool Guy, 200–299 Pro, 300+ Expert;
 `components/Rank.tsx`). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with the rank and a bar to the next one, place, points and the number of goals in progress,
-then an In progress section (scored goals not yet done, ⏳) and the
-achievements (🏅, with proof; the photo loads on a tap). Both are hidden from
-others when the participant made their goals private. Each goal has 👍 big up
-and 💩 counts; on someone else's a tap gives, switches or takes back your
+then an In progress section (scored goals not yet done) and the
+achievements (with proof; the photo loads on a tap). Both are hidden from
+others when the participant made their goals private. Each goal has big up
+and poop counts; on someone else's a tap gives, switches or takes back your
 reaction (`ReactionBar`, `useReact`).
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
@@ -177,7 +181,8 @@ Under the photo: my points and rank with a bar to the next rank (from
 ## Where to add things
 
 **A new screen.** Create `src/screens/<area>/<Name>Screen.tsx`, start it with
-`<PageHeader title=… back=…/>`, render `Loading` / `ErrorState` / `EmptyState`
+`<Screen tone=…><ScreenHeader title=… back=…/>` (the canvas colour, then the big title;
+`written` for a title people wrote), render `Loading` / `ErrorState` / `EmptyState`
 from `components/States` for the three states, and add a route in
 `src/app/routes.tsx`: inside the `AppShell` children for a signed-in screen
 with the tab bar, at the top level for a public one. A new tab goes into the
@@ -194,7 +199,7 @@ is not obvious. Re-export new hook files from `src/api/index.ts`. Never call
 **A new component.** Put shared, data-free UI in `src/components/` (one
 component per file, props typed, Tailwind classes; colours, fonts, sizes and
 radii only from the tokens in `src/index.css`, icons from `lucide-react`; the
-old `brand` colours go away with #57). A component used by one screen
+text colour of each card colour is in `src/lib/tones.ts`). A component used by one screen
 stays next to that screen (e.g. `AddGoalSheet`). Helpers
 that are not components go to `src/lib/` (fast refresh wants component files to
 export only components).

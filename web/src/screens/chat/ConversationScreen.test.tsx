@@ -54,7 +54,7 @@ it('shows a card per goal the reply created, with Open goal', async () => {
   expect(cards).toHaveLength(2)
   expect(within(cards[0]!).getByRole('link', { name: 'Open goal' })).toHaveAttribute('href', '/goals/g1')
   expect(within(cards[0]!).getByText('Run a 10k')).toBeInTheDocument()
-  expect(within(cards[0]!).getByRole('list', { name: 'Steps' })).toHaveTextContent('Step 1. Buy shoes.')
+  expect(within(cards[0]!).getByRole('list', { name: 'Steps' })).toHaveTextContent('1Buy shoes.')
   expect(within(cards[1]!).queryByRole('list')).not.toBeInTheDocument()
   expect(within(cards[1]!).getByRole('link', { name: 'Open goal' })).toHaveAttribute('href', '/goals/g2')
 })
