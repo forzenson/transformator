@@ -69,7 +69,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	s.startSession(w, r, user)
+	s.startSession(w, r, user, true)
 }
 
 // passwordLogin signs in with an email and a password. A wrong email and a
@@ -92,5 +92,5 @@ func (s *Server) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthenticated", "wrong email or password")
 		return
 	}
-	s.startSession(w, r, user)
+	s.startSession(w, r, user, false)
 }

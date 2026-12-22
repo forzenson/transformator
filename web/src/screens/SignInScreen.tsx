@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { useDevLogin, useGoogleLogin, usePublicConfig } from '../api/hooks/auth'
 import type { DevLoginResponse } from '../api/types'
 import { EmailSignIn } from '../auth/EmailSignIn'
@@ -18,18 +18,20 @@ function safeFrom(from: string | null) {
 export function SignInScreen() {
   const { token, signIn } = useAuth()
   const [params] = useSearchParams()
-  const navigate = useNavigate()
   const config = usePublicConfig()
   const devLogin = useDevLogin()
   const googleLogin = useGoogleLogin()
   const [name, setName] = useState('')
+  const [isNew, setIsNew] = useState(false)
   const from = safeFrom(params.get('from'))
 
-  if (token) return <Navigate to={from} replace />
+  // A new account sees how the app works first, once.
+  if (token)
+    return isNew ? <Navigate to="/how-it-works" state={{ next: from }} replace /> : <Navigate to={from} replace />
 
-  const done = ({ token, user }: DevLoginResponse) => {
+  const done = ({ token, user, new_user }: DevLoginResponse) => {
+    setIsNew(new_user)
     signIn(token, user)
-    navigate(from, { replace: true })
   }
 
   function onSubmit(e: FormEvent) {

@@ -95,3 +95,30 @@ it('stops a password over 72 bytes before sending it', async () => {
   await userEvent.type(screen.getByLabelText('Password'), 'я'.repeat(37))
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
 })
+
+it('shows a new account how the app works once, then goes where it was heading', async () => {
+  let created = true
+  mockFetch({
+    'GET /api/config': { body: { google_client_id: '', dev_login_enabled: true } },
+    'POST /api/auth/dev-login': () => ({ body: { token: 't', user: userFixture(), new_user: created } }),
+    'GET /api/goals': { body: { goals: [] } },
+    'GET /api/categories': { body: { categories: [] } },
+  })
+  const signIn = async () => {
+    const app = renderApp('/sign-in?from=%2Fgoals')
+    await userEvent.type(await screen.findByLabelText('Your name'), 'Ann')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    return app
+  }
+  const first = await signIn()
+  expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute('autoplay')
+  await userEvent.click(screen.getByRole('link', { name: 'Skip' }))
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  first.unmount()
+  localStorage.clear()
+
+  created = false
+  await signIn()
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('How TRANSFORMATOR works')).not.toBeInTheDocument()
+})

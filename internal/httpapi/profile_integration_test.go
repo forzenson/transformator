@@ -35,6 +35,22 @@ func googleSignIn(t *testing.T, base, credential string) (client, map[string]any
 	return c, out["user"].(map[string]any)
 }
 
+func TestOnlyTheSignInThatMadeTheAccountSaysSo(t *testing.T) {
+	srv := newServer(t)
+	anon := client{t: t, base: srv.URL}
+	post := func(path string, body map[string]string) any {
+		return anon.do("POST", "/api/auth/"+path, body, 200)["new_user"]
+	}
+	google := map[string]string{"credential": "ok:" + rand.Text() + ":a@example.com:Ann"}
+	password := map[string]string{"email": rand.Text() + "@example.com", "password": "1"}
+	if post("google", google) != true || post("google", google) != false {
+		t.Fatal("Google: new only the first time")
+	}
+	if post("register", map[string]string{"email": password["email"], "password": "1", "display_name": "Ann"}) != true || post("login", password) != false {
+		t.Fatal("password: new only when registering")
+	}
+}
+
 func TestGoogleAccountIsOneUser(t *testing.T) {
 	srv := newServer(t)
 	sub := rand.Text()

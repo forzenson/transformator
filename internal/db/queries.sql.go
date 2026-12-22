@@ -1524,7 +1524,7 @@ const upsertGoogleUser = `-- name: UpsertGoogleUser :one
 INSERT INTO users (google_sub, display_name, email, avatar_url)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
-RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone
+RETURNING users.id, users.display_name, users.created_at, users.google_sub, users.email, users.avatar_url, users.city, users.about, users.garmin_key_enc, users.garmin_key_last4, users.garmin_key_set_at, users.country, users.height_cm, users.weight_kg, users.age, users.sex, users.goals_public, users.avatar_set_at, users.garmin_key_rejected_at, users.password_hash, users.apple_key_hash, users.apple_key_set_at, users.apple_data_at, users.apple_time_zone, (xmax = 0)::boolean AS created
 `
 
 type UpsertGoogleUserParams struct {
@@ -1534,41 +1534,48 @@ type UpsertGoogleUserParams struct {
 	AvatarUrl   string  `json:"avatar_url"`
 }
 
+type UpsertGoogleUserRow struct {
+	User    User `json:"user"`
+	Created bool `json:"created"`
+}
+
 // A Google account maps to one user; its email and picture follow Google,
 // the name stays whatever the user set.
-func (q *Queries) UpsertGoogleUser(ctx context.Context, arg UpsertGoogleUserParams) (User, error) {
+// xmax is 0 only on a row this statement inserted.
+func (q *Queries) UpsertGoogleUser(ctx context.Context, arg UpsertGoogleUserParams) (UpsertGoogleUserRow, error) {
 	row := q.db.QueryRow(ctx, upsertGoogleUser,
 		arg.GoogleSub,
 		arg.DisplayName,
 		arg.Email,
 		arg.AvatarUrl,
 	)
-	var i User
+	var i UpsertGoogleUserRow
 	err := row.Scan(
-		&i.ID,
-		&i.DisplayName,
-		&i.CreatedAt,
-		&i.GoogleSub,
-		&i.Email,
-		&i.AvatarUrl,
-		&i.City,
-		&i.About,
-		&i.GarminKeyEnc,
-		&i.GarminKeyLast4,
-		&i.GarminKeySetAt,
-		&i.Country,
-		&i.HeightCm,
-		&i.WeightKg,
-		&i.Age,
-		&i.Sex,
-		&i.GoalsPublic,
-		&i.AvatarSetAt,
-		&i.GarminKeyRejectedAt,
-		&i.PasswordHash,
-		&i.AppleKeyHash,
-		&i.AppleKeySetAt,
-		&i.AppleDataAt,
-		&i.AppleTimeZone,
+		&i.User.ID,
+		&i.User.DisplayName,
+		&i.User.CreatedAt,
+		&i.User.GoogleSub,
+		&i.User.Email,
+		&i.User.AvatarUrl,
+		&i.User.City,
+		&i.User.About,
+		&i.User.GarminKeyEnc,
+		&i.User.GarminKeyLast4,
+		&i.User.GarminKeySetAt,
+		&i.User.Country,
+		&i.User.HeightCm,
+		&i.User.WeightKg,
+		&i.User.Age,
+		&i.User.Sex,
+		&i.User.GoalsPublic,
+		&i.User.AvatarSetAt,
+		&i.User.GarminKeyRejectedAt,
+		&i.User.PasswordHash,
+		&i.User.AppleKeyHash,
+		&i.User.AppleKeySetAt,
+		&i.User.AppleDataAt,
+		&i.User.AppleTimeZone,
+		&i.Created,
 	)
 	return i, err
 }

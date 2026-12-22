@@ -79,10 +79,10 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/api/config` | | `{google_client_id, dev_login_enabled}`: which sign-in methods are on |
-| POST | `/api/auth/google` | `{credential}` (Google ID token) | `{token, user}`; 401 if Google does not confirm it, 404 without `GOOGLE_CLIENT_ID`. One Google account is one user; email and photo follow Google, the name is the user's |
-| POST | `/api/auth/register` | `{email, password, display_name}` | `{token, user}`; any non-empty password up to 72 bytes, no email check; 409 `email_taken` if a password account has this email (case ignored); a Google account with the same email is a separate user |
-| POST | `/api/auth/login` | `{email, password}` | `{token, user}`; 401 "wrong email or password" for either mistake |
-| POST | `/api/auth/dev-login` | `{display_name}` | `{token, user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
+| POST | `/api/auth/google` | `{credential}` (Google ID token) | `{token, user, new_user}` (`new_user`: this sign-in made the account); 401 if Google does not confirm it, 404 without `GOOGLE_CLIENT_ID`. One Google account is one user; email and photo follow Google, the name is the user's |
+| POST | `/api/auth/register` | `{email, password, display_name}` | `{token, user, new_user}`; any non-empty password up to 72 bytes, no email check; 409 `email_taken` if a password account has this email (case ignored); a Google account with the same email is a separate user |
+| POST | `/api/auth/login` | `{email, password}` | `{token, user, new_user}`; 401 "wrong email or password" for either mistake |
+| POST | `/api/auth/dev-login` | `{display_name}` | `{token, user, new_user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
 | PATCH | `/api/me` | any of `display_name` (1–80), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goals_public` | `User`; a field left out is kept, `null` clears a number |
 | PUT | `/api/me/avatar` | the picture's bytes (JPEG, PNG or WebP by content, ≤512 KB) | `User`; the web app uploads a 256×256 JPEG |
