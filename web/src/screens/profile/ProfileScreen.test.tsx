@@ -137,7 +137,10 @@ it('opens How it works with the video from the Profile', async () => {
   mockFetch({ 'GET /api/me': { body: userFixture() } })
   renderApp('/profile', { token: 't' })
   await userEvent.click(await screen.findByRole('link', { name: 'How it works' }))
-  expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute('src', '/how-it-works.mp4')
+  expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute(
+    'src',
+    expect.stringMatching(/^\/how-it-works\.mp4/),
+  )
   expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('bg-lime')
 })
 

@@ -99,17 +99,19 @@ func (s *Server) googleLogin(w http.ResponseWriter, r *http.Request) {
 	if r := []rune(name); len(r) > 80 {
 		name = string(r[:80])
 	}
-	user, err := s.q.UpsertGoogleUser(r.Context(), db.UpsertGoogleUserParams{
+	row, err := s.q.UpsertGoogleUser(r.Context(), db.UpsertGoogleUserParams{
 		GoogleSub: &id.Subject, DisplayName: name, Email: id.Email, AvatarUrl: id.Picture,
 	})
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	s.startSession(w, r, user)
+	s.startSession(w, r, row.User, row.Created)
 }
 
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user db.User) {
+// startSession answers a sign-in. created: the account was made just now, so
+// the app shows how it works first.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user db.User, created bool) {
 	token := newToken()
 	if err := s.q.CreateSession(r.Context(), db.CreateSessionParams{
 		TokenHash: hashToken(token), UserID: user.ID, ExpiresAt: time.Now().Add(sessionTTL),
@@ -117,5 +119,5 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user db.Us
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"token": token, "user": toUser(user)})
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "user": toUser(user), "new_user": created})
 }

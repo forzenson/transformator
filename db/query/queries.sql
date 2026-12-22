@@ -17,7 +17,8 @@ SELECT * FROM users WHERE lower(email) = lower(sqlc.arg(email)) AND password_has
 INSERT INTO users (google_sub, display_name, email, avatar_url)
 VALUES (sqlc.arg(google_sub), sqlc.arg(display_name), sqlc.arg(email), sqlc.arg(avatar_url))
 ON CONFLICT (google_sub) DO UPDATE SET email = EXCLUDED.email, avatar_url = EXCLUDED.avatar_url
-RETURNING *;
+-- xmax is 0 only on a row this statement inserted.
+RETURNING sqlc.embed(users), (xmax = 0)::boolean AS created;
 
 -- Text fields change when given; the numbers change when their set_ flag is
 -- true (null clears them).

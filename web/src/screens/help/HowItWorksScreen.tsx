@@ -1,26 +1,53 @@
+import { Link, useLocation } from 'react-router'
 import { Card } from '../../components/Card'
 import { GoalSteps } from '../../components/GoalSteps'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { RANKS } from '../../lib/rank'
 
 const steps = [
-  'Tell the Coach what you want to achieve. It checks that the goal is realistic and proposes it with points and first steps.',
+  'Tell the Coach what you want to achieve. It checks that the goal is realistic for you and proposes it with points and first steps.',
   'Say yes and the goal lands in My Goals. Nothing is created until you agree.',
-  'When you finish, mark it done with a short proof: text and, if you like, a photo.',
-  'Done goals earn their points in the Rating, where everyone can cheer or doubt.',
-  'Fill in your Profile (and connect Garmin) so the Coach knows where you start from.',
+  'Points show how hard a goal is, from 10 to 100. Only goals set with the Coach have them; goals you add by hand earn none.',
+  'When you finish, mark the goal done with a short proof: text and, if you like, a photo. Only then the points are yours.',
+  `Points add up to your rank: ${RANKS.map((r) => `${r.name} from ${r.from}`).join(', ')}.`,
+  'Do a goal together with someone: you share the steps, and each of you gets half of the points.',
+  'Fill in your Profile and connect Garmin or Apple Watch, so the Coach knows where you start from.',
 ]
 
-/** A short video of the app, and the same in five lines. */
+/**
+ * A short video of the app, and the same in words. Right after signing up it
+ * opens by itself and plays; `next` in the location state is where to go then.
+ */
 export function HowItWorksScreen() {
+  const next = (useLocation().state as { next?: string } | null)?.next
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   return (
     <Screen tone="teal">
-      <ScreenHeader title="How it works" back="/profile" />
+      <ScreenHeader
+        title="How it works"
+        back={next ? undefined : '/profile'}
+        actions={
+          next ? (
+            <Link
+              to={next}
+              replace
+              className="inline-flex min-h-[46px] shrink-0 items-center rounded-full border-[1.5px] border-current px-5 text-body font-bold transition active:scale-97"
+            >
+              Skip
+            </Link>
+          ) : null
+        }
+      />
       <div className="flex flex-col gap-pack">
         <video
-          src="/how-it-works.mp4"
+          // The number is new with each recording, so no browser plays an old copy.
+          src="/how-it-works.mp4?v=2"
           controls
           playsInline
+          // It has no sound; browsers start only muted video by themselves.
+          muted
+          autoPlay={!!next && !still}
           preload="metadata"
           aria-label="How TRANSFORMATOR works"
           className="aspect-[390/844] w-full rounded-card bg-onyx"
@@ -28,6 +55,15 @@ export function HowItWorksScreen() {
         <Card>
           <GoalSteps steps={steps} />
         </Card>
+        {next ? (
+          <Link
+            to={next}
+            replace
+            className="mt-2 inline-flex min-h-14 items-center justify-center rounded-full bg-lime px-6 text-action font-extrabold text-onyx transition active:scale-[0.98]"
+          >
+            Start
+          </Link>
+        ) : null}
       </div>
     </Screen>
   )

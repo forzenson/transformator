@@ -147,7 +147,12 @@ export type Message = {
 
 // Requests and answers
 
-export type DevLoginResponse = { token: string; user: User }
+export type DevLoginResponse = {
+  token: string
+  user: User
+  /** This sign-in made the account. */
+  new_user: boolean
+}
 
 export type SendMessageResponse = { messages: [Message, Message]; created_goals: Goal[] }
 

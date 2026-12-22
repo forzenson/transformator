@@ -47,7 +47,7 @@ func (s *Server) devLogin(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	s.startSession(w, r, user)
+	s.startSession(w, r, user, true)
 }
 
 func (s *Server) requireUser(h func(http.ResponseWriter, *http.Request, db.User)) http.Handler {

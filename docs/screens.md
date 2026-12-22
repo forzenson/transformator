@@ -161,8 +161,11 @@ Do it together, which asks its owner.
 ## How it works — `/how-it-works`
 
 `screens/help/HowItWorksScreen.tsx`, opened by "How it works" in the Profile
-header. A 55-second phone-size video (`web/public/how-it-works.mp4`, not in the
-PWA precache, loads on demand) and the same story in five lines. The video is
+header, and once by itself right after an account is made (`new_user` in the
+sign-in answer): then the video plays at once and Skip or Start goes on to where
+the user was heading. A minute-long phone-size video (`web/public/how-it-works.mp4`,
+not in the PWA precache, loads on demand) about the coach, what earns points and
+the ranks, and the same in words. The video is
 recorded from the real app with made-up data by `scripts/record-how-it-works.mjs`
 (Playwright against `npm run build && npx vite preview`; every `/api` call is
 answered by the script), then `ffmpeg -c:v libx264 -crf 28 -movflags +faststart`.
