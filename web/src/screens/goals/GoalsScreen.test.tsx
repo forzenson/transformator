@@ -195,3 +195,22 @@ it('gives the focus back to the filter icon', async () => {
   await userEvent.keyboard('{Escape}')
   expect(icon).toHaveFocus()
 })
+
+it('keeps the older chats in the list after Add goal', async () => {
+  const chat = (id: string, title: string) => ({ id, title, created_at: '2026-12-22T10:00:00Z' })
+  let chats = [chat('c1', 'Old chat')]
+  mockFetch({
+    'GET /api/goals': { body: { goals: [] } },
+    'GET /api/categories': { body: { categories: [] } },
+    'GET /api/conversations': () => ({ body: { conversations: chats } }),
+    'POST /api/conversations': () => {
+      chats = [chat('c9', ''), ...chats]
+      return { body: chats[0] }
+    },
+  })
+  renderApp('/goals', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: /Add goal/ }))
+  await screen.findByLabelText('Message')
+  await userEvent.click(screen.getByRole('link', { name: 'Back' }))
+  expect(await screen.findByText('Old chat')).toBeInTheDocument()
+})

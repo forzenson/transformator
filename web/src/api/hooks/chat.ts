@@ -17,7 +17,8 @@ export function useCreateConversation() {
   return useMutation({
     mutationFn: () => request<Conversation>('/api/conversations', { method: 'POST', body: {} }),
     onSuccess: (c) => {
-      qc.setQueryData<Conversation[]>(keys.conversations, (old) => (old ? [c, ...old] : [c]))
+      // A list not loaded yet stays so: seeded with one chat it would hide the rest.
+      qc.setQueryData<Conversation[]>(keys.conversations, (old) => old && [c, ...old])
       qc.setQueryData<Message[]>(keys.messages(c.id), [])
     },
   })
