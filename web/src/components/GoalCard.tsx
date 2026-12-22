@@ -110,7 +110,14 @@ export function GoalCardExpanded({ goal, to }: Props) {
           {goal.title}
         </TitleLink>
         {goal.description ? (
-          <p className="mt-3 line-clamp-2 text-body font-medium wrap-break-word opacity-72">{goal.description}</p>
+          <p
+            className={cn(
+              'mt-3 line-clamp-2 text-body font-medium wrap-break-word',
+              dark ? 'opacity-85' : 'opacity-72',
+            )}
+          >
+            {goal.description}
+          </p>
         ) : null}
         {goal.from_chat ? (
           <p className="mt-3 flex items-center gap-2 text-body font-semibold">

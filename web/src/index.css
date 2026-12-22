@@ -5,7 +5,7 @@
 
 /*
  * The design tokens: every colour, font, size and radius a component may use.
- * Secondary text is onyx or white at 72%. Which text goes on which card is in
+ * Secondary text is onyx at 72%, or white at 85% on teal and crimson. Which text goes on which card is in
  * `tones` (src/lib/tones.ts).
  */
 @theme {
@@ -28,7 +28,7 @@
   --text-section--line-height: 1;
   --text-figure: 68px;
   --text-figure--line-height: 0.8;
-  --text-figure-sm: 52px;
+  --text-figure-sm: 44px;
   --text-figure-sm--line-height: 0.8;
   --text-count: 36px;
   --text-count--line-height: 0.85;
@@ -93,10 +93,12 @@ body {
 }
 
 /* Two rings, so the focus shows on every card colour. */
-:focus-visible {
-  outline: 3px solid var(--color-onyx);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-white);
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-onyx);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-white);
+  }
 }
 
 /* A goal's card grows into its screen; the tab bar stays above. */
@@ -118,6 +120,7 @@ body {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }

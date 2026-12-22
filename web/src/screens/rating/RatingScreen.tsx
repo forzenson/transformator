@@ -48,9 +48,9 @@ type Props = { participant: Participant; isMe: boolean }
 
 function Name({ participant: p, isMe, className }: Props & { className?: string }) {
   return (
-    <p className={cn('truncate font-extrabold', className)}>
-      {p.display_name}
-      {isMe ? <span className="font-semibold"> (you)</span> : null}
+    <p className={cn('flex gap-1 font-extrabold', className)}>
+      <span className="truncate">{p.display_name}</span>
+      {isMe ? <span className="shrink-0 font-semibold"> (you)</span> : null}
     </p>
   )
 }

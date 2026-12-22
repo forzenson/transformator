@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import type { Goal } from '../../api/types'
@@ -137,4 +137,44 @@ it('names the tabs Coach, My Goals, Rating and Profile', async () => {
     expect.stringContaining('Rating'),
     expect.stringContaining('Profile'),
   ])
+})
+
+it('shows how far a goal is and what it is worth on its card', async () => {
+  serve([
+    goal({ id: 'g1', title: 'Run 5k', points: 40, steps: ['A', 'B', 'C'], steps_done: [true, true, false] }),
+    goal({ id: 'g2', title: 'Paint', points: 0, steps: [], steps_done: [] }),
+  ])
+  renderApp('/goals', { token: 't' })
+  const card = within((await screen.findByText('Run 5k')).closest('article')!)
+  expect(card.getByRole('img', { name: '2 of 3 steps done' })).toBeInTheDocument()
+  expect(card.getByText('40 pts')).toBeInTheDocument()
+  const plain = within(screen.getByText('Paint').closest('article')!)
+  expect(plain.queryByRole('img')).not.toBeInTheDocument()
+  expect(plain.queryByText(/pts/)).not.toBeInTheDocument()
+})
+
+it('opens each screen at its top and returns to the same place on back', async () => {
+  serve([goal({ id: 'g1', title: 'Run 5k' }), goal({ id: 'g2', title: 'Paint' })])
+  const { router } = renderApp('/goals', { token: 't' })
+  await screen.findByText('Run 5k')
+  const main = screen.getByRole('main')
+  main.scrollTop = 500
+  fireEvent.scroll(main)
+  await act(() => router.navigate('/goals?status=all'))
+  expect(main.scrollTop).toBe(500)
+  await act(() => router.navigate(-1))
+  await act(() => router.navigate('/profile'))
+  expect(main.scrollTop).toBe(0)
+  await act(() => router.navigate(-1))
+  expect(main.scrollTop).toBe(500)
+})
+
+it('gives the focus back to Add goal', async () => {
+  serve(three)
+  renderApp('/goals', { token: 't' })
+  const add = await screen.findByRole('button', { name: /Add goal/ })
+  await userEvent.click(add)
+  expect(screen.getByLabelText('Title')).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  expect(add).toHaveFocus()
 })

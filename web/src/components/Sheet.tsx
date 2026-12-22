@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconButton } from './IconButton'
 
@@ -10,11 +10,16 @@ type Props = {
   children: ReactNode
 }
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)'
+// File inputs are hidden behind a button.
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled, [type=file]), select:not(:disabled), textarea:not(:disabled)'
 
 /** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
 export function Sheet({ open, title, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
+  // Noted before the content mounts: a field in it may take the focus at once.
+  const [was, setWas] = useState<{ open: boolean; opener: Element | null }>({ open: false, opener: null })
+  if (was.open !== open) setWas({ open, opener: open ? document.activeElement : null })
 
   useEffect(() => {
     if (!open) return
@@ -26,12 +31,12 @@ export function Sheet({ open, title, onClose, children }: Props) {
   // Focus moves in (unless a field took it) and goes back to the opener after.
   useEffect(() => {
     if (!open) return
-    const opener = document.activeElement
-    if (!panel.current?.contains(opener)) panel.current?.focus()
+    const { opener } = was
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus()
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
-  }, [open])
+  }, [open, was])
 
   function keepFocus(e: KeyboardEvent) {
     if (e.key !== 'Tab') return

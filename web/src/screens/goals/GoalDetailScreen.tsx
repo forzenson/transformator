@@ -19,6 +19,7 @@ import { GoalSteps, StepsProgress } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
 import { StatusBadge } from '../../components/StatusBadge'
 import { cn } from '../../lib/cn'
+import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
 import { categoryTone, tones, type Tone } from '../../lib/tones'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
@@ -264,6 +265,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                 <textarea
                   rows={1}
                   ref={(el) => {
+                    fitHeight(el)
                     if (el) stepInputs.current.set(st.key, el)
                     else stepInputs.current.delete(st.key)
                   }}
@@ -275,7 +277,11 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                   maxLength={300}
                   // It wraps, but a step stays one line of text.
                   onChange={(e) => setStep(i, { text: e.target.value.replace(/\s*\n\s*/g, ' ') })}
-                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                    e.preventDefault()
+                    if (!ticking) e.currentTarget.form?.requestSubmit()
+                  }}
                   readOnly={ticking}
                   aria-label={`Step ${i + 1}`}
                   placeholder="What to do"

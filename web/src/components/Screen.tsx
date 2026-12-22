@@ -27,7 +27,7 @@ export function Screen({ tone, fill, wide, style, children }: Props) {
     <div
       style={style}
       className={cn(
-        'pb-[calc(var(--spacing-nav)+32px+env(safe-area-inset-bottom))]',
+        'pb-[calc(var(--spacing-nav)+32px+var(--toast,0px)+env(safe-area-inset-bottom))]',
         fill ? 'h-full' : 'min-h-full',
         canvas[tone],
       )}

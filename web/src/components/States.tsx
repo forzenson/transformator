@@ -27,7 +27,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   )
 }
 
-/** Inline error under a form or button; on its own light pill, so it reads on every canvas. */
+/** Inline error under a form or button; on its own crimson pill, so it reads on every canvas. */
 export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null
   const message = error instanceof Error ? error.message : 'Something went wrong.'

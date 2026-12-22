@@ -227,18 +227,18 @@ function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'
 
 function CreatedGoalCard({ goal }: { goal: Goal }) {
   // On the aqua canvas an aqua card would vanish.
-  const tone = categoryTone(goal.category)
+  const category = categoryTone(goal.category)
+  const { card, dark } = tones[category === 'aqua' ? 'lime' : category]
   return (
-    <div
-      className={cn('flex flex-col gap-3 rounded-card p-5', tones[tone === 'aqua' ? 'lime' : tone].card)}
-      data-testid="created-goal"
-    >
+    <div className={cn('flex flex-col gap-3 rounded-card p-5', card)} data-testid="created-goal">
       <span className="text-body font-semibold">
         Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
       </span>
       <span className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</span>
       {goal.target_date ? (
-        <span className="text-body font-medium opacity-72">Target {formatDate(goal.target_date)}</span>
+        <span className={cn('text-body font-medium', dark ? 'opacity-85' : 'opacity-72')}>
+          Target {formatDate(goal.target_date)}
+        </span>
       ) : null}
       <GoalSteps steps={goal.steps} />
       <Link

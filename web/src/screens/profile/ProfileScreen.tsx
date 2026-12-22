@@ -74,7 +74,7 @@ export function ProfileScreen() {
         <Button variant="secondary" className="mt-3" onClick={signOut}>
           Sign out
         </Button>
-        <p className="mt-2 text-center text-label font-medium opacity-72">TRANSFORMATOR v{__APP_VERSION__}</p>
+        <p className="mt-2 text-center text-label font-medium opacity-85">TRANSFORMATOR v{__APP_VERSION__}</p>
       </div>
     </Screen>
   )

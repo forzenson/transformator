@@ -1,7 +1,9 @@
 import { MessageCircle, Target, Trophy, User, type LucideIcon } from 'lucide-react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
 import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
+import { useToast } from '../lib/toast'
 
 type Tab = {
   to: string
@@ -22,10 +24,26 @@ const tabs: Tab[] = [
  * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
 export function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const back = useNavigationType() === 'POP'
+  const toast = useToast()
+  const main = useRef<HTMLElement>(null)
+  const places = useRef(new Map<string, number>())
+  // A new screen starts at its top; going back returns to where one was.
+  const at = useRef({ pathname, key })
+  useLayoutEffect(() => {
+    const moved = at.current.pathname !== pathname
+    at.current = { pathname, key }
+    if (moved && main.current) main.current.scrollTop = (back && places.current.get(key)) || 0
+  }, [pathname, key, back])
   return (
-    <div className="relative h-full">
-      <main className="h-full overflow-y-auto">
+    // A toast makes the bar taller: screens keep clear of both.
+    <div className="relative h-full" style={{ '--toast': toast ? '64px' : '0px' } as CSSProperties}>
+      <main
+        ref={main}
+        onScroll={(e) => e.target === e.currentTarget && places.current.set(at.current.key, e.currentTarget.scrollTop)}
+        className="relative h-full scroll-pb-32 overflow-y-auto"
+      >
         <Outlet />
       </main>
       <div

@@ -76,7 +76,7 @@ it("renders the coach's Markdown: bold, numbered steps and bullets", async () =>
     },
   })
   renderApp('/chat/c1', { token: 't' })
-  const bold = await screen.findByText('Run 10 km')
+  const bold = await screen.findByText('Run 10 km', {}, { timeout: 5000 }) // its code loads apart
   expect(bold.tagName).toBe('STRONG')
   const lists = screen.getAllByRole('list').filter((l) => l.tagName !== 'OL' || l.closest('li') !== null)
   const steps = lists.find((l) => l.tagName === 'OL')!
