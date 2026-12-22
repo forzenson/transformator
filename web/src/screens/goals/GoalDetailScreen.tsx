@@ -22,6 +22,7 @@ import { cn } from '../../lib/cn'
 import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
 import { categoryTone, tones, type Tone } from '../../lib/tones'
+import { TogetherCard } from './TogetherCard'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
 
 export function GoalDetailScreen() {
@@ -37,13 +38,12 @@ export function GoalDetailScreen() {
       <ScreenHeader title={known?.title ?? 'Goal'} back="/goals" written />
       {goal.isPending ? (
         <Loading />
-      ) : goal.isError ? (
-        isApiError(goal.error, 404) ? (
-          <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
-        ) : (
-          <ErrorState error={goal.error} onRetry={() => goal.refetch()} />
-        )
+      ) : isApiError(goal.error, 404) ? (
+        <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+      ) : !goal.data ? (
+        <ErrorState error={goal.error} onRetry={() => goal.refetch()} />
       ) : (
+        // A failed reload keeps the goal: something may be half typed here.
         // Keyed by id: ticking a step saves at once and must not reset what
         // is being typed elsewhere on the screen.
         <GoalEditor key={goal.data.id} goal={goal.data} />
@@ -71,46 +71,56 @@ function GoalEditor({ goal }: { goal: Goal }) {
         <StatusBadge status={goal.status} />
       </div>
       <Card tone="onyx" className="flex items-center gap-4">
-        {goal.points > 0 ? <p className="font-display text-figure">{goal.points}</p> : null}
+        {goal.points > 0 ? <p className="font-display text-figure">{goal.points_each}</p> : null}
         <p className="text-body font-medium">
           {goal.status === 'abandoned'
             ? 'Abandoned: no points. A finished goal can no longer change.'
             : goal.points > 0
               ? goal.status === 'done'
-                ? `Done: ${goal.points} points earned. It shows on your Rating card.`
-                : `Worth ${goal.points} points once it is done. It shows on your Rating card now, as in progress.`
+                ? `Done: ${goal.points_each} points earned. It shows on your Rating card.`
+                : `Worth ${goal.points_each} points ${goal.partner ? 'to each of you ' : ''}once it is done. It shows on your Rating card now, as in progress.`
               : goal.status === 'done'
                 ? 'Done. Added by hand, so it earns no points.'
                 : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
         </p>
       </Card>
+      <TogetherCard goal={goal} tone={blockTone(goal)} />
       {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
 
-      <Card tone={blockTone(goal)} className="flex flex-col gap-2">
-        <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
-          Delete goal
-        </Button>
-        <ErrorText error={remove.error} />
-      </Card>
+      {/* A goal of two is not one person's to delete, unless abandoned. */}
+      {goal.owner && (!goal.partner || goal.status === 'abandoned') ? (
+        <Card tone={blockTone(goal)} className="flex flex-col gap-2">
+          <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
+            Delete goal
+          </Button>
+          <ErrorText error={remove.error} />
+        </Card>
+      ) : null}
     </div>
+  )
+}
+
+/** The description and dates, read only. */
+function Facts({ goal }: { goal: Goal }) {
+  const facts = [
+    goal.completed_at ? `Done ${formatDay(goal.completed_at)}` : '',
+    goal.target_date ? `Target ${formatDate(goal.target_date)}` : '',
+  ].filter(Boolean)
+  if (!goal.description && facts.length === 0) return null
+  return (
+    <Card tone={blockTone(goal)} className="flex flex-col gap-3 text-body font-medium">
+      {goal.description ? <p className="wrap-break-word whitespace-pre-wrap">{goal.description}</p> : null}
+      {facts.length > 0 ? <p className="opacity-72">{facts.join(' · ')}</p> : null}
+    </Card>
   )
 }
 
 /** A done or abandoned goal: read only. */
 function FinishedGoal({ goal }: { goal: Goal }) {
   const tone = blockTone(goal)
-  const facts = [
-    goal.completed_at ? `Done ${formatDay(goal.completed_at)}` : '',
-    goal.target_date ? `Target ${formatDate(goal.target_date)}` : '',
-  ].filter(Boolean)
   return (
     <>
-      {goal.description || facts.length > 0 ? (
-        <Card tone={tone} className="flex flex-col gap-3 text-body font-medium">
-          {goal.description ? <p className="wrap-break-word whitespace-pre-wrap">{goal.description}</p> : null}
-          {facts.length > 0 ? <p className="opacity-72">{facts.join(' · ')}</p> : null}
-        </Card>
-      ) : null}
+      <Facts goal={goal} />
       {goal.steps.length > 0 ? (
         <Card tone={tone} className="flex flex-col gap-4">
           <h2 className="font-display text-section">Steps</h2>
@@ -125,10 +135,32 @@ function FinishedGoal({ goal }: { goal: Goal }) {
 
 const MAX_STEPS = 10
 
-type Step = { key: number; text: string; done: boolean }
+type Step = {
+  key: number
+  text: string
+  done: boolean
+  /** Its place among the server's steps this edit started from; none once added or out of step. */
+  from?: number
+  /** Ticked while texts were being edited, so not sent yet. */
+  unsent?: boolean
+}
 
 let nextKey = 0
-const toSteps = (g: Goal): Step[] => g.steps.map((text, i) => ({ key: nextKey++, text, done: !!g.steps_done[i] }))
+/** The server's steps for editing. A step at the same place keeps its key, and with it focus. */
+const toSteps = (g: Goal, old: Step[] = []): Step[] =>
+  g.steps.map((text, i) => {
+    const same = old[i]?.text === text ? old[i] : undefined
+    const unsent = same?.unsent
+    return { key: same?.key ?? nextKey++, text, done: unsent ? same!.done : !!g.steps_done[i], from: i, unsent }
+  })
+
+const sameTexts = (a: Goal, b: Goal) => a.steps.length === b.steps.length && a.steps.every((t, i) => t === b.steps[i])
+
+/** Takes the ticks that changed on the server from `base` to `fresh`, except where this edit ticks too. */
+const mergeTicks = (steps: Step[], base: Goal, fresh: Goal): Step[] =>
+  steps.map((st) =>
+    st.from !== undefined && st.done === !!base.steps_done[st.from] ? { ...st, done: !!fresh.steps_done[st.from] } : st,
+  )
 
 function ActiveGoal({ goal }: { goal: Goal }) {
   const update = useUpdateGoal(goal.id)
@@ -145,6 +177,9 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   const [targetDate, setTargetDate] = useState(goal.target_date ?? '')
   const [category, setCategory] = useState(goal.category)
   const [steps, setSteps] = useState<Step[]>(() => toSteps(goal))
+  // The server's steps that `steps` started from. A partner may change them
+  // while they are being edited here.
+  const [base, setBase] = useState(goal)
   const stepInputs = useRef(new Map<number, HTMLTextAreaElement>())
   // Where focus goes after the steps change; applied once they render.
   const focusNext = useRef<number | 'add' | null>(null)
@@ -158,63 +193,57 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   }, [steps])
 
   const kept = steps.filter((st) => st.text.trim())
-  const textsSaved = steps.length === goal.steps.length && steps.every((st, i) => st.text === goal.steps[i])
+  const textsSaved = steps.length === base.steps.length && steps.every((st, i) => st.text === base.steps[i])
   const stepsDirty =
-    kept.length !== goal.steps.length ||
-    kept.some((st, i) => st.text.trim() !== goal.steps[i] || st.done !== !!goal.steps_done[i])
+    kept.length !== base.steps.length ||
+    kept.some((st, i) => st.text.trim() !== base.steps[i] || st.done !== !!base.steps_done[i])
 
   const changesAsk =
     title.trim() !== goal.title || description !== savedDescription || targetDate !== (goal.target_date ?? '')
-  const dirty = changesAsk || category.trim() !== goal.category || stepsDirty
+  const dirty = (goal.owner && (changesAsk || category.trim() !== goal.category)) || stepsDirty
 
   function setStep(i: number, patch: Partial<Step>) {
     setSteps((old) => old.map((st, j) => (j === i ? { ...st, ...patch } : st)))
   }
 
-  // The server's goal as of now, for callbacks made on an earlier render.
-  const latest = useRef(goal)
-  useEffect(() => {
-    latest.current = goal
-  })
-  // While a tick is being saved the steps can only be ticked, not edited,
-  // so they line up with the server's by position.
-  const [reloading, setReloading] = useState(false)
-  const ticking = tick.isPending || reloading
+  // While a tick is being saved the steps can only be ticked, not edited.
+  const ticking = tick.isPending
+
+  // Take what the server has now (a saved tick, a refused one, the other
+  // person's changes) except for what is being edited here.
+  const saving = ticking || update.isPending
+  const [seen, setSeen] = useState({ goal, saving })
+  if (seen.goal !== goal || seen.saving !== saving) {
+    setSeen({ goal, saving })
+    const was = seen.goal
+    if (was !== goal) {
+      if (title === was.title) setTitle(goal.title)
+      if (description === was.description.replace(/\r\n/g, '\n')) setDescription(savedDescription)
+      if (targetDate === (was.target_date ?? '')) setTargetDate(goal.target_date ?? '')
+      if (category === was.category) setCategory(goal.category)
+    }
+    if (!saving && textsSaved) {
+      setSteps((old) => toSteps(goal, old))
+      setBase(goal)
+    } else if (!saving && sameTexts(base, goal)) {
+      setSteps((old) => mergeTicks(old, base, goal))
+      setBase(goal)
+    }
+  }
 
   // A tick on saved steps is saved at once; with steps being edited it goes
   // with Save.
   function onTick(i: number, done: boolean) {
     // Save is sending these ticks already.
     if (update.isPending) return
-    setStep(i, { done })
-    if (!textsSaved) return
-    const ticks = steps.map((st, j) => (j === i ? done : st.done))
-    tick.mutate(
-      { steps_done: ticks },
-      {
-        // Every tick sends them all: go back to the ticks the server last
-        // took, or to its steps if they changed elsewhere.
-        onError: (e) => {
-          if (isApiError(e, 409)) void reload()
-          else setSteps((old) => old.map((st, j) => ({ ...st, done: !!latest.current.steps_done[j] })))
-        },
-      },
-    )
-  }
-
-  // Fetched apart from the goal's query: a failure here must not swap the
-  // screen for an error.
-  async function reload() {
-    setReloading(true)
-    try {
-      const fresh = await request<Goal>(`/api/goals/${goal.id}`)
-      qc.setQueryData(keys.goal(goal.id), fresh)
-      if (fresh.status === 'active') setSteps(toSteps(fresh))
-    } catch {
-      setSteps((old) => old.map((st, j) => ({ ...st, done: !!latest.current.steps_done[j] })))
-    } finally {
-      setReloading(false)
+    if (!textsSaved) {
+      setStep(i, { done, unsent: true })
+      return
     }
+    steps.forEach((st, j) => {
+      if (j === i || st.unsent) tick.mutate({ tick: { step: j + 1, text: st.text, done: j === i ? done : st.done } })
+    })
+    setSteps((old) => old.map((st, j) => ({ ...st, done: j === i ? done : st.done, unsent: undefined })))
   }
 
   function onSave(e: FormEvent) {
@@ -224,6 +253,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     }
     if (
+      goal.owner &&
       goal.points > 0 &&
       changesAsk &&
       !window.confirm(
@@ -233,24 +263,51 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     // Only what changed: an untouched field must never drop the points.
     const patch: UpdateGoalInput = {}
-    if (title.trim() !== goal.title) patch.title = title.trim()
-    if (description !== savedDescription) patch.description = description
-    if (targetDate !== (goal.target_date ?? '')) patch.target_date = targetDate || null
-    if (category.trim() !== goal.category) patch.category = category.trim()
+    if (goal.owner) {
+      if (title.trim() !== goal.title) patch.title = title.trim()
+      if (description !== savedDescription) patch.description = description
+      if (targetDate !== (goal.target_date ?? '')) patch.target_date = targetDate || null
+      if (category.trim() !== goal.category) patch.category = category.trim()
+    }
     if (stepsDirty) {
       patch.steps = kept.map((st) => st.text.trim())
       patch.steps_done = kept.map((st) => st.done)
+      patch.base = { steps: base.steps, steps_done: base.steps_done }
     }
-    update.mutate(patch, { onSuccess: () => navigate('/goals') })
+    update.mutate(patch, {
+      onSuccess: () => navigate('/goals'),
+      onError: async (e) => {
+        if (!isApiError(e, 409)) return
+        // The other person changed the steps: a second Save keeps the ones here.
+        const fresh = await qc
+          .fetchQuery({
+            queryKey: keys.goal(goal.id),
+            queryFn: () => request<Goal>(`/api/goals/${goal.id}`),
+            staleTime: 0,
+          })
+          .catch(() => null)
+        // Offline: the next Save is refused again and comes back here.
+        if (!fresh) return
+        const texts = sameTexts(base, fresh)
+        setSteps((old) => (texts ? mergeTicks(old, base, fresh) : old.map((st) => ({ ...st, from: undefined }))))
+        setBase(fresh)
+      },
+    })
   }
 
   function onAbandon() {
-    if (!window.confirm(`Give up “${goal.title}”? It earns no points and cannot be reopened.`)) return
+    if (
+      !window.confirm(
+        `Give up “${goal.title}”? It ${goal.partner ? `ends for ${goal.partner.display_name} too, ` : ''}earns no points and cannot be reopened.`,
+      )
+    )
+      return
     abandon.mutate()
   }
 
   return (
     <>
+      {goal.owner ? null : <Facts goal={goal} />}
       <form onSubmit={onSave} className="flex flex-col gap-pack">
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
           <h2 className="font-display text-section">Steps</h2>
@@ -322,24 +379,41 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           <ErrorText error={tick.error} />
         </Card>
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-          <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-          <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-          <CategoryInput value={category} onChange={setCategory} />
+          {goal.owner ? (
+            <>
+              <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+              <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Input
+                label="Target date"
+                type="date"
+                value={targetDate}
+                onChange={(e) => setTargetDate(e.target.value)}
+              />
+              <CategoryInput value={category} onChange={setCategory} />
+            </>
+          ) : null}
           <Button type="submit" block disabled={!title.trim() || ticking} loading={update.isPending}>
             Save changes
           </Button>
-          <ErrorText error={update.error} />
+          {isApiError(update.error, 409) ? (
+            <p role="alert" className="text-body font-semibold text-crimson">
+              The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.
+            </p>
+          ) : (
+            <ErrorText error={update.error} />
+          )}
         </Card>
       </form>
 
-      <Card tone={blockTone(goal)} className="grid grid-cols-2 gap-2">
+      <Card tone={blockTone(goal)} className="flex gap-2 *:flex-1">
         <Button variant="secondary" onClick={() => setCompleting(true)}>
           Mark as done
         </Button>
-        <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
-          Abandon
-        </Button>
+        {goal.owner ? (
+          <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
+            Abandon
+          </Button>
+        ) : null}
       </Card>
       <ErrorText error={abandon.error} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />

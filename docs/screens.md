@@ -105,6 +105,10 @@ matches, a card offers Reset filters. Add goal opens `AddGoalSheet` (title,
 description, target date, category with suggestions); goals added by hand earn
 no points.
 
+Proposals to do a goal together (`GoalRequests`) are at the top: those to
+answer (Do it together / Decline) first, then the user's own (Take back). The My
+Goals tab carries a dot while one waits for an answer.
+
 - API: `GET /api/goals` (`useGoals`, filtered on the client),
   `GET /api/categories` (`useCategories`), `POST /api/goals` (`useCreateGoal`).
 - TODO: search, sort, pull to refresh.
@@ -117,16 +121,21 @@ each and a progress bar), the title / description / target date / category
 form and Save changes, the main button: it sends only what changed (asking first
 only when points would drop; steps never drop them) and goes back to My Goals,
 or just goes back when nothing changed. A tick on steps whose text is not being
-edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). A failed tick puts back the ticks the server last took, or its steps if they changed elsewhere. Mark as done (opens `CompleteGoalSheet`: proof text
+edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). Steps not being edited follow the server's (a refused tick, a partner's changes; a shared goal reloads every 15 s); when the partner changed steps being edited here, Save says so and a second Save keeps these. Mark as done (opens `CompleteGoalSheet`: proof text
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
 ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
 Delete (confirm).
 
+`TogetherCard` shows the partner, or lets the owner invite someone (`Invite`
+sheet: find by name) and see who was asked. A partner edits steps, may finish
+the goal and may leave it; the rest is read only for them, and a goal of two
+cannot be deleted unless abandoned.
+
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
   `POST /api/goals/{id}/abandon` (`useAbandonGoal`).
-  Every goal change refreshes the goal list, categories and the Rating.
+  Together: `api/hooks/sharedGoals.ts`. Every goal change refreshes the goal list, categories and the Rating.
 - TODO: a nicer confirm than `window.confirm`; the chat message that created
   the goal.
 
@@ -142,7 +151,8 @@ then an In progress section (scored goals not yet done) and the
 achievements (with proof; the photo loads on a tap). Both are hidden from
 others when the participant made their goals private. Each goal has big up
 and poop counts; on someone else's a tap gives, switches or takes back your
-reaction (`ReactionBar`, `useReact`).
+reaction (`ReactionBar`, `useReact`). A goal in progress without a partner has
+Do it together, which asks its owner.
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).

@@ -1,6 +1,7 @@
 import { MessageCircle, Target, Trophy, User, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
+import { useGoalRequests } from '../api/hooks/sharedGoals'
 import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
 import { useToast } from '../lib/toast'
@@ -36,6 +37,7 @@ export function AppShell() {
     at.current = { pathname, key }
     if (moved && main.current) main.current.scrollTop = (back && places.current.get(key)) || 0
   }, [pathname, key, back])
+  const waiting = useGoalRequests().data?.filter((q) => q.incoming).length ?? 0
   return (
     // A toast makes the bar taller: screens keep clear of both.
     <div className="relative h-full" style={{ '--toast': toast ? '64px' : '0px' } as CSSProperties}>
@@ -69,8 +71,17 @@ export function AppShell() {
                 )
               }
             >
-              <t.icon aria-hidden="true" size={20} />
+              <span className="relative">
+                <t.icon aria-hidden="true" size={20} />
+                {t.to === '/goals' && waiting > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1.5 size-3 rounded-full border-2 border-onyx bg-aqua"
+                  />
+                ) : null}
+              </span>
               {t.label}
+              {t.to === '/goals' && waiting > 0 ? <span className="sr-only">, {waiting} to answer</span> : null}
             </NavLink>
           ))}
         </nav>

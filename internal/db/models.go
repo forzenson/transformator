@@ -40,6 +40,22 @@ type Goal struct {
 	FromChat        bool       `json:"from_chat"`
 	Steps           []string   `json:"steps"`
 	StepsDone       []bool     `json:"steps_done"`
+	PartnerID       *uuid.UUID `json:"partner_id"`
+}
+
+type GoalMember struct {
+	GoalID uuid.UUID `json:"goal_id"`
+	UserID uuid.UUID `json:"user_id"`
+	Status string    `json:"status"`
+	Points int32     `json:"points"`
+}
+
+type GoalRequest struct {
+	ID        uuid.UUID `json:"id"`
+	GoalID    uuid.UUID `json:"goal_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Kind      string    `json:"kind"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Message struct {

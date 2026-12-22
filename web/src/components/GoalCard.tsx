@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, MessageCircle } from 'lucide-react'
+import { ArrowUpRight, Check, MessageCircle, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Goal } from '../api/types'
@@ -24,6 +24,15 @@ function TitleLink({ to, className, children }: { to: string; className: string;
         {children}
       </Link>
     </h2>
+  )
+}
+
+function With({ name, className }: { name: string; className: string }) {
+  return (
+    <p className={cn('flex items-center gap-2 font-semibold', className)}>
+      <Users aria-hidden="true" size={16} className="shrink-0" />
+      <span className="w-0 flex-1 truncate">With {name}</span>
+    </p>
   )
 }
 
@@ -64,6 +73,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
       <TitleLink to={to} className="mt-3 mb-4 line-clamp-3 text-goal-sm">
         {goal.title}
       </TitleLink>
+      {goal.partner ? <With name={goal.partner.display_name} className="mb-3 text-label" /> : null}
       <div className="mt-auto flex flex-col gap-3">
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
           {total > 0 ? (
@@ -80,7 +90,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
                 categoryTone(goal.category) === 'white' ? 'bg-lime' : 'border-[1.5px] border-current',
               )}
             >
-              {goal.points} pts
+              {goal.points_each} pts
             </span>
           ) : null}
         </div>
@@ -119,6 +129,7 @@ export function GoalCardExpanded({ goal, to }: Props) {
             {goal.description}
           </p>
         ) : null}
+        {goal.partner ? <With name={goal.partner.display_name} className="mt-3 text-body" /> : null}
         {goal.from_chat ? (
           <p className="mt-3 flex items-center gap-2 text-body font-semibold">
             <MessageCircle aria-hidden="true" size={16} />
@@ -136,7 +147,7 @@ function Tiles({ goal }: { goal: Goal }) {
   const points =
     goal.points > 0 ? (
       <Tile label="Points" className={tones.crimson.card}>
-        <p className="font-display text-figure">{goal.points}</p>
+        <p className="font-display text-figure">{goal.points_each}</p>
       </Tile>
     ) : null
   const date = target ? (

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/forzenson/transformator/internal/db"
@@ -65,7 +66,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 		writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
 		return
 	}
-	as, err := s.q.ListAchievements(r.Context(), db.ListAchievementsParams{Viewer: u.ID, OwnerID: id})
+	as, err := s.q.ListAchievements(r.Context(), db.ListAchievementsParams{Viewer: u.ID, Participant: id})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -74,6 +75,8 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 		out = append(out, Achievement{
 			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
+			Partner:   toPerson(a.OtherID, a.OtherName, a.OtherAvatarUrl, a.OtherAvatarSetAt),
+			Join:      joinState(a, u.ID),
 		})
 		if a.TargetDate != nil {
 			d := a.TargetDate.Format(dateLayout)
@@ -84,6 +87,19 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
+}
+
+func joinState(a db.ListAchievementsRow, viewer uuid.UUID) string {
+	switch {
+	case a.Status != "active" || a.OtherID != nil || a.OwnerID == viewer:
+		return ""
+	case a.Request == "ask":
+		return "asked"
+	case a.Request == "invite":
+		return "invited"
+	default:
+		return "open"
+	}
 }
 
 // setReaction gives, switches or takes back the user's reaction to someone

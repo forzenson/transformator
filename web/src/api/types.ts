@@ -44,6 +44,12 @@ export type Goal = {
   target_date: string | null
   /** 0–100, set by the coach; earned in the Rating when the goal is done. */
   points: number
+  /** What each person gets: all points, or half (rounded up) of a shared goal's. */
+  points_each: number
+  /** false: someone else made this goal and the user is its partner. */
+  owner: boolean
+  /** The other person of a shared goal. */
+  partner: Person | null
   completed_at: string | null
   /** Created by the assistant. */
   from_chat: boolean
@@ -55,6 +61,28 @@ export type Goal = {
   updated_at: string
   /** On GET /api/goals/{id} of a done goal. */
   proof?: Proof
+}
+
+/** What everyone signed in may see of someone else. */
+export type Person = { id: string; display_name: string; avatar_url: string }
+
+/** A proposal to do a goal together that waits for an answer. */
+export type GoalRequest = {
+  id: string
+  /** invite: from the goal's owner; ask: from the other person. */
+  kind: 'invite' | 'ask'
+  /** Made to the user, who accepts or declines it. */
+  incoming: boolean
+  person: Person
+  goal: {
+    id: string
+    title: string
+    category: string
+    points: number
+    points_each: number
+    target_date: string | null
+  }
+  created_at: string
 }
 
 /** A row of the Rating. Ties share a rank. */
@@ -82,6 +110,10 @@ export type Achievement = {
   reactions: Reactions
   /** null for goals finished before proofs existed. */
   proof: Proof | null
+  /** Who it is shared with; the points are then this participant's half. */
+  partner: Person | null
+  /** Whether the viewer may do it together with its owner ('' when not). */
+  join: '' | 'open' | 'asked' | 'invited'
 }
 
 export type ReactionKind = 'up' | 'poop'
@@ -117,7 +149,12 @@ export type CreateGoalInput = {
 
 /** A missing key leaves the field alone; `null` clears target_date. */
 export type UpdateGoalInput = Partial<
-  Pick<Goal, 'title' | 'description' | 'target_date' | 'category' | 'steps' | 'steps_done'>
+  Pick<Goal, 'title' | 'description' | 'target_date' | 'category' | 'steps' | 'steps_done'> & {
+    /** The steps this edit started from: 409 if the other person changed them. */
+    base: { steps: string[]; steps_done: boolean[] }
+    /** Sent alone: ticks one step (from 1) that still has this text. */
+    tick: { step: number; text: string; done: boolean }
+  }
 >
 
 /** What the coach gets from Garmin: plain fields of each record, as Garmin names them. */
