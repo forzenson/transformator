@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { IconButton } from './IconButton'
 
 type Props = {
@@ -45,7 +46,9 @@ export function Sheet({ open, title, onClose, children }: Props) {
   }
 
   if (!open) return null
-  return (
+  // Outside the screen: one with a view-transition name is its own stacking
+  // context, and the tab bar would cover the sheet.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       <div className="absolute inset-0 animate-fade-in bg-onyx/60" onClick={onClose} aria-hidden="true" />
       <div
@@ -65,6 +68,7 @@ export function Sheet({ open, title, onClose, children }: Props) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
