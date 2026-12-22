@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
-const THEME = '#4f46e5' // indigo-600; keep in sync with index.html and src/index.css
+const THEME = '#0a100d' // onyx; keep in sync with index.html and src/index.css
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -25,7 +25,7 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#ffffff',
+        background_color: THEME,
         theme_color: THEME,
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -35,6 +35,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The fonts too, so the app looks the same offline.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
         // The API and health check always go to the network; only the app shell is cached.
         navigateFallbackDenylist: [/^\/api\//, /^\/healthz/],
       },

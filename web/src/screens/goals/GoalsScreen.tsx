@@ -1,123 +1,155 @@
+import { Plus, Settings2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useCategories, useGoals } from '../../api/hooks/goals'
-import type { GoalStatus } from '../../api/types'
-import { Button } from '../../components/Button'
-import { Chip } from '../../components/Chip'
-import { GoalCard } from '../../components/GoalCard'
-import { PageHeader } from '../../components/PageHeader'
-import { EmptyState, ErrorState, Loading } from '../../components/States'
+import type { Goal } from '../../api/types'
+import { GoalCard, GoalCardExpanded } from '../../components/GoalCard'
+import { IconButton } from '../../components/IconButton'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { withStandard } from '../../lib/categories'
+import { cn } from '../../lib/cn'
+import { plural } from '../../lib/format'
+import {
+  appliedFilters,
+  defaultFilters,
+  matches,
+  readFilters,
+  writeFilters,
+  type GoalFilters,
+} from '../../lib/goalFilters'
 import { AddGoalSheet } from './AddGoalSheet'
-
-type Filter = GoalStatus | 'all'
-const filters: { value: Filter; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'done', label: 'Done' },
-  { value: 'abandoned', label: 'Abandoned' },
-  { value: 'all', label: 'All' },
-]
-
-const isFilter = (v: string | null): v is Filter => filters.some((f) => f.value === v)
-
-type PointsFilter = 'any' | 'with' | 'without'
-const pointsFilters: { value: PointsFilter; label: string }[] = [
-  { value: 'any', label: 'Any points' },
-  { value: 'with', label: 'With points' },
-  { value: 'without', label: 'Without points' },
-]
-const isPointsFilter = (v: string | null): v is PointsFilter => pointsFilters.some((f) => f.value === v)
+import { FilterSheet } from './FilterSheet'
+import { GoalsMessage } from './GoalsMessage'
 
 export function GoalsScreen() {
   const goals = useGoals()
   const categories = useCategories()
   const [params, setParams] = useSearchParams()
-  const [adding, setAdding] = useState(false)
-  // Filters live in the URL (?status=done&category=Health) so back/forward and reload keep them.
-  const raw = params.get('status')
-  const filter: Filter = isFilter(raw) ? raw : 'active'
-  const category = params.get('category') ?? ''
-  const rawPoints = params.get('points')
-  const points: PointsFilter = isPointsFilter(rawPoints) ? rawPoints : 'any'
-  const shown =
-    goals.data?.filter(
-      (g) =>
-        (filter === 'all' || g.status === filter) &&
-        (!category || g.category.toLowerCase() === category.toLowerCase()) &&
-        (points === 'any' || (points === 'with') === g.points > 0),
-    ) ?? []
+  const [sheet, setSheet] = useState<'add' | 'filters' | null>(null)
+  // Filters live in the URL so back/forward and reload keep them.
+  const filters = readFilters(params)
+  const applied = appliedFilters(filters)
+  const shown = goals.data?.filter((g) => matches(g, filters)) ?? []
+  const apply = (f: GoalFilters) => setParams(writeFilters(f), { replace: true })
+  const close = () => setSheet(null)
 
-  function setFilters(next: { status?: Filter; category?: string; points?: PointsFilter }) {
-    const p: Record<string, string> = { status: next.status ?? filter }
-    const cat = next.category ?? category
-    if (cat) p.category = cat
-    const pts = next.points ?? points
-    if (pts !== 'any') p.points = pts
-    setParams(p, { replace: true })
-  }
-
+  const kind = filters.status === 'all' ? 'goal' : `${filters.status} goal`
   return (
-    <>
-      <PageHeader
+    <div className="px-gutter text-white">
+      <ScreenHeader
         title="My Goals"
+        subtitle={goals.data ? plural(shown.length, kind) : null}
         actions={
-          <Button onClick={() => setAdding(true)} className="min-h-9 px-3">
-            Add goal
-          </Button>
+          <IconButton
+            label={applied.length > 0 ? `Filters, ${applied.length} applied` : 'Filters'}
+            onClick={() => setSheet('filters')}
+            className="size-13 border-white/50"
+          >
+            <Settings2 aria-hidden="true" size={20} className="-scale-x-100" />
+            {applied.length > 0 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-lime text-label font-extrabold text-onyx"
+              >
+                {applied.length}
+              </span>
+            ) : null}
+          </IconButton>
         }
       />
-      <div className="flex gap-2 overflow-x-auto px-4 pt-3 pb-1" role="group" aria-label="Filter by status">
-        {filters.map((f) => (
-          <Chip key={f.value} selected={filter === f.value} onClick={() => setFilters({ status: f.value })}>
-            {f.label}
-          </Chip>
-        ))}
-      </div>
-      <hr className="mx-4 my-2 border-slate-200" />
-      <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by points">
-        {pointsFilters.map((f) => (
-          <Chip key={f.value} selected={points === f.value} onClick={() => setFilters({ points: f.value })}>
-            {f.label}
-          </Chip>
-        ))}
-      </div>
-      <hr className="mx-4 my-2 border-slate-200" />
-      <div className="flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Filter by category">
-        <Chip selected={!category} onClick={() => setFilters({ category: '' })}>
-          Every category
-        </Chip>
-        {withStandard(categories.data).map((c) => (
-          <Chip
-            key={c}
-            selected={category.toLowerCase() === c.toLowerCase()}
-            onClick={() => setFilters({ category: c })}
-          >
-            {c}
-          </Chip>
-        ))}
-      </div>
-      <div className="p-4">
+      {applied.length > 0 ? (
+        <ul aria-label="Applied filters" className="mb-3 flex flex-wrap gap-1.5">
+          {applied.map((a) => (
+            <li key={a.label} className="max-w-full">
+              <button
+                type="button"
+                aria-label={`Remove filter ${a.label}`}
+                onClick={() => apply(a.without)}
+                className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border-[1.5px] border-white/50 px-4 text-body font-semibold transition active:scale-97"
+              >
+                <span className="truncate">{a.label}</span>
+                <X aria-hidden="true" size={16} className="shrink-0" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => setSheet('add')}
+        className="flex w-full items-center justify-between rounded-t-card bg-lime pt-[11px] pr-3 pb-[calc(11px+var(--spacing-overlap))] pl-5 text-[18px] font-bold text-onyx"
+      >
+        Add goal
+        <span
+          aria-hidden="true"
+          className="flex size-[46px] items-center justify-center rounded-full bg-onyx text-white"
+        >
+          <Plus size={20} />
+        </span>
+      </button>
+      {/* The first card, or the message, overlaps Add goal's bottom edge. */}
+      <div className="relative -mt-overlap">
         {goals.isPending ? (
-          <Loading />
+          <GoalsMessage loading title="Loading your goals…" />
         ) : goals.isError ? (
-          <ErrorState error={goals.error} onRetry={() => goals.refetch()} />
+          <GoalsMessage
+            alert
+            title="Could not load your goals"
+            action={{ label: 'Try again', run: () => goals.refetch() }}
+          >
+            {goals.error.message}
+          </GoalsMessage>
+        ) : goals.data.length === 0 ? (
+          <GoalsMessage title="No goals yet">
+            Add one yourself, or tell the Coach what you want to achieve.
+          </GoalsMessage>
         ) : shown.length === 0 ? (
-          <EmptyState title={goals.data.length === 0 ? 'No goals yet' : 'Nothing here'}>
-            {goals.data.length === 0
-              ? 'Add one yourself, or tell the Coach what you want to achieve.'
-              : 'No goals match these filters.'}
-          </EmptyState>
+          <GoalsMessage
+            title={applied.length > 0 ? 'No goals match' : 'No active goals'}
+            action={applied.length > 0 ? { label: 'Reset filters', run: () => apply(defaultFilters) } : undefined}
+          >
+            {applied.length > 0 ? 'Nothing fits these filters.' : 'Finished and abandoned ones are under Filters.'}
+          </GoalsMessage>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {shown.map((g) => (
-              <li key={g.id}>
-                <GoalCard goal={g} to={`/goals/${g.id}`} />
-              </li>
-            ))}
-          </ul>
+          <GoalList goals={shown} />
         )}
       </div>
-      <AddGoalSheet open={adding} onClose={() => setAdding(false)} category={category} />
-    </>
+      <AddGoalSheet
+        open={sheet === 'add'}
+        onClose={close}
+        category={filters.categories.length === 1 ? filters.categories[0] : undefined}
+      />
+      <FilterSheet
+        open={sheet === 'filters'}
+        filters={filters}
+        categories={withStandard(categories.data)}
+        onApply={(f) => {
+          apply(f)
+          close()
+        }}
+        onClose={close}
+      />
+    </div>
+  )
+}
+
+function GoalList({ goals }: { goals: Goal[] }) {
+  if (goals.length === 1) return <GoalCardExpanded goal={goals[0]!} to={`/goals/${goals[0]!.id}`} />
+  return (
+    // Two in a row, three on a wide screen. A card is never narrower than its
+    // longest word (min-w-min), so one that does not fit takes the row alone.
+    <ul className="flex flex-wrap gap-pack">
+      {goals.map((g, i) => (
+        <li
+          key={g.id}
+          className={cn(
+            'max-w-full',
+            i === 0 ? 'w-full' : 'min-w-min flex-[1_1_calc(50%-4px)] md:flex-[1_1_calc(33.3%-6px)]',
+          )}
+        >
+          <GoalCard goal={g} to={`/goals/${g.id}`} wide={i === 0} />
+        </li>
+      ))}
+    </ul>
   )
 }

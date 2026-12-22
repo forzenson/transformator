@@ -1,19 +1,23 @@
+import type { ReactNode } from 'react'
 import { cn } from '../lib/cn'
 
-export function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: string }) {
+type Props = { selected: boolean; onClick: () => void; icon?: ReactNode; children: string }
+
+/** A choice in a light sheet: filled when selected, outlined otherwise. */
+export function Chip({ selected, onClick, icon, children }: Props) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        // A border, not a ring: a ring is drawn outside the box and the
-        // scrolling chip rows clip it.
-        'shrink-0 rounded-full border px-3 py-[5px] text-sm font-medium transition',
-        selected ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700',
+        'inline-flex h-[46px] max-w-full items-center gap-2 rounded-full border-[1.5px] border-onyx text-body font-semibold transition active:scale-97',
+        icon ? 'px-3.5' : 'px-4',
+        selected ? 'bg-onyx text-white' : 'text-onyx',
       )}
     >
-      {children}
+      {icon}
+      <span className="truncate">{children}</span>
     </button>
   )
 }

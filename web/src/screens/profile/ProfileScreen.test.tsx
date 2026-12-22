@@ -138,7 +138,7 @@ it('opens How it works with the video from the Profile', async () => {
   renderApp('/profile', { token: 't' })
   await userEvent.click(await screen.findByRole('link', { name: 'How it works' }))
   expect(await screen.findByLabelText('How TRANSFORMATOR works')).toHaveAttribute('src', '/how-it-works.mp4')
-  expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('text-brand')
+  expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('bg-lime')
 })
 
 it('shows my rank and the way to the next one', async () => {
