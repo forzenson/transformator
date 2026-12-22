@@ -1,11 +1,13 @@
-import { Award, createLucideIcon, Hourglass, ThumbsUp, type LucideIcon } from 'lucide-react'
-import { useParams } from 'react-router'
+import { Award, createLucideIcon, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
+import { Link, useParams } from 'react-router'
 import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
 import { useMe } from '../../api/hooks/auth'
+import { useAskToJoin } from '../../api/hooks/sharedGoals'
 import { useParticipant, useReact } from '../../api/hooks/rating'
 import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { Screen } from '../../components/Screen'
@@ -119,17 +121,55 @@ function Section({
                     ? `In progress, by ${formatDate(a.target_date)}`
                     : 'In progress'}
               </p>
+              {a.partner ? (
+                <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
+                  <Users aria-hidden="true" size={16} className="shrink-0" />
+                  <span className="min-w-0 wrap-break-word">Together with {a.partner.display_name}</span>
+                </p>
+              ) : null}
               {a.proof ? (
                 <div className="mt-3">
                   <ProofView goalId={a.id} proof={a.proof} tapToLoad />
                 </div>
               ) : null}
               <ReactionBar ownerId={ownerId} achievement={a} />
+              <Join achievement={a} />
             </li>
           ))}
         </ul>
       )}
     </section>
+  )
+}
+
+/** Proposes to do someone's goal together, or says where that stands. */
+function Join({ achievement: a }: { achievement: Achievement }) {
+  const ask = useAskToJoin()
+  if (!a.join) return null
+  return (
+    <div className="mt-4 flex flex-col items-start gap-2">
+      {a.join === 'open' ? (
+        <Button
+          variant="secondary"
+          aria-label={`Do “${a.title}” together`}
+          loading={ask.isPending}
+          onClick={() => ask.mutate(a.id)}
+        >
+          <Users aria-hidden="true" size={18} />
+          Do it together
+        </Button>
+      ) : (
+        <p className="text-body font-semibold">
+          {a.join === 'asked' ? 'You asked to do it together. Waiting for an answer.' : 'You are invited to join. '}
+          {a.join === 'invited' ? (
+            <Link to="/goals" className="underline underline-offset-4">
+              Answer in My Goals
+            </Link>
+          ) : null}
+        </p>
+      )}
+      <ErrorText error={ask.error} />
+    </div>
   )
 }
 
@@ -153,7 +193,7 @@ function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement
   const me = useMe()
   const react = useReact(ownerId)
   // Counts only until we know who is looking, and on your own achievements.
-  const own = !me.data || me.data.id === ownerId
+  const own = !me.data || me.data.id === ownerId || me.data.id === a.partner?.id
   return (
     <div className="mt-4 flex flex-col gap-2">
       <div className="flex gap-2">

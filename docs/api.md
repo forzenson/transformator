@@ -33,6 +33,9 @@ type Goal = {
   title: string; description: string
   status: 'active' | 'done' | 'abandoned'; target_date: string | null  // one way: active → done or abandoned, then fixed
   points: number              // 0–100, set by the assistant; 0 for goals added by hand
+  points_each: number         // what each person gets: all points, or half (rounded up) of a shared goal
+  owner: boolean              // false: someone else made it and the user is its partner
+  partner: Person | null      // the other person of a shared goal
   completed_at: string | null // set when the goal is done
   from_chat: boolean          // created by the assistant
   steps: string[]             // the goal's steps, in order (the coach's first steps to start with)
@@ -41,6 +44,14 @@ type Goal = {
   proof?: Proof               // GET /api/goals/{id} of a done goal
 }
 type Proof = { text: string; has_photo: boolean }  // photo at GET /api/goals/{id}/proof/photo
+type Person = { id: string; display_name: string; avatar_url: string }  // what everyone signed in may see of someone else
+type GoalRequest = {          // a proposal to do a goal together, waiting for an answer
+  id: string; kind: 'invite' | 'ask'  // from the goal's owner, or from the other person to them
+  incoming: boolean           // made to the user, who accepts or declines it
+  person: Person              // the other side
+  goal: { id: string; title: string; category: string; points: number; points_each: number; target_date: string | null }
+  created_at: string
+}
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   avatar_url: string          // as in User
@@ -54,6 +65,8 @@ type Achievement = {
   target_date: string | null; completed_at: string | null
   reactions: { up: number; poop: number; mine: '' | 'up' | 'poop' }  // others' reactions; never change points
   proof: Proof | null         // null for goals finished before proofs
+  partner: Person | null      // who it is shared with; points are then this participant's half
+  join: '' | 'open' | 'asked' | 'invited'  // may the viewer do it together with its owner, and where that stands
 }
 type Conversation = { id: string; title: string; created_at: string; deleted_at?: string } // deleted_at: set while in Recently deleted
 // proposal: an assistant message that proposes a goal and asks whether to create it
@@ -88,16 +101,32 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
-| PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date` and leaves the other fields as they are; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters (the coach's are fitted to these limits when created), new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `status` is refused (400); 409 `not_active` for a done or abandoned goal |
-| POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo |
-| POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points |
-| GET | `/api/goals/{id}/proof/photo` | | the photo; for its owner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
-| DELETE | `/api/goals/{id}` | | 204 |
+| PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date` and leaves the other fields as they are; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters (the coach's are fitted to these limits when created), new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `base: {steps, steps_done}`, the steps an edit started from, makes it 409 `steps_changed` when they are no longer the stored ones; `tick: {step, text, done}`, sent alone, ticks one step (from 1) that still has this text, else 409 `steps_changed`; a partner may send only steps and ticks (403 `owner_only`); `status` is refused (400); 409 `not_active` for a done or abandoned goal |
+| POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo; either person of a shared goal may finish it |
+| POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points; its owner only (403 `owner_only`), and it ends for the partner too |
+| GET | `/api/goals/{id}/proof/photo` | | the photo; for the goal's owner and partner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
+| DELETE | `/api/goals/{id}` | | 204; 409 `shared` while it has a partner, unless abandoned |
+| POST | `/api/goals/{id}/invite` | `{user_id}` | 204; the owner proposes an active goal without a partner to someone; 409 `already_requested`, `shared` or `not_active` |
+| POST | `/api/goals/{id}/join` | | 204; asks the owner of a goal in progress in the Rating to do it together; 404 when it is hidden, finished, one's own or has a partner; 409 `already_requested` |
+| POST | `/api/goals/{id}/leave` | | 204; the partner of an active goal steps out and its owner goes on alone; 409 `not_partner` for its owner, `not_active` when finished |
+| GET | `/api/goal-requests` | | `{requests: GoalRequest[]}` to and from the user, newest first; only about goals still open to a partner |
+| POST | `/api/goal-requests/{id}/accept` | | `Goal`, now shared; only the side it was made to; the goal's other requests are dropped; 404 when it is no longer open |
+| DELETE | `/api/goal-requests/{id}` | | 204; declines a request, or takes back one's own |
+| GET | `/api/people` | | `{people: Person[]}` everyone else with an account, A–Z, to invite |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; goals added by hand are not counted |
 | GET | `/api/rating/{user_id}` | | `{participant, achievements: Achievement[]}` scored goals in progress, then done ones newest first (none for others when `goals_private`); 404 for a user with no scored goals |
-| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own, a private participant's, an abandoned one or one added by hand (taking back always works) |
+| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own (either person of a shared goal), a private participant's, an abandoned one or one added by hand (taking back always works) |
 | GET | `/healthz` | | `ok` when the database answers |
+
+## Shared goals
+
+A goal has its owner and at most one partner, who joins by an accepted
+request. Both see it in My Goals, change and tick its steps and may finish it
+with a proof; the title, description, date and category stay the owner's. Each
+gets half of the points, rounded up (25 → 13 and 13), and both cards in the
+Rating show it, unless one of the two keeps their goals private: then others
+see it on neither card, though the points count.
 
 ## The chat
 

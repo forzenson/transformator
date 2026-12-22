@@ -24,6 +24,6 @@ done goals rank participants in a Rating.
 
 ## Rules for this repo
 
-- Every query that reads or writes a user's data filters by `owner_id`; add a cross-user test (see `TestUsersCannotTouchEachOthersData`).
+- Every query that reads or writes a user's data filters by `owner_id` (a goal: its owner or partner, see `GetGoal`); add a cross-user test (see `TestUsersCannotTouchEachOthersData`).
 - Work happens per GitHub issue on a branch off `main` (`<issue>-<slug>`), PR with `Closes #<n>`.
 - Commits and PRs in English.

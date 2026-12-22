@@ -13,6 +13,8 @@ export const keys = {
   goals: ['goals'] as const,
   goal: (id: string) => ['goals', id] as const,
   categories: ['categories'] as const,
+  goalRequests: ['goal-requests'] as const,
+  people: ['people'] as const,
   rating: ['rating'] as const,
   participant: (id: string) => ['rating', id] as const,
 }

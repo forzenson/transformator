@@ -97,7 +97,7 @@ it('ticks a step at once and keeps the rest of the form', async () => {
     'PATCH /api/goals/g1': (raw) => {
       const body = raw as Record<string, unknown>
       patches.push(body)
-      g = { ...g, ...body, updated_at: new Date().toISOString() }
+      g = { ...g, steps_done: [true, false], updated_at: new Date().toISOString() }
       return { body: g }
     },
   })
@@ -105,7 +105,7 @@ it('ticks a step at once and keeps the rest of the form', async () => {
   const title = await screen.findByLabelText('Title')
   await userEvent.type(title, ' fast')
   await userEvent.click(screen.getByRole('checkbox', { name: 'Step 1 done' }))
-  await vi.waitFor(() => expect(patches).toEqual([{ steps_done: [true, false] }]))
+  await vi.waitFor(() => expect(patches).toEqual([{ tick: { step: 1, text: 'Buy shoes.', done: true } }]))
   expect(screen.getByRole('progressbar', { name: 'Steps done' })).toHaveAttribute('aria-valuenow', '1')
   expect(screen.getByLabelText('Title')).toHaveValue(g.title + ' fast')
 })
@@ -144,7 +144,11 @@ it('edits, adds and removes steps, saved with Save, without asking about points'
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
   expect(patches).toHaveLength(1)
   // Only the steps: untouched fields are not sent, so they can't drop points.
-  expect(patches[0]).toEqual({ steps: ['Run 5 km.', 'Run 10 km.'], steps_done: [true, false] })
+  expect(patches[0]).toEqual({
+    steps: ['Run 5 km.', 'Run 10 km.'],
+    steps_done: [true, false],
+    base: { steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [true, false] },
+  })
   expect(confirm).not.toHaveBeenCalled()
 })
 
@@ -238,4 +242,211 @@ it('locks step editing while a tick is saved, and puts back the server’s ticks
   await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2 done' })).not.toBeChecked())
   expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).not.toBeChecked()
   expect(screen.getByLabelText('Step 1')).not.toHaveAttribute('readonly')
+})
+
+const bob = { id: 'u2', display_name: 'Bob', avatar_url: '' }
+
+it('takes a partner’s ticks, and never overwrites their steps while editing', async () => {
+  let g: Goal = goalFixture({ steps: ['Buy shoes.', 'Run 2 km.'], steps_done: [false, false], partner: bob })
+  const patches: Record<string, unknown>[] = []
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': (raw) => {
+      const body = raw as { base: { steps: string[] } }
+      patches.push(body)
+      return body.base.steps.length === g.steps.length
+        ? { body: g }
+        : { status: 409, body: { error: { code: 'steps_changed', message: 'changed' } } }
+    },
+  })
+  const { queryClient } = renderApp('/goals/g1', { token: 't' })
+  const reload = () => queryClient.invalidateQueries({ queryKey: ['goals', 'g1'] })
+  await screen.findByLabelText('Step 1')
+
+  g = { ...g, steps_done: [false, true] }
+  await reload()
+  await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2 done' })).toBeChecked())
+
+  await userEvent.type(screen.getByLabelText('Step 1'), ' Today.')
+  g = { ...g, steps: [...g.steps, 'Bob’s step.'], steps_done: [false, true, false] }
+  await reload()
+  expect(screen.getByLabelText('Step 1')).toHaveValue('Buy shoes. Today.')
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByText(/Save again to keep yours/)).toBeInTheDocument()
+  expect(screen.getByLabelText('Step 1')).toHaveValue('Buy shoes. Today.')
+  // Knowing that, a second Save goes through.
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  expect(patches).toHaveLength(2)
+})
+
+it('lets a partner change the steps and leave, but not the goal itself', async () => {
+  const g = goalFixture({
+    owner: false,
+    partner: bob,
+    points: 25,
+    points_each: 13,
+    description: 'Slowly.',
+    steps: ['A'],
+  })
+  const fetch = mockFetch({
+    'GET /api/goals/g1': { body: g },
+    'GET /api/goals': { body: { goals: [g] } },
+    'GET /api/categories': { body: { categories: [] } },
+    'POST /api/goals/g1/leave': { status: 204 },
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  renderApp('/goals/g1', { token: 't' })
+  expect(await screen.findByLabelText('Step 1')).toHaveValue('A')
+  expect(screen.getByText('Slowly.')).toBeInTheDocument()
+  expect(screen.getByText('13')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument()
+  for (const name of ['Abandon', 'Delete goal', 'Invite someone'])
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Leave this goal' }))
+  expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
+  expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/leave'))).toBe(true)
+})
+
+it('invites someone from the list and shows that they were asked', async () => {
+  const g = goalFixture()
+  const requests: unknown[] = []
+  mockFetch({
+    'GET /api/goals/g1': { body: g },
+    'GET /api/goals': { body: { goals: [g] } },
+    'GET /api/categories': { body: { categories: [] } },
+    'GET /api/people': { body: { people: [bob, { id: 'u3', display_name: 'Катя', avatar_url: '' }] } },
+    'GET /api/goal-requests': () => ({ body: { requests } }),
+    'POST /api/goals/g1/invite': (body) => {
+      expect(body).toEqual({ user_id: 'u3' })
+      requests.push({
+        id: 'q1',
+        kind: 'invite',
+        incoming: false,
+        person: { id: 'u3', display_name: 'Катя', avatar_url: '' },
+        goal: g,
+      })
+      return { status: 204 }
+    },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Invite someone' }))
+  await screen.findByRole('button', { name: 'Invite Bob' })
+  await userEvent.type(screen.getByLabelText('Find by name'), 'кат')
+  expect(screen.queryByRole('button', { name: 'Invite Bob' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Invite Катя' }))
+  expect(await screen.findByText('Waiting')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Invite Катя' })).not.toBeInTheDocument()
+})
+
+/** A shared goal whose server copy the test changes; `reload` is the next poll. */
+async function openShared(over: Partial<Goal> = {}) {
+  let g: Goal = goalFixture({ steps: ['A', 'B', 'C'], steps_done: [false, false, false], partner: bob, ...over })
+  let down = false
+  const patches: Record<string, unknown>[] = []
+  mockFetch({
+    'GET /api/goals/g1': () => (down ? { status: 500, body: { error: { code: 'x', message: 'down' } } } : { body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'PATCH /api/goals/g1': (raw) => {
+      const p = raw as { tick?: { step: number; done: boolean } }
+      patches.push(p)
+      if (p.tick) g = { ...g, steps_done: g.steps_done.map((d, i) => (i === p.tick!.step - 1 ? p.tick!.done : d)) }
+      return { body: g }
+    },
+  })
+  const { queryClient } = renderApp('/goals/g1', { token: 't' })
+  await screen.findByLabelText('Step 1')
+  return {
+    patches,
+    change: async (next: Partial<Goal> | 'down') => {
+      if (next === 'down') down = true
+      else g = { ...g, ...next }
+      await queryClient.invalidateQueries({ queryKey: ['goals', 'g1'] })
+    },
+  }
+}
+const ticks = () => screen.getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)
+
+it('sends only steps for a partner whose friend renamed the goal meanwhile', async () => {
+  const { patches, change } = await openShared({ owner: false })
+  await change({ title: 'Renamed', description: 'New', category: 'Health' })
+  await screen.findByRole('heading', { name: 'Renamed' })
+  await userEvent.type(screen.getByLabelText('Step 1'), '!')
+  await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+  await screen.findByRole('heading', { name: 'My Goals' })
+  expect(Object.keys(patches[0]!).sort()).toEqual(['base', 'steps', 'steps_done'])
+})
+
+it('takes a new title from the server unless it is being edited', async () => {
+  const { change } = await openShared()
+  await userEvent.type(screen.getByLabelText('Description'), 'Mine')
+  await change({ title: 'Renamed', description: 'Theirs' })
+  await vi.waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Renamed'))
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Description').value).toContain('Mine')
+})
+
+it('keeps what is typed when a reload fails', async () => {
+  const { change } = await openShared()
+  await userEvent.type(screen.getByLabelText('Step 1'), ' more')
+  await change('down')
+  expect(screen.getByLabelText('Step 1')).toHaveValue('A more')
+})
+
+it('keeps both people’s ticks while a step is being edited', async () => {
+  const { patches, change } = await openShared()
+  await userEvent.type(screen.getByLabelText('Step 1'), '!')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Step 1 done' }))
+  expect(patches).toEqual([])
+  await change({ steps_done: [false, false, true] })
+  await vi.waitFor(() => expect(ticks()).toEqual([true, false, true]))
+  // The text is put back: the tick that waited for Save goes with the next one.
+  await userEvent.type(screen.getByLabelText('Step 1'), '{Backspace}')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Step 2 done' }))
+  await vi.waitFor(() => expect(patches).toHaveLength(2))
+  expect(patches.map((p) => (p.tick as { step: number }).step)).toEqual([1, 2])
+  await vi.waitFor(() => expect(ticks()).toEqual([true, true, true]))
+})
+
+it('saves on Enter in a step', async () => {
+  const { patches } = await openShared()
+  await userEvent.type(screen.getByLabelText('Step 1'), '!{Enter}')
+  await screen.findByRole('heading', { name: 'My Goals' })
+  expect(patches[0]).toMatchObject({ steps: ['A!', 'B', 'C'] })
+})
+
+it('saves once when Enter is pressed again while saving', async () => {
+  const { patches } = await openShared()
+  const answer = fetch
+  vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+    if (args[1]?.method === 'PATCH') await new Promise((done) => setTimeout(done, 100))
+    return answer(...args)
+  })
+  await userEvent.type(screen.getByLabelText('Step 1'), '!{Enter}{Enter}')
+  await screen.findByRole('heading', { name: 'My Goals' })
+  expect(patches).toHaveLength(1)
+})
+
+it('asks for the open requests again when a goal ends', async () => {
+  let g: Goal = goalFixture()
+  const fetch = mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'GET /api/goal-requests': { body: { requests: [] } },
+    'POST /api/goals/g1/abandon': () => {
+      g = { ...g, status: 'abandoned' }
+      return { body: g }
+    },
+  })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  const asked = () => fetch.mock.calls.filter(([url]) => String(url).endsWith('/api/goal-requests')).length
+  renderApp('/goals/g1', { token: 't' })
+  const abandon = await screen.findByRole('button', { name: 'Abandon' })
+  await vi.waitFor(() => expect(asked()).toBe(1))
+  await userEvent.click(abandon)
+  await vi.waitFor(() => expect(asked()).toBe(2))
 })

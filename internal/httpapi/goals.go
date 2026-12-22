@@ -37,12 +37,12 @@ func (s *Server) listGoals(w http.ResponseWriter, r *http.Request, u db.User) {
 	if c := strings.TrimSpace(r.URL.Query().Get("category")); c != "" {
 		category = &c
 	}
-	gs, err := s.q.ListGoals(r.Context(), db.ListGoalsParams{OwnerID: u.ID, Category: category})
+	gs, err := s.q.ListGoals(r.Context(), db.ListGoalsParams{UserID: u.ID, Category: category})
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"goals": toGoals(gs)})
+	writeJSON(w, http.StatusOK, map[string]any{"goals": toGoals(gs, u.ID)})
 }
 
 func (s *Server) listCategories(w http.ResponseWriter, r *http.Request, u db.User) {
@@ -105,7 +105,13 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	if !ok {
 		return
 	}
-	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, OwnerID: u.ID})
+	s.writeGoal(w, r, id, u)
+}
+
+// writeGoal answers with the goal as the user sees it now, with its proof
+// once done.
+func (s *Server) writeGoal(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User) {
+	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	if isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "no such goal")
 		return
@@ -114,9 +120,9 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		internalError(w, r, err)
 		return
 	}
-	out := toGoal(g)
-	if g.Status == "done" {
-		pr, err := s.q.GetProof(r.Context(), db.GetProofParams{GoalID: id, OwnerID: u.ID})
+	out := toSharedGoal(g, u.ID)
+	if g.Goal.Status == "done" {
+		pr, err := s.q.GetProof(r.Context(), db.GetProofParams{GoalID: id, UserID: u.ID})
 		if err != nil && !isNotFound(err) {
 			internalError(w, r, err)
 			return
@@ -143,7 +149,8 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		writeError(w, http.StatusBadRequest, "bad_json", err.Error())
 		return
 	}
-	p := db.UpdateGoalParams{ID: id, OwnerID: u.ID}
+	p := db.UpdateGoalParams{ID: id, UserID: u.ID}
+	var tick *stepTick
 	for key, val := range raw {
 		var err error
 		switch key {
@@ -183,6 +190,15 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 			}
 		case "steps_done":
 			err = json.Unmarshal(val, &p.StepsDone)
+		case "tick":
+			err = json.Unmarshal(val, &tick)
+		case "base":
+			var b struct {
+				Steps     []string `json:"steps"`
+				StepsDone []bool   `json:"steps_done"`
+			}
+			err = json.Unmarshal(val, &b)
+			p.BaseSteps, p.BaseDone = b.Steps, b.StepsDone
 		case "category":
 			err = json.Unmarshal(val, &p.Category)
 			if err == nil && p.Category != nil {
@@ -206,32 +222,53 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		writeError(w, http.StatusBadRequest, "invalid", "steps_done needs one entry per step")
 		return
 	}
-	g, err := s.q.UpdateGoal(r.Context(), p)
-	if isNotFound(err) {
-		s.notActive(w, r, id, u, p.StepsDone != nil)
-		return
+	var n int64
+	var err error
+	if tick != nil {
+		if len(raw) > 1 {
+			writeError(w, http.StatusBadRequest, "invalid", "send tick alone")
+			return
+		}
+		n, err = s.q.TickStep(r.Context(), db.TickStepParams{ID: id, UserID: u.ID, Step: tick.Step, Text: tick.Text, Done: tick.Done})
+	} else {
+		n, err = s.q.UpdateGoal(r.Context(), p)
 	}
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toGoal(g))
+	if n == 0 {
+		details := p.Title != nil || p.Description != nil || p.Category != nil || p.SetTargetDate
+		s.refusedChange(w, r, id, u, details)
+		return
+	}
+	s.writeGoal(w, r, id, u)
 }
 
-// notActive answers a change to a goal that is not the user's (404), whose
-// ticks no longer match its steps (409 steps_changed) or that is no longer
-// active (409: done and abandoned goals stay as they are).
-func (s *Server) notActive(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, ticks bool) {
-	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, OwnerID: u.ID})
+// stepTick ticks or unticks one step: its number from 1, and its text as the
+// user saw it, so a tick never lands on a step that moved meanwhile.
+type stepTick struct {
+	Step int32  `json:"step"`
+	Text string `json:"text"`
+	Done bool   `json:"done"`
+}
+
+// refusedChange says why a change to a goal was refused: it is not the user's
+// (404), it is finished (409: done and abandoned goals stay as they are), only
+// its owner may do that (403), or its steps changed meanwhile (409).
+func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, ownerOnly bool) {
+	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	switch {
 	case isNotFound(err):
 		writeError(w, http.StatusNotFound, "not_found", "no such goal")
 	case err != nil:
 		internalError(w, r, err)
-	case ticks && g.Status == "active":
-		writeError(w, http.StatusConflict, "steps_changed", "the steps changed meanwhile: reload the goal")
-	default:
+	case g.Goal.Status != "active":
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
+	case ownerOnly && g.Goal.OwnerID != u.ID:
+		writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
+	default:
+		writeError(w, http.StatusConflict, "steps_changed", "the steps changed meanwhile: reload the goal")
 	}
 }
 
@@ -246,7 +283,13 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		return
 	}
 	if n == 0 {
-		writeError(w, http.StatusNotFound, "not_found", "no such goal")
+		if _, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID}); err == nil {
+			writeError(w, http.StatusConflict, "shared", "two people share this goal, so it cannot be deleted")
+		} else if isNotFound(err) {
+			writeError(w, http.StatusNotFound, "not_found", "no such goal")
+		} else {
+			internalError(w, r, err)
+		}
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

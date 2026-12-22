@@ -22,14 +22,18 @@ export function useGoal(id: string) {
   return useQuery({
     queryKey: keys.goal(id),
     queryFn: ({ signal }) => request<Goal>(`/api/goals/${id}`, { signal }),
+    // A partner ticks steps too: keep up with them.
+    refetchInterval: ({ state: { data: g } }) => (g?.partner && g.status === 'active' ? 15_000 : false),
   })
 }
 
-// A goal change can add a category and, when it is done, moves the Rating.
+// A goal change can add a category, when it is done moves the Rating, and ends
+// or renames what its open requests are about.
 function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
   void qc.invalidateQueries({ queryKey: keys.categories })
   void qc.invalidateQueries({ queryKey: keys.rating })
+  void qc.invalidateQueries({ queryKey: keys.goalRequests })
 }
 
 // 409: the goal was finished elsewhere (another device); show it as it is.
@@ -56,8 +60,12 @@ export function useUpdateGoal(id: string, queue?: string) {
   const qc = useQueryClient()
   return useMutation({
     scope: queue ? { id: `${queue}-${id}` } : undefined,
+    // A reload under way would bring the goal back as it was before.
+    onMutate: () => qc.cancelQueries({ queryKey: keys.goal(id), exact: true }),
     mutationFn: (patch: UpdateGoalInput) => request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: patch }),
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      // So would one that began while this change was being saved.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },

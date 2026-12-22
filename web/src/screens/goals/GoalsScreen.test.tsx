@@ -162,7 +162,7 @@ it('opens each screen at its top and returns to the same place on back', async (
   fireEvent.scroll(main)
   await act(() => router.navigate('/goals?status=all'))
   expect(main.scrollTop).toBe(500)
-  await act(() => router.navigate(-1))
+  // The filter changed without a scroll after it: the place is still known.
   await act(() => router.navigate('/profile'))
   expect(main.scrollTop).toBe(0)
   await act(() => router.navigate(-1))

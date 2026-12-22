@@ -66,13 +66,13 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	}
 	defer tx.Rollback(r.Context())
 	q := s.q.WithTx(tx)
-	g, err := q.CompleteGoal(r.Context(), db.CompleteGoalParams{ID: id, OwnerID: u.ID})
-	if isNotFound(err) {
-		s.notActive(w, r, id, u, false)
-		return
-	}
+	n, err := q.CompleteGoal(r.Context(), db.CompleteGoalParams{ID: id, UserID: u.ID})
 	if err != nil {
 		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		s.refusedChange(w, r, id, u, false)
 		return
 	}
 	if err := q.InsertProof(r.Context(), db.InsertProofParams{GoalID: id, Text: text, Photo: photo, PhotoType: photoType}); err != nil {
@@ -83,9 +83,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 		internalError(w, r, err)
 		return
 	}
-	out := toGoal(g)
-	out.Proof = &Proof{Text: text, HasPhoto: photo != nil}
-	writeJSON(w, http.StatusOK, out)
+	s.writeGoal(w, r, id, u)
 }
 
 func readPhoto(f multipart.File) ([]byte, error) {
@@ -99,26 +97,27 @@ func readPhoto(f multipart.File) ([]byte, error) {
 	return b, nil
 }
 
-// abandonGoal gives up an active goal: no points, no proof, no way back.
+// abandonGoal gives up an active goal, for its partner too: no points, no
+// proof, no way back.
 func (s *Server) abandonGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	g, err := s.q.AbandonGoal(r.Context(), db.AbandonGoalParams{ID: id, OwnerID: u.ID})
-	if isNotFound(err) {
-		s.notActive(w, r, id, u, false)
-		return
-	}
+	n, err := s.q.AbandonGoal(r.Context(), db.AbandonGoalParams{ID: id, OwnerID: u.ID})
 	if err != nil {
 		internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toGoal(g))
+	if n == 0 {
+		s.refusedChange(w, r, id, u, true)
+		return
+	}
+	s.writeGoal(w, r, id, u)
 }
 
-// proofPhoto serves a proof photo to its owner, or to anyone signed in when
-// the achievement shows in the Rating. The page loads it with the token and
+// proofPhoto serves a proof photo to the goal's owner and partner, or to anyone
+// signed in when the achievement shows in the Rating. The page loads it with the token and
 // shows it from a blob.
 func (s *Server) proofPhoto(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)

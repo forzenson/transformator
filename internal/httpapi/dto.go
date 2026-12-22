@@ -51,13 +51,18 @@ type Garmin struct {
 }
 
 type Goal struct {
-	ID          uuid.UUID  `json:"id"`
-	Category    string     `json:"category"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Status      string     `json:"status"`
-	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
-	Points      int32      `json:"points"`
+	ID          uuid.UUID `json:"id"`
+	Category    string    `json:"category"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Status      string    `json:"status"`
+	TargetDate  *string   `json:"target_date"` // YYYY-MM-DD
+	Points      int32     `json:"points"`
+	// PointsEach is what each person gets: all of them, or half of a shared goal.
+	PointsEach int32 `json:"points_each"`
+	// Owner: the user made this goal; false when they are its partner.
+	Owner       bool       `json:"owner"`
+	Partner     *Person    `json:"partner"` // the other person of a shared goal
 	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
 	Steps       []string   `json:"steps"`      // the goal's steps, in order
@@ -97,7 +102,11 @@ type Achievement struct {
 	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
 	CompletedAt *time.Time `json:"completed_at"`
 	Reactions   Reactions  `json:"reactions"`
-	Proof       *Proof     `json:"proof"` // null for goals finished before proofs
+	Proof       *Proof     `json:"proof"`   // null for goals finished before proofs
+	Partner     *Person    `json:"partner"` // who it is shared with; points are then halved
+	// Join: whether the viewer may do it together with its owner: '' (no),
+	// open, asked (they did, waiting) or invited (the owner proposed it).
+	Join string `json:"join"`
 }
 
 // Reactions to an achievement: counts, and the viewer's own (” | up | poop).
@@ -136,8 +145,10 @@ func toUser(u db.User) User {
 	}
 }
 
+// toGoal is a goal its owner does alone; toSharedGoal adds the partner.
 func toGoal(g db.Goal) Goal {
 	out := Goal{
+		Owner: true, PointsEach: g.Points,
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
 		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 		Steps: g.Steps,
@@ -154,10 +165,19 @@ func toGoal(g db.Goal) Goal {
 	return out
 }
 
-func toGoals(gs []db.Goal) []Goal {
+func toSharedGoal(row db.GetGoalRow, viewer uuid.UUID) Goal {
+	out := toGoal(row.Goal)
+	out.Owner = row.Goal.OwnerID == viewer
+	if out.Partner = toPerson(row.OtherID, row.OtherName, row.OtherAvatarUrl, row.OtherAvatarSetAt); out.Partner != nil {
+		out.PointsEach = half(out.Points)
+	}
+	return out
+}
+
+func toGoals(gs []db.ListGoalsRow, viewer uuid.UUID) []Goal {
 	out := make([]Goal, 0, len(gs))
 	for _, g := range gs {
-		out = append(out, toGoal(g))
+		out = append(out, toSharedGoal(db.GetGoalRow(g), viewer))
 	}
 	return out
 }

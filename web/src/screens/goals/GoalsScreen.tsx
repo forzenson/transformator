@@ -22,6 +22,7 @@ import {
 } from '../../lib/goalFilters'
 import { AddGoalSheet } from './AddGoalSheet'
 import { FilterSheet } from './FilterSheet'
+import { GoalRequests } from './GoalRequests'
 
 export function GoalsScreen() {
   const goals = useGoals()
@@ -60,6 +61,7 @@ export function GoalsScreen() {
           </IconButton>
         }
       />
+      <GoalRequests />
       {applied.length > 0 ? (
         <ul aria-label="Applied filters" className="mb-3 flex flex-wrap gap-1.5">
           {applied.map((a) => (
