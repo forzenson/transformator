@@ -8,7 +8,18 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type AppleHealthDay struct {
+	UserID      uuid.UUID   `json:"user_id"`
+	Day         pgtype.Date `json:"day"`
+	Steps       *int32      `json:"steps"`
+	DistanceM   *int32      `json:"distance_m"`
+	ExerciseMin *int32      `json:"exercise_min"`
+	EnergyKcal  *int32      `json:"energy_kcal"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
 
 type Avatar struct {
 	UserID      uuid.UUID `json:"user_id"`
@@ -118,4 +129,8 @@ type User struct {
 	AvatarSetAt         *time.Time `json:"avatar_set_at"`
 	GarminKeyRejectedAt *time.Time `json:"garmin_key_rejected_at"`
 	PasswordHash        *string    `json:"password_hash"`
+	AppleKeyHash        []byte     `json:"apple_key_hash"`
+	AppleKeySetAt       *time.Time `json:"apple_key_set_at"`
+	AppleDataAt         *time.Time `json:"apple_data_at"`
+	AppleTimeZone       string     `json:"apple_time_zone"`
 }

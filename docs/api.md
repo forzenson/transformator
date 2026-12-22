@@ -27,6 +27,7 @@ type User = {
   sex: '' | 'male' | 'female' | 'other'
   goals_public: boolean       // true: others see scored goals in progress and done, with proof; false: only points and rank
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }  // rejected: Garmin refused the key
+  apple: { connected: boolean; set_at: string | null; last_data_at: string | null }  // the Apple Watch key
 }
 type Goal = {
   id: string; category: string  // '' when none
@@ -89,6 +90,10 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |
 | PUT | `/api/me/garmin` | `{api_key}` (16–512 printable ASCII, no spaces) | `User`; stored AES-GCM encrypted under `GARMIN_ENCRYPTION_KEY`; 503 without it |
 | DELETE | `/api/me/garmin` | | `User` |
+| PUT | `/api/me/apple` | `{time_zone}` (IANA; an unknown one counts as UTC) | `{user: User, key}`: a new Apple Watch key, replacing any earlier one; `key` is never shown again |
+| DELETE | `/api/me/apple` | | `User`; the key stops working and its data is deleted |
+| GET | `/api/me/apple` | | `{days: AppleDay[]}`: the last 28 days, newest first, as the coach gets them |
+| POST | `/api/health/apple` | any of `steps`, `distance`, `exercise`, `energy` | the saved `AppleDay`; `Authorization: Bearer <Apple Watch key>`, not a session; see Apple Watch |
 | GET | `/api/me/garmin/activity` | | `{from, to, activities: [...], daily_steps?: [...]}`: what the coach gets (activities of the last 4 weeks, steps of the last week; plain fields as Garmin names them); 404 without a key, 409 `garmin_rejected` when Garmin refused it, 502 when Garmin does not answer (remembered for 5 min), 503 when the server has no `GARMIN_ENCRYPTION_KEY` |
 | GET | `/api/conversations` | | `{conversations: Conversation[]}` newest first |
 | POST | `/api/conversations` | `{}` | `Conversation` (201) |
@@ -152,6 +157,23 @@ it never creates one twice. A reply has 90 seconds; when the provider is rate-li
 overloaded, unreachable or too slow the answer is `503` with code
 `unavailable`, and the message is not stored (the client keeps the draft to
 resend).
+
+## Apple Watch
+
+Apple has no web API for Health data, so the participant's iPhone sends it: a
+Shortcut posts today's totals to `/api/health/apple` with a personal key. The
+server stores only the key's SHA-256; the key can add data and nothing else.
+The day is the participant's date in the time zone saved with the key; a later
+run on the same day replaces its numbers, and a field left out keeps its value.
+Each field is a number or text as Shortcuts writes it (`"8 432"`, `"5,3 km"`,
+`"1 hr 5 min"`; several lines add up); without a unit distance is km, exercise
+minutes and energy kcal. A line that is not an amount
+in a known unit is refused (400), as is a request with nothing in it. Days older than 28 are
+deleted. Shortcuts cannot read single workouts.
+
+```ts
+type AppleDay = { date: string; steps: number | null; distance_m: number | null; exercise_min: number | null; energy_kcal: number | null }
+```
 
 ## Garmin
 

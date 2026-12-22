@@ -177,15 +177,16 @@ about, height, weight, age, gender (`sex` in the API), and whether achievements 
 private in the Rating; the Garmin personal API key (password field; once saved
 only "key ending in …1234", Replace and Remove), then "The coach sees" (a
 summary of the activities and steps the coach gets, `GarminActivity`) or an
-alert that Garmin refused the key; Sign out, app version (from
-`web/package.json`). The coach reads the filled-in profile and the Garmin data.
+alert that Garmin refused the key; Apple Watch (`AppleWatchSection`: make a key, shown once, the steps to
+set up the iPhone Shortcut, the last day it sent, Disconnect); Sign out, app version (from
+`web/package.json`). The coach reads the filled-in profile and the Garmin and Apple Watch data.
 
 Under the photo: my points and rank with a bar to the next rank (from
 `GET /api/rating`; not in it yet means 0 points, Newbie).
 
 - API: `GET /api/rating` (`useRating`, for my rank).
   Also: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
-  `GET /api/me/garmin/activity` (`hooks/auth.ts`).
+  `GET /api/me/garmin/activity`, `GET/PUT/DELETE /api/me/apple` (`hooks/auth.ts`).
 - TODO: delete account.
 
 ## Where to add things

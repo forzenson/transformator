@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isApiError, request } from '../client'
 import { keys } from '../keys'
-import type { DevLoginResponse, GarminSnapshot, PublicConfig, User } from '../types'
+import type { AppleDay, DevLoginResponse, GarminSnapshot, PublicConfig, User } from '../types'
 
 export function useMe(enabled = true) {
   return useQuery({
@@ -116,4 +116,43 @@ export function useSetGarminKey() {
 
 export function useClearGarminKey() {
   return useMeMutation(() => request<User>('/api/me/garmin', { method: 'DELETE' }), true)
+}
+
+/** The last weeks from the Apple Watch, as the coach gets them, newest first. */
+export function useAppleDays(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.appleDays,
+    queryFn: ({ signal }) => request<{ days: AppleDay[] }>('/api/me/apple', { signal }).then((r) => r.days),
+    enabled,
+    // Until the first data comes: the person is setting up the Shortcut now.
+    refetchInterval: ({ state }) => (state.data?.length === 0 ? 10_000 : false),
+  })
+}
+
+/** Makes a new key, replacing any earlier one. The answer is the only time it is shown. */
+export function useCreateAppleKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      request<{ user: User; key: string }>('/api/me/apple', {
+        method: 'PUT',
+        body: { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      }),
+    onSuccess: ({ user }) => {
+      qc.setQueryData(keys.me, user)
+      void qc.invalidateQueries({ queryKey: keys.appleDays })
+    },
+  })
+}
+
+/** Forgets the key and deletes the data it brought. */
+export function useClearAppleKey() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<User>('/api/me/apple', { method: 'DELETE' }),
+    onSuccess: (user) => {
+      qc.setQueryData(keys.me, user)
+      qc.removeQueries({ queryKey: keys.appleDays })
+    },
+  })
 }
