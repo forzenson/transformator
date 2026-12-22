@@ -46,7 +46,14 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
         const id = window.google?.accounts.id
         if (!live || !id || !el.current) return
         id.initialize({ client_id: clientId, callback: (r) => callback.current(r.credential), ux_mode: 'popup' })
-        id.renderButton(el.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320, locale: 'en' })
+        id.renderButton(el.current, {
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with',
+          width: 300,
+          locale: 'en',
+        })
       },
       () => live && setFailed(true),
     )
@@ -55,6 +62,11 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
     }
   }, [clientId])
 
-  if (failed) return <p className="text-center text-sm text-red-600">Google sign-in did not load. Check your connection.</p>
+  if (failed)
+    return (
+      <p className="text-center text-body font-semibold text-crimson">
+        Google sign-in did not load. Check your connection.
+      </p>
+    )
   return <div ref={el} className="flex min-h-11 justify-center" data-testid="google-button" />
 }

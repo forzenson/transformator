@@ -1,9 +1,12 @@
+import { Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useConversations, useCreateConversation } from '../../api/hooks/chat'
-import { Button } from '../../components/Button'
-import { PageHeader } from '../../components/PageHeader'
+import { ActionBlock } from '../../components/ActionBlock'
+import { IconButton } from '../../components/IconButton'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
-import { LOCALE } from '../../lib/format'
+import { LOCALE, plural } from '../../lib/format'
 import { useTrashChat } from '../../lib/trashChat'
 
 export function ConversationsScreen() {
@@ -13,16 +16,12 @@ export function ConversationsScreen() {
   const navigate = useNavigate()
 
   const newChat = () => create.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
-  const newChatButton = (
-    <Button onClick={newChat} loading={create.isPending} className="min-h-9 px-3">
-      New chat
-    </Button>
-  )
 
   return (
-    <>
-      <PageHeader title="Coach" actions={newChatButton} />
-      <div className="p-4">
+    <Screen tone="aqua">
+      <ScreenHeader title="Coach" subtitle={conversations.data ? plural(conversations.data.length, 'chat') : null} />
+      <ActionBlock label="New chat" tone="onyx" loading={create.isPending} onClick={newChat} />
+      <div className="relative -mt-overlap flex flex-col gap-pack">
         <ErrorText error={create.error} />
         <ErrorText error={remove.error} />
         {conversations.isPending ? (
@@ -30,37 +29,38 @@ export function ConversationsScreen() {
         ) : conversations.isError ? (
           <ErrorState error={conversations.error} onRetry={() => conversations.refetch()} />
         ) : conversations.data.length === 0 ? (
-          <EmptyState title="No chats yet" action={newChatButton}>
+          <EmptyState title="No chats yet">
             Tell the assistant what you want to achieve and it will turn it into goals.
           </EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <ul className="flex flex-col gap-pack">
             {conversations.data.map((c) => (
-              <li key={c.id} className="flex items-center">
-                <Link to={`/chat/${c.id}`} className="block min-w-0 flex-1 px-4 py-3 hover:bg-slate-50">
-                  <p className="truncate font-medium">{c.title || 'New chat'}</p>
-                  <p className="text-xs text-slate-500">{new Date(c.created_at).toLocaleString(LOCALE)}</p>
+              <li key={c.id} className="flex items-center gap-2 rounded-card bg-white pr-3.5">
+                <Link to={`/chat/${c.id}`} className="block min-w-0 flex-1 rounded-card py-4 pl-5">
+                  <p className="truncate text-action font-extrabold">{c.title || 'New chat'}</p>
+                  <p className="mt-0.5 text-body font-medium opacity-72">
+                    {new Date(c.created_at).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}
+                  </p>
                 </Link>
-                <button
-                  type="button"
-                  aria-label={`Delete chat ${c.title || 'New chat'}`}
+                <IconButton
+                  label={`Delete chat ${c.title || 'New chat'}`}
                   disabled={remove.isPending}
                   onClick={() => remove.trash(c)}
-                  className="mr-2 min-h-11 min-w-11 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  size="sm"
                 >
-                  🗑
-                </button>
+                  <Trash2 aria-hidden="true" size={18} />
+                </IconButton>
               </li>
             ))}
           </ul>
         )}
         <Link
           to="/chats/deleted"
-          className="mt-4 block text-center text-sm font-medium text-slate-500 hover:text-brand"
+          className="mt-2 inline-flex min-h-[46px] items-center self-center rounded-full border-[1.5px] border-onyx px-5 text-body font-bold transition active:scale-97"
         >
           Recently deleted
         </Link>
       </div>
-    </>
+    </Screen>
   )
 }

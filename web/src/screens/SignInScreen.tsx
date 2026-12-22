@@ -6,6 +6,7 @@ import { EmailSignIn } from '../auth/EmailSignIn'
 import { GoogleButton } from '../auth/GoogleButton'
 import { useAuth } from '../auth/useAuth'
 import { Button } from '../components/Button'
+import { Card } from '../components/Card'
 import { Input } from '../components/Input'
 import { ErrorState, ErrorText, Loading } from '../components/States'
 
@@ -37,30 +38,34 @@ export function SignInScreen() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-8 bg-white px-6 py-[calc(2rem+env(safe-area-inset-top))]">
-      <div className="text-center">
-        <img src="/favicon.svg" alt="" className="mx-auto mb-4 size-16" />
-        <h1 className="text-2xl font-bold">TRANSFORMATOR</h1>
-        <p className="mt-1 text-sm text-slate-500">Set real goals with an AI coach. Climb the Rating.</p>
+    <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 bg-onyx px-gutter py-[calc(2rem+env(safe-area-inset-top))] text-white">
+      <div className="px-1">
+        <img src="/favicon.svg" alt="" className="mb-5 size-16 rounded-2xl" />
+        <h1 className="font-display text-screen">TRANSFORMATOR</h1>
+        <p className="mt-1 text-body font-medium opacity-72">Set real goals with an AI coach. Climb the Rating.</p>
       </div>
       {config.isPending ? (
         <Loading />
       ) : config.isError ? (
         <ErrorState error={config.error} onRetry={() => config.refetch()} />
       ) : (
-        <>
+        <Card tone="aqua" className="flex flex-col gap-5">
           {config.data.google_client_id ? (
             <div className="flex flex-col gap-3">
               <GoogleButton
                 clientId={config.data.google_client_id}
                 onCredential={(c) => googleLogin.mutate(c, { onSuccess: done })}
               />
-              {googleLogin.isPending ? <Loading /> : null}
+              {googleLogin.isPending ? (
+                <p role="status" className="text-center text-body font-semibold">
+                  Signing in…
+                </p>
+              ) : null}
               <ErrorText error={googleLogin.error} />
             </div>
           ) : null}
           {config.data.google_client_id ? (
-            <p className="flex items-center gap-3 text-xs text-slate-400 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">
+            <p className="flex items-center gap-3 text-body font-medium before:flex-1 before:border-t-2 before:border-dotted before:border-onyx/45 after:flex-1 after:border-t-2 after:border-dotted after:border-onyx/45">
               or with email
             </p>
           ) : null}
@@ -81,12 +86,12 @@ export function SignInScreen() {
                 Continue
               </Button>
               <ErrorText error={devLogin.error} />
-              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+              <p className="text-label font-medium opacity-72">
                 Dev sign-in: every sign-in creates a new user, no password. For local development only.
               </p>
             </form>
           ) : null}
-        </>
+        </Card>
       )}
     </div>
   )

@@ -1,15 +1,14 @@
 import { Link } from 'react-router'
-import { RankBadge } from '../../components/Rank'
 import { useMe } from '../../api/hooks/auth'
 import { useRating } from '../../api/hooks/rating'
 import type { Participant } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
-import { PageHeader } from '../../components/PageHeader'
+import { RankBadge } from '../../components/Rank'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { plural } from '../../lib/format'
-
-const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
 /** Every participant with a scored goal, ranked by the points of their done goals. */
 export function RatingScreen() {
@@ -17,57 +16,103 @@ export function RatingScreen() {
   const me = useMe()
 
   return (
-    <>
-      <PageHeader title="Rating" />
-      <div className="p-4">
-        {rating.isPending ? (
-          <Loading />
-        ) : rating.isError ? (
-          <ErrorState error={rating.error} onRetry={() => rating.refetch()} />
-        ) : rating.data.length === 0 ? (
-          <EmptyState title="No one is rated yet">Set a goal with the Coach and finish it to earn points.</EmptyState>
-        ) : (
-          <ol className="flex flex-col gap-3">
-            {rating.data.map((p) => (
-              <li key={p.id}>
-                <ParticipantRow participant={p} isMe={p.id === me.data?.id} />
+    <Screen tone="lime">
+      <ScreenHeader title="Rating" subtitle={rating.data ? plural(rating.data.length, 'participant') : null} />
+      {rating.isPending ? (
+        <Loading />
+      ) : rating.isError ? (
+        <ErrorState error={rating.error} onRetry={() => rating.refetch()} />
+      ) : rating.data.length === 0 ? (
+        <EmptyState title="No one is rated yet">Set a goal with the Coach and finish it to earn points.</EmptyState>
+      ) : (
+        <ol className="flex flex-wrap gap-pack">
+          {rating.data.map((p, i) => {
+            const isMe = p.id === me.data?.id
+            return i < 3 ? (
+              <li key={p.id} className={i === 0 ? 'w-full' : 'min-w-0 flex-[1_1_calc(50%-4px)]'}>
+                <TopCard participant={p} isMe={isMe} first={i === 0} />
               </li>
-            ))}
-          </ol>
-        )}
-      </div>
-    </>
+            ) : (
+              <li key={p.id} className="w-full">
+                <Row participant={p} isMe={isMe} />
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </Screen>
   )
 }
 
-function ParticipantRow({ participant: p, isMe }: { participant: Participant; isMe: boolean }) {
+type Props = { participant: Participant; isMe: boolean }
+
+function Name({ participant: p, isMe, className }: Props & { className?: string }) {
+  return (
+    <p className={cn('flex gap-1 font-extrabold', className)}>
+      <span className="truncate">{p.display_name}</span>
+      {isMe ? <span className="shrink-0 font-semibold"> (you)</span> : null}
+    </p>
+  )
+}
+
+const summary = (p: Participant) => `${plural(p.completed, 'achievement')} · ${p.active} in progress`
+
+/** One of the first three: the leader across the whole width in onyx, the next two side by side. */
+function TopCard({ participant: p, isMe, first }: Props & { first: boolean }) {
   return (
     <Link
       to={`/rating/${p.id}`}
       className={cn(
-        'flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 hover:ring-brand/40',
-        isMe ? 'ring-brand' : 'ring-slate-200',
+        'flex h-full flex-col gap-4 rounded-card transition active:scale-[0.99]',
+        first ? 'bg-onyx p-5 text-white' : 'bg-white p-4 text-onyx',
       )}
     >
-      <span className="w-8 text-center text-lg font-semibold text-slate-500">
-        <span className="sr-only">Place {p.rank}</span>
-        <span aria-hidden="true">{medals[p.rank] ?? p.rank}</span>
-      </span>
-      <Avatar name={p.display_name} url={p.avatar_url} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-slate-900">
-          {p.display_name}
-          {isMe ? <span className="ml-1 text-xs font-normal text-brand">(you)</span> : null}
-        </p>
-        <RankBadge points={p.points} className="mt-0.5" />
-        <p className="text-xs text-slate-500">
-          {plural(p.completed, 'achievement')} · {p.active} in progress
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <span className={cn('font-display', first ? 'text-[104px] leading-[0.8] text-lime' : 'text-figure')}>
+          <span className="sr-only">Place {p.rank}</span>
+          <span aria-hidden="true">{p.rank}</span>
+        </span>
+        <Avatar
+          name={p.display_name}
+          url={p.avatar_url}
+          size={first ? 'size-20 text-section' : 'size-12 text-goal-sm'}
+        />
       </div>
-      <span className="text-right">
-        <span className="block text-lg font-semibold text-amber-700">{p.points}</span>
-        <span className="text-xs text-slate-500">pts</span>
+      <div className="min-w-0">
+        <Name participant={p} isMe={isMe} className={first ? 'text-goal' : 'text-action'} />
+        <p className="mt-0.5 text-label font-medium opacity-72">{summary(p)}</p>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+        <span className="font-display text-count">
+          {p.points} <span className="text-badge">pts</span>
+        </span>
+        <RankBadge points={p.points} />
+      </div>
+    </Link>
+  )
+}
+
+function Row({ participant: p, isMe }: Props) {
+  return (
+    <Link
+      to={`/rating/${p.id}`}
+      className="flex items-center gap-3 rounded-card bg-white p-3.5 text-onyx transition active:scale-[0.99]"
+    >
+      <span className="min-w-8 text-center font-display text-section">
+        <span className="sr-only">Place {p.rank}</span>
+        <span aria-hidden="true">{p.rank}</span>
       </span>
+      <Avatar name={p.display_name} url={p.avatar_url} size="size-11 text-action" />
+      <div className="min-w-0 flex-1">
+        <Name participant={p} isMe={isMe} className="text-action" />
+        <p className="text-label font-medium opacity-72">{summary(p)}</p>
+      </div>
+      <div className="flex flex-col items-end gap-1.5">
+        <span className="font-display text-section whitespace-nowrap">
+          {p.points} <span className="text-badge">pts</span>
+        </span>
+        <RankBadge points={p.points} />
+      </div>
     </Link>
   )
 }

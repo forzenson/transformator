@@ -50,7 +50,7 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-slate-600">
+      <p className="text-body font-medium">
         Show how you did “{goal.title}”. Everyone sees the proof in the Rating when your goals are public. A done goal
         can no longer change.
       </p>
@@ -64,27 +64,21 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         placeholder="e.g. 10.2 km in 58 minutes on Sunday"
       />
       {photo ? (
-        <BlobImage blob={photo} alt="Proof photo" className="max-h-60 w-full rounded-lg object-contain" />
+        <BlobImage blob={photo} alt="Proof photo" className="max-h-60 w-full rounded-field object-contain" />
       ) : null}
       <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          className="min-h-9 px-3"
-          loading={processing}
-          onClick={() => input.current?.click()}
-        >
+        <Button type="button" variant="secondary" loading={processing} onClick={() => input.current?.click()}>
           {photo ? 'Change photo' : 'Add a photo'}
         </Button>
         {photo ? (
-          <Button type="button" variant="secondary" className="min-h-9 px-3" onClick={() => setPhoto(null)}>
+          <Button type="button" variant="secondary" onClick={() => setPhoto(null)}>
             Remove photo
           </Button>
         ) : null}
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Proof photo" onChange={onPick} />
       <ErrorText error={photoError} />
-      <Button type="submit" disabled={!text.trim() || processing} loading={complete.isPending}>
+      <Button type="submit" block disabled={!text.trim() || processing} loading={complete.isPending}>
         Mark as done
       </Button>
       <ErrorText error={complete.error} />

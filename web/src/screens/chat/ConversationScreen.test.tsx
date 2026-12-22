@@ -54,7 +54,7 @@ it('shows a card per goal the reply created, with Open goal', async () => {
   expect(cards).toHaveLength(2)
   expect(within(cards[0]!).getByRole('link', { name: 'Open goal' })).toHaveAttribute('href', '/goals/g1')
   expect(within(cards[0]!).getByText('Run a 10k')).toBeInTheDocument()
-  expect(within(cards[0]!).getByRole('list', { name: 'Steps' })).toHaveTextContent('Step 1. Buy shoes.')
+  expect(within(cards[0]!).getByRole('list', { name: 'Steps' })).toHaveTextContent('1Buy shoes.')
   expect(within(cards[1]!).queryByRole('list')).not.toBeInTheDocument()
   expect(within(cards[1]!).getByRole('link', { name: 'Open goal' })).toHaveAttribute('href', '/goals/g2')
 })
@@ -76,7 +76,7 @@ it("renders the coach's Markdown: bold, numbered steps and bullets", async () =>
     },
   })
   renderApp('/chat/c1', { token: 't' })
-  const bold = await screen.findByText('Run 10 km')
+  const bold = await screen.findByText('Run 10 km', {}, { timeout: 5000 }) // its code loads apart
   expect(bold.tagName).toBe('STRONG')
   const lists = screen.getAllByRole('list').filter((l) => l.tagName !== 'OL' || l.closest('li') !== null)
   const steps = lists.find((l) => l.tagName === 'OL')!

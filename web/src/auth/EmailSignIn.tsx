@@ -67,11 +67,13 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
       >
         {creating ? 'Create account' : 'Sign in'}
       </Button>
-      {tooLong ? <p className="text-sm text-red-600">The password is too long (at most 72 bytes).</p> : null}
+      {tooLong ? (
+        <p className="text-body font-semibold text-crimson">The password is too long (at most 72 bytes).</p>
+      ) : null}
       <ErrorText error={creating ? register.error : login.error} />
       <button
         type="button"
-        className="text-sm font-medium text-brand"
+        className="min-h-11 text-body font-bold underline underline-offset-4"
         onClick={() => {
           setCreating(!creating)
           login.reset()

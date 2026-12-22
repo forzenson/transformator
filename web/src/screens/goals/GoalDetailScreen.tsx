@@ -1,3 +1,4 @@
+import { Check, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
@@ -8,21 +9,32 @@ import type { Goal, UpdateGoalInput } from '../../api/types'
 import { Button } from '../../components/Button'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
-import { PageHeader } from '../../components/PageHeader'
+import { Card } from '../../components/Card'
+import { CategoryPill } from '../../components/CategoryPill'
+import { IconButton } from '../../components/IconButton'
+import { Screen } from '../../components/Screen'
+import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { GoalSteps, StepsProgress } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
 import { StatusBadge } from '../../components/StatusBadge'
+import { cn } from '../../lib/cn'
+import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
+import { categoryTone, tones, type Tone } from '../../lib/tones'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
 
 export function GoalDetailScreen() {
   const { goalId = '' } = useParams()
   const goal = useGoal(goalId)
+  const qc = useQueryClient()
+  // The list knows the colour before the goal itself has loaded.
+  const known = goal.data ?? qc.getQueryData<Goal[]>(keys.goals)?.find((g) => g.id === goalId)
+  const tone: Tone = known ? categoryTone(known.category) : 'onyx'
 
   return (
-    <>
-      <PageHeader title={goal.data?.title ?? 'Goal'} back="/goals" />
+    <Screen tone={tone} style={{ viewTransitionName: `goal-${goalId}` }}>
+      <ScreenHeader title={known?.title ?? 'Goal'} back="/goals" written />
       {goal.isPending ? (
         <Loading />
       ) : goal.isError ? (
@@ -36,9 +48,12 @@ export function GoalDetailScreen() {
         // is being typed elsewhere on the screen.
         <GoalEditor key={goal.data.id} goal={goal.data} />
       )}
-    </>
+    </Screen>
   )
 }
+
+/** The blocks of a goal are white, but on a white canvas aqua. */
+const blockTone = (goal: Goal): Tone => (categoryTone(goal.category) === 'white' ? 'aqua' : 'white')
 
 function GoalEditor({ goal }: { goal: Goal }) {
   const remove = useDeleteGoal(goal.id)
@@ -50,49 +65,61 @@ function GoalEditor({ goal }: { goal: Goal }) {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-4">
-      <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        {goal.status === 'abandoned'
-          ? 'Abandoned: no points. A finished goal can no longer change.'
-          : goal.points > 0
-            ? goal.status === 'done'
-              ? `Done: ${goal.points} points earned. It shows on your Rating card.`
-              : `Worth ${goal.points} points once it is done. It shows on your Rating card now, as in progress.`
-            : goal.status === 'done'
-              ? 'Done. Added by hand, so it earns no points.'
-              : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
-      </p>
+    <div className="flex flex-col gap-pack">
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 px-1">
+        <CategoryPill category={goal.category} dark={tones[categoryTone(goal.category)].dark} />
+        <StatusBadge status={goal.status} />
+      </div>
+      <Card tone="onyx" className="flex items-center gap-4">
+        {goal.points > 0 ? <p className="font-display text-figure">{goal.points}</p> : null}
+        <p className="text-body font-medium">
+          {goal.status === 'abandoned'
+            ? 'Abandoned: no points. A finished goal can no longer change.'
+            : goal.points > 0
+              ? goal.status === 'done'
+                ? `Done: ${goal.points} points earned. It shows on your Rating card.`
+                : `Worth ${goal.points} points once it is done. It shows on your Rating card now, as in progress.`
+              : goal.status === 'done'
+                ? 'Done. Added by hand, so it earns no points.'
+                : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
+        </p>
+      </Card>
       {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
 
-      <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
-        Delete goal
-      </Button>
-      <ErrorText error={remove.error} />
+      <Card tone={blockTone(goal)} className="flex flex-col gap-2">
+        <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
+          Delete goal
+        </Button>
+        <ErrorText error={remove.error} />
+      </Card>
     </div>
   )
 }
 
 /** A done or abandoned goal: read only. */
 function FinishedGoal({ goal }: { goal: Goal }) {
+  const tone = blockTone(goal)
+  const facts = [
+    goal.completed_at ? `Done ${formatDay(goal.completed_at)}` : '',
+    goal.target_date ? `Target ${formatDate(goal.target_date)}` : '',
+  ].filter(Boolean)
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <StatusBadge status={goal.status} />
-        {goal.completed_at ? <span className="text-xs text-slate-500">{formatDay(goal.completed_at)}</span> : null}
-      </div>
-      {goal.description ? <p className="text-sm whitespace-pre-wrap text-slate-700">{goal.description}</p> : null}
+    <>
+      {goal.description || facts.length > 0 ? (
+        <Card tone={tone} className="flex flex-col gap-3 text-body font-medium">
+          {goal.description ? <p className="wrap-break-word whitespace-pre-wrap">{goal.description}</p> : null}
+          {facts.length > 0 ? <p className="opacity-72">{facts.join(' · ')}</p> : null}
+        </Card>
+      ) : null}
       {goal.steps.length > 0 ? (
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900">Steps</h2>
+        <Card tone={tone} className="flex flex-col gap-4">
+          <h2 className="font-display text-section">Steps</h2>
           <StepsProgress done={goal.steps_done.filter(Boolean).length} total={goal.steps.length} />
           <GoalSteps steps={goal.steps} done={goal.steps_done} />
-        </section>
+        </Card>
       ) : null}
-      <p className="text-xs text-slate-500">
-        {[goal.category, goal.target_date ? `Target ${formatDate(goal.target_date)}` : ''].filter(Boolean).join(' · ')}
-      </p>
       {goal.proof ? <ProofView goalId={goal.id} proof={goal.proof} /> : null}
-    </section>
+    </>
   )
 }
 
@@ -118,7 +145,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   const [targetDate, setTargetDate] = useState(goal.target_date ?? '')
   const [category, setCategory] = useState(goal.category)
   const [steps, setSteps] = useState<Step[]>(() => toSteps(goal))
-  const stepInputs = useRef(new Map<number, HTMLInputElement>())
+  const stepInputs = useRef(new Map<number, HTMLTextAreaElement>())
   // Where focus goes after the steps change; applied once they render.
   const focusNext = useRef<number | 'add' | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -224,47 +251,54 @@ function ActiveGoal({ goal }: { goal: Goal }) {
 
   return (
     <>
-      <form onSubmit={onSave} className="flex flex-col gap-3">
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-          <h2 className="text-sm font-semibold text-slate-900">Steps</h2>
+      <form onSubmit={onSave} className="flex flex-col gap-pack">
+        <Card tone={blockTone(goal)} className="flex flex-col gap-4">
+          <h2 className="font-display text-section">Steps</h2>
           <StepsProgress done={steps.filter((st) => st.done).length} total={steps.length} />
-          {steps.length === 0 ? <p className="text-sm text-slate-500">No steps yet. Add the first one.</p> : null}
+          {steps.length === 0 ? (
+            <p className="text-body font-medium opacity-72">No steps yet. Add the first one.</p>
+          ) : null}
           <ol className="flex flex-col gap-2">
             {steps.map((st, i) => (
               <li key={st.key} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-emerald-600"
-                  checked={st.done}
-                  onChange={(e) => onTick(i, e.target.checked)}
-                  aria-label={`Step ${i + 1} done`}
-                />
-                <input
+                <StepTick n={i + 1} done={st.done} onChange={(done) => onTick(i, done)} />
+                <textarea
+                  rows={1}
                   ref={(el) => {
+                    fitHeight(el)
                     if (el) stepInputs.current.set(st.key, el)
                     else stepInputs.current.delete(st.key)
                   }}
-                  className="min-h-10 min-w-0 flex-1 rounded-lg px-2 text-sm ring-1 ring-slate-200 focus:ring-brand"
+                  className={cn(
+                    'field-sizing-content min-h-11 w-0 flex-1 resize-none rounded-field border-[1.5px] border-onyx/45 bg-white px-4 py-2.5 text-body leading-snug font-medium text-onyx',
+                    st.done && 'text-onyx/72 line-through',
+                  )}
                   value={st.text}
                   maxLength={300}
-                  onChange={(e) => setStep(i, { text: e.target.value })}
+                  // It wraps, but a step stays one line of text.
+                  onChange={(e) => setStep(i, { text: e.target.value.replace(/\s*\n\s*/g, ' ') })}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                    e.preventDefault()
+                    if (!ticking) e.currentTarget.form?.requestSubmit()
+                  }}
                   readOnly={ticking}
                   aria-label={`Step ${i + 1}`}
                   placeholder="What to do"
                 />
-                <button
-                  type="button"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                <IconButton
+                  size="sm"
+                  className="disabled:opacity-50"
                   onClick={() => {
                     // Focus moves to the next step, or to Add step.
                     focusNext.current = steps[i + 1]?.key ?? steps[i - 1]?.key ?? 'add'
                     setSteps((old) => old.filter((_, j) => j !== i))
                   }}
-                  aria-label={`Remove step ${i + 1}`}
+                  label={`Remove step ${i + 1}`}
                   disabled={ticking}
                 >
-                  ✕
-                </button>
+                  <X aria-hidden="true" size={18} />
+                </IconButton>
               </li>
             ))}
           </ol>
@@ -272,7 +306,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
             <Button
               ref={addButton}
               type="button"
-              variant="ghost"
+              variant="secondary"
               disabled={ticking}
               className="self-start"
               onClick={() => {
@@ -281,31 +315,50 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                 focusNext.current = key
               }}
             >
-              + Add step
+              <Plus aria-hidden="true" size={18} />
+              Add step
             </Button>
           ) : null}
           <ErrorText error={tick.error} />
-        </section>
-        <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-        <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-        <CategoryInput value={category} onChange={setCategory} />
-        <Button type="submit" disabled={!title.trim() || ticking} loading={update.isPending}>
-          Save changes
-        </Button>
-        <ErrorText error={update.error} />
+        </Card>
+        <Card tone={blockTone(goal)} className="flex flex-col gap-4">
+          <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Input label="Target date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+          <CategoryInput value={category} onChange={setCategory} />
+          <Button type="submit" block disabled={!title.trim() || ticking} loading={update.isPending}>
+            Save changes
+          </Button>
+          <ErrorText error={update.error} />
+        </Card>
       </form>
 
-      <div className="grid grid-cols-2 gap-2">
+      <Card tone={blockTone(goal)} className="grid grid-cols-2 gap-2">
         <Button variant="secondary" onClick={() => setCompleting(true)}>
           Mark as done
         </Button>
         <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
           Abandon
         </Button>
-      </div>
+      </Card>
       <ErrorText error={abandon.error} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />
     </>
+  )
+}
+
+/** A round checkbox with the step's number; a tick once done. The tap target is 44px. */
+function StepTick({ n, done, onChange }: { n: number; done: boolean; onChange: (done: boolean) => void }) {
+  return (
+    <label className="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-onyx bg-white text-body font-bold text-onyx transition active:scale-95 has-checked:bg-onyx has-checked:text-lime has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-onyx">
+      <input
+        type="checkbox"
+        className="absolute inset-0 cursor-pointer opacity-0"
+        checked={done}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={`Step ${n} done`}
+      />
+      <span aria-hidden="true">{done ? <Check size={20} strokeWidth={2.5} /> : n}</span>
+    </label>
   )
 }

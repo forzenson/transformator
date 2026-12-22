@@ -12,24 +12,24 @@ export function ProofView({ goalId, proof, tapToLoad = false }: { goalId: string
   const [wanted, setWanted] = useState(!tapToLoad)
   const photo = useProofPhoto(goalId, proof.has_photo && wanted)
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-emerald-50 p-3" data-testid="proof">
-      <p className="text-xs font-semibold tracking-wide text-emerald-800 uppercase">Proof</p>
-      <p className="text-sm whitespace-pre-wrap text-slate-800">{proof.text}</p>
+    <div className="flex flex-col gap-2 rounded-field bg-aqua p-4 text-onyx" data-testid="proof">
+      <p className="font-display text-badge">Proof</p>
+      <p className="text-body font-medium wrap-break-word whitespace-pre-wrap">{proof.text}</p>
       {proof.has_photo ? (
         !wanted ? (
           <button
             type="button"
-            className="self-start text-sm font-medium text-emerald-800 underline"
+            className="min-h-11 self-start text-body font-bold underline underline-offset-4"
             onClick={() => setWanted(true)}
           >
             Show photo
           </button>
         ) : photo.data ? (
-          <BlobImage blob={photo.data} alt="Proof" className="max-h-80 w-full rounded-lg object-contain" />
+          <BlobImage blob={photo.data} alt="Proof" className="max-h-80 w-full rounded-2xl object-contain" />
         ) : photo.isError ? (
-          <p className="text-xs text-slate-500">The photo could not be loaded.</p>
+          <p className="text-body font-medium opacity-72">The photo could not be loaded.</p>
         ) : (
-          <p className="text-xs text-slate-500">Loading photo…</p>
+          <p className="text-body font-medium opacity-72">Loading photo…</p>
         )
       ) : null}
     </div>
