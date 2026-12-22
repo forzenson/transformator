@@ -1,6 +1,7 @@
 import { Settings2, X } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { useCreateConversation } from '../../api/hooks/chat'
 import { useCategories, useGoals } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
 import { ActionBlock } from '../../components/ActionBlock'
@@ -20,7 +21,6 @@ import {
   writeFilters,
   type GoalFilters,
 } from '../../lib/goalFilters'
-import { AddGoalSheet } from './AddGoalSheet'
 import { FilterSheet } from './FilterSheet'
 import { GoalRequests } from './GoalRequests'
 
@@ -28,13 +28,17 @@ export function GoalsScreen() {
   const goals = useGoals()
   const categories = useCategories()
   const [params, setParams] = useSearchParams()
-  const [sheet, setSheet] = useState<'add' | 'filters' | null>(null)
+  const [filtering, setFiltering] = useState(false)
+  // Goals are set with the coach, who makes them concrete and scores them.
+  const chat = useCreateConversation()
+  const navigate = useNavigate()
+  const addGoal = () => chat.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
   // Filters live in the URL so back/forward and reload keep them.
   const filters = readFilters(params)
   const applied = appliedFilters(filters)
   const shown = goals.data?.filter((g) => matches(g, filters)) ?? []
   const apply = (f: GoalFilters) => setParams(writeFilters(f), { replace: true })
-  const close = () => setSheet(null)
+  const close = () => setFiltering(false)
 
   const kind = filters.status === 'all' ? 'goal' : `${filters.status} goal`
   return (
@@ -45,7 +49,7 @@ export function GoalsScreen() {
         actions={
           <IconButton
             label={applied.length > 0 ? `Filters, ${applied.length} applied` : 'Filters'}
-            onClick={() => setSheet('filters')}
+            onClick={() => setFiltering(true)}
             size="lg"
             className="border-white/50"
           >
@@ -79,9 +83,16 @@ export function GoalsScreen() {
           ))}
         </ul>
       ) : null}
-      <ActionBlock label="Add goal" tone="lime" onClick={() => setSheet('add')} />
+      <ActionBlock label="Add goal" tone="lime" loading={chat.isPending} onClick={addGoal} />
       {/* The first card, or the message, overlaps Add goal's bottom edge. */}
       <div className="relative -mt-overlap">
+        {chat.isError ? (
+          <div className="mb-2">
+            <MessageCard role="alert" title="Could not open a chat with the Coach">
+              {chat.error.message}
+            </MessageCard>
+          </div>
+        ) : null}
         {goals.isPending ? (
           <MessageCard role="status" title="Loading your goals…" />
         ) : goals.isError ? (
@@ -93,7 +104,7 @@ export function GoalsScreen() {
             {goals.error.message}
           </MessageCard>
         ) : goals.data.length === 0 ? (
-          <MessageCard title="No goals yet">Add one yourself, or tell the Coach what you want to achieve.</MessageCard>
+          <MessageCard title="No goals yet">Tell the Coach what you want to achieve.</MessageCard>
         ) : shown.length === 0 ? (
           <MessageCard
             title={applied.length > 0 ? 'No goals match' : 'No active goals'}
@@ -105,13 +116,8 @@ export function GoalsScreen() {
           <GoalList goals={shown} />
         )}
       </div>
-      <AddGoalSheet
-        open={sheet === 'add'}
-        onClose={close}
-        category={filters.categories.length === 1 ? filters.categories[0] : undefined}
-      />
       <FilterSheet
-        open={sheet === 'filters'}
+        open={filtering}
         filters={filters}
         categories={withStandard(categories.data)}
         onApply={(f) => {

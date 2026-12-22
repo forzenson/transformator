@@ -88,17 +88,20 @@ const getJoinable = `-- name: GetJoinable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
 WHERE g.id = $1 AND g.owner_id <> $2 AND g.partner_id IS NULL
   AND g.status = 'active' AND g.points > 0 AND u.goals_public
+  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $3::bool)
 `
 
 type GetJoinableParams struct {
-	GoalID uuid.UUID `json:"goal_id"`
-	UserID uuid.UUID `json:"user_id"`
+	GoalID   uuid.UUID `json:"goal_id"`
+	UserID   uuid.UUID `json:"user_id"`
+	DevLogin bool      `json:"dev_login"`
 }
 
 // Someone else's goal that the user may ask to join: they can see it in the
-// Rating, it is in progress and has no partner yet.
+// Rating, it is in progress, has no partner yet and its owner can sign in to
+// answer.
 func (q *Queries) GetJoinable(ctx context.Context, arg GetJoinableParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID)
+	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID, arg.DevLogin)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -215,8 +218,15 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT id, display_name, avatar_url, avatar_set_at FROM users WHERE id <> $1 ORDER BY lower(display_name), id LIMIT 1000
+SELECT id, display_name, avatar_url, avatar_set_at FROM users
+WHERE id <> $1 AND (google_sub IS NOT NULL OR password_hash IS NOT NULL OR $2::bool)
+ORDER BY lower(display_name), id LIMIT 1000
 `
+
+type ListPeopleParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	DevLogin bool      `json:"dev_login"`
+}
 
 type ListPeopleRow struct {
 	ID          uuid.UUID  `json:"id"`
@@ -225,9 +235,10 @@ type ListPeopleRow struct {
 	AvatarSetAt *time.Time `json:"avatar_set_at"`
 }
 
-// Everyone else who has an account, to invite to a goal.
-func (q *Queries) ListPeople(ctx context.Context, id uuid.UUID) ([]ListPeopleRow, error) {
-	rows, err := q.db.Query(ctx, listPeople, id)
+// Everyone else who can sign in and see an invitation. Accounts from the dev
+// sign-in (a name, no way back in) count only while it is on.
+func (q *Queries) ListPeople(ctx context.Context, arg ListPeopleParams) ([]ListPeopleRow, error) {
+	rows, err := q.db.Query(ctx, listPeople, arg.UserID, arg.DevLogin)
 	if err != nil {
 		return nil, err
 	}

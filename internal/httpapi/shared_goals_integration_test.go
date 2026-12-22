@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/store"
 )
 
@@ -407,5 +408,42 @@ func setPoints(t *testing.T, goalID string, points int) {
 	defer pool.Close()
 	if _, err := pool.Exec(context.Background(), "UPDATE goals SET points = $2 WHERE id = $1", goalID, points); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An account from the dev sign-in has no way back in once that is off: nobody
+// would see a request made to it.
+func TestOnlyPeopleWhoCanSignInAreAskedToShareAGoal(t *testing.T) {
+	dev := newServer(t)
+	srv := newServerWith(t, config.Config{GoogleClientID: "test-client"})
+	ghost := signIn(t, dev.URL, "Ghost")
+	ghostID := idOf(t, ghost)
+	ghostGoal := chatGoal(t, ghost, "I want to run a marathon")["id"].(string)
+	ann, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":ann@example.com:Ann")
+	_, gail := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":gail@example.com:Gail")
+	paul := client{t: t, base: srv.URL}.do("POST", "/api/auth/register",
+		map[string]string{"email": strings.ToLower(rand.Text()) + "@example.com", "password": "1", "display_name": "Paul"}, 200)["user"].(map[string]any)
+
+	listed := map[any]bool{}
+	for _, p := range ann.do("GET", "/api/people", nil, 200)["people"].([]any) {
+		listed[p.(map[string]any)["id"]] = true
+	}
+	if !listed[gail["id"]] || !listed[paul["id"]] || listed[ghostID] {
+		t.Fatalf("Gail %v, Paul %v, ghost %v", listed[gail["id"]], listed[paul["id"]], listed[ghostID])
+	}
+	mine := "/api/goals/" + chatGoal(t, ann, "I want to run a marathon")["id"].(string) + "/invite"
+	ann.do("POST", mine, map[string]any{"user_id": ghostID}, 404)
+	ann.do("POST", mine, map[string]any{"user_id": paul["id"]}, 204)
+
+	ann.do("POST", "/api/goals/"+ghostGoal+"/join", nil, 404)
+	join := func(c client) any {
+		return c.do("GET", "/api/rating/"+ghostID, nil, 200)["achievements"].([]any)[0].(map[string]any)["join"]
+	}
+	if got := join(ann); got != "" {
+		t.Fatalf("join a goal nobody answers for: %v", got)
+	}
+	// While the dev sign-in is on, such accounts are like any other.
+	if got := join(signIn(t, dev.URL, "Dee")); got != "open" {
+		t.Fatalf("join with dev sign-in: %v", got)
 	}
 }

@@ -169,12 +169,29 @@ it('opens each screen at its top and returns to the same place on back', async (
   expect(main.scrollTop).toBe(500)
 })
 
-it('gives the focus back to Add goal', async () => {
+it('opens a new chat with the coach from Add goal, or says why it cannot', async () => {
+  const goals = { 'GET /api/goals': { body: { goals: [] } }, 'GET /api/categories': { body: { categories: [] } } }
+  mockFetch({ ...goals, 'POST /api/conversations': { status: 500, body: { error: { code: 'x', message: 'down' } } } })
+  const { router } = renderApp('/goals', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: /Add goal/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('down')
+
+  mockFetch({
+    ...goals,
+    'POST /api/conversations': { body: { id: 'c9', title: '', created_at: '2026-12-22T10:00:00Z' } },
+    'GET /api/conversations/c9/messages': { body: { messages: [] } },
+  })
+  await userEvent.click(screen.getByRole('button', { name: /Add goal/ }))
+  expect(await screen.findByLabelText('Message')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/chat/c9')
+})
+
+it('gives the focus back to the filter icon', async () => {
   serve(three)
   renderApp('/goals', { token: 't' })
-  const add = await screen.findByRole('button', { name: /Add goal/ })
-  await userEvent.click(add)
-  expect(screen.getByLabelText('Title')).toHaveFocus()
+  const icon = await screen.findByRole('button', { name: 'Filters' })
+  await userEvent.click(icon)
+  expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
-  expect(add).toHaveFocus()
+  expect(icon).toHaveFocus()
 })

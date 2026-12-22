@@ -11,6 +11,7 @@ export function useConversations() {
   })
 }
 
+/** Starts a chat with the coach; the caller opens it. */
 export function useCreateConversation() {
   const qc = useQueryClient()
   return useMutation({

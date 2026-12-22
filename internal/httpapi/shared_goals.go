@@ -52,8 +52,14 @@ type GoalRequestSubject struct {
 // counts the Rating the same way.
 func half(points int32) int32 { return (points + 1) / 2 }
 
+// canSignIn: whether the person can come back and answer a request. Accounts
+// from the dev sign-in cannot once it is off.
+func (s *Server) canSignIn(u db.User) bool {
+	return u.GoogleSub != nil || u.PasswordHash != nil || s.cfg.DevLoginEnabled
+}
+
 func (s *Server) listPeople(w http.ResponseWriter, r *http.Request, u db.User) {
-	rows, err := s.q.ListPeople(r.Context(), u.ID)
+	rows, err := s.q.ListPeople(r.Context(), db.ListPeopleParams{UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -118,7 +124,7 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 		writeError(w, http.StatusBadRequest, "invalid", "invite someone else")
 		return
 	}
-	if _, err := s.q.GetUser(r.Context(), in.UserID); isNotFound(err) {
+	if p, err := s.q.GetUser(r.Context(), in.UserID); isNotFound(err) || err == nil && !s.canSignIn(p) {
 		writeError(w, http.StatusNotFound, "not_found", "no such person")
 		return
 	} else if err != nil {
@@ -135,7 +141,7 @@ func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request, u db.User) {
 	if !ok {
 		return
 	}
-	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID}); isNotFound(err) {
+	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled}); isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "no such goal to join")
 		return
 	} else if err != nil {
