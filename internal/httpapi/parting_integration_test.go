@@ -73,7 +73,13 @@ func TestABlockAndAnAcceptAtOnce(t *testing.T) {
 
 // A web app cached before each goal had its visibility has one switch for all.
 func TestAnOlderWebAppKeepsItsPrivacySwitch(t *testing.T) {
-	c := signIn(t, newServer(t).URL, "Ann")
+	srv := newServer(t)
+	c, bob := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob")
+	id := chatGoal(t, c, "I want to run")["id"]
+	theirs := chatGoal(t, bob, "I want to run")["id"]
+	if achievement(t, bob, idOf(t, c), id) == nil {
+		t.Fatal("public at first")
+	}
 	for _, tc := range []struct {
 		send map[string]any
 		want string
@@ -87,5 +93,12 @@ func TestAnOlderWebAppKeepsItsPrivacySwitch(t *testing.T) {
 		if u["goal_visibility"] != tc.want || u["goals_public"] != (tc.want != "me") {
 			t.Fatalf("after %v: %v, public %v, want %s", tc.send, u["goal_visibility"], u["goals_public"], tc.want)
 		}
+		// Hidden at once, and not shown again by the switch.
+		if achievement(t, bob, idOf(t, c), id) != nil {
+			t.Fatalf("after %v a stranger sees the goal", tc.send)
+		}
+	}
+	if achievement(t, c, idOf(t, bob), theirs) == nil {
+		t.Fatal("it hid someone else's goal")
 	}
 }

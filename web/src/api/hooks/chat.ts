@@ -110,7 +110,7 @@ export function useCreatedGoals(conversationId: string) {
 /** Who sees the goal under discussion, once chosen in this chat; null: the usual. */
 export function useChosenVisibility(conversationId: string) {
   const qc = useQueryClient()
-  const queryKey = [...keys.createdGoals(conversationId), 'visibility']
+  const queryKey = keys.chosenVisibility(conversationId)
   const { data } = useQuery<Visibility | null>({ queryKey, queryFn: skipToken, initialData: null, gcTime: Infinity })
   return [data, (v: Visibility | null) => qc.setQueryData<Visibility | null>(queryKey, v)] as const
 }
@@ -136,6 +136,9 @@ export function useSendMessage(conversationId: string) {
           ...old,
           [assistant.id]: created_goals,
         }))
+        // The choice was for that goal, not the next one. Here, so that it
+        // also ends when the user has left the chat meanwhile.
+        qc.setQueryData<Visibility | null>(keys.chosenVisibility(conversationId), null)
         for (const g of created_goals) qc.setQueryData(keys.goal(g.id), g)
         // New goals, maybe in a new category.
         void qc.invalidateQueries({ queryKey: keys.goals, exact: true })

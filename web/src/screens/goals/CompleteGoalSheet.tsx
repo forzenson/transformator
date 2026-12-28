@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useCompleteGoal } from '../../api/hooks/goals'
+import { refusal, useCompleteGoal } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
 import { Button } from '../../components/Button'
 import { TextArea } from '../../components/Input'
@@ -90,7 +90,7 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       <Button type="submit" block disabled={!text.trim() || processing} loading={complete.isPending}>
         Mark as done
       </Button>
-      <ErrorText error={complete.error} />
+      <ErrorText error={refusal(complete.error)} />
     </form>
   )
 }

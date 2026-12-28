@@ -98,7 +98,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/auth/login` | `{email, password}` | `{token, user, new_user}`; 401 "wrong email or password" for either mistake |
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user, new_user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
-| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goal_visibility` | `User`; a field left out is kept, `null` clears a number. Web apps cached before `goal_visibility` still read and send `goals_public` (false: `me`) |
+| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goal_visibility` | `User`; a field left out is kept, `null` clears a number. Web apps cached before `goal_visibility` still read and send `goals_public` (false: `me`, and it hides the goals there are, as it did for them) |
 | PUT | `/api/me/avatar` | the picture's bytes (JPEG, PNG or WebP by content, ≤512 KB) | `User`; the web app uploads a 256×256 JPEG |
 | DELETE | `/api/me/avatar` | | `User`; back to the Google photo |
 | GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |

@@ -367,6 +367,7 @@ it('follows a goal that goes on under a new id, keeping what is typed', async ()
   await send()
   await waitFor(() => expect(screen.queryByText(bob.display_name)).not.toBeInTheDocument())
   expect(screen.getByLabelText(/How did you do it/)).toHaveValue('Ran it')
+  expect(screen.getByRole('alert')).not.toHaveTextContent('no such goal')
   // Done by the other one already: not to be shared again.
   expect(screen.queryByRole('button', { name: 'Invite a friend' })).not.toBeInTheDocument()
   await send()

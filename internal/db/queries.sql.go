@@ -682,6 +682,16 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const hideGoals = `-- name: HideGoals :exec
+UPDATE goals SET visibility = 'me' WHERE owner_id = $1 OR partner_id = $1
+`
+
+// Hides every goal of the user's, those they do with someone too.
+func (q *Queries) HideGoals(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, hideGoals, userID)
+	return err
+}
+
 const insertProof = `-- name: InsertProof :exec
 INSERT INTO proofs (goal_id, user_id, text, photo, photo_type)
 VALUES ($1, $2::uuid, $3, $4, $5)

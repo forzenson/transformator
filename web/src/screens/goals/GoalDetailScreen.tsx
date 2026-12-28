@@ -8,6 +8,7 @@ import {
   useAbandonGoal,
   useDeleteGoal,
   refreshLists,
+  refusal,
   useGoal,
   useSetVisibility,
   useUpdateGoal,
@@ -473,7 +474,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               Add step
             </Button>
           ) : null}
-          <ErrorText error={tick.error} />
+          <ErrorText error={refusal(tick.error)} />
         </Card>
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
           {ownDetails ? (
@@ -497,7 +498,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.
             </p>
           ) : (
-            <ErrorText error={update.error} />
+            <ErrorText error={refusal(update.error)} />
           )}
         </Card>
       </form>
@@ -512,7 +513,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           </Button>
         ) : null}
       </Card>
-      <ErrorText error={abandon.error} />
+      <ErrorText error={refusal(abandon.error)} />
       <Proofs goal={goal} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />
     </>

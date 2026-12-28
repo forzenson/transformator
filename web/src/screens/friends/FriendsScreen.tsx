@@ -161,7 +161,7 @@ function FriendMenu({ friend, onClose }: { friend: Friend | null; onClose: () =>
 
 const confirmBlock = (name: string) =>
   window.confirm(
-    `Block ${name}? You no longer see each other, and they cannot send you requests or invitations. A goal you are doing together goes on as its owner's alone.`,
+    `Block ${name}? You no longer see each other, and they cannot send you requests or invitations. Goals you are doing together end up with whoever made them; if one of you has finished, each keeps their own.`,
   )
 
 function Requests({ lists: { incoming, outgoing } }: { lists: FriendLists }) {

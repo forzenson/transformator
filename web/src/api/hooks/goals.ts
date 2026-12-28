@@ -45,6 +45,10 @@ function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
   }
 }
 
+/** Why a change was refused, in words; not found, on a goal still open here, means the two have parted. */
+export const refusal = (e: unknown) =>
+  isApiError(e, 404) ? new Error('This goal has just changed. What you typed is kept: try again.') : e
+
 /** `queue`: changes with the same name run one after another, in order. */
 export function useUpdateGoal(id: string, queue?: string) {
   const qc = useQueryClient()

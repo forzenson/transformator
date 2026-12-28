@@ -77,8 +77,6 @@ export function ConversationScreen() {
     if (inFlight.current) return
     inFlight.current = true
     send.mutate(message, {
-      // The choice was for that goal, not the next one.
-      onSuccess: ({ created_goals }) => created_goals.length > 0 && setVisibility(null),
       onSettled: () => {
         inFlight.current = false
       },

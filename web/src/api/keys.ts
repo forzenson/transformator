@@ -11,6 +11,8 @@ export const keys = {
   messages: (conversationId: string) => ['conversations', conversationId, 'messages'] as const,
   /** Client-only: goals the assistant created, by assistant message id. */
   createdGoals: (conversationId: string) => ['conversations', conversationId, 'created-goals'] as const,
+  /** Client-only: who sees the goal under discussion, once chosen. */
+  chosenVisibility: (conversationId: string) => ['conversations', conversationId, 'visibility'] as const,
   goals: ['goals'] as const,
   goal: (id: string) => ['goals', id] as const,
   categories: ['categories'] as const,

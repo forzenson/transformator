@@ -231,6 +231,39 @@ it('creates the goal for those chosen under the proposal, typed answers and retr
   ])
 })
 
+it('forgets the choice once the goal is made, also when the user has left the chat', async () => {
+  let answer = () => {}
+  const asked = msg('m2', 'assistant', 'Shall I create it?', true)
+  mockFetch({
+    'GET /api/me': { body: userFixture({ goal_visibility: 'me' }) },
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': { body: { messages: [asked] } },
+    'GET /api/goals': { body: { goals: [] } },
+    'POST /api/conversations/c1/messages': async () => {
+      await new Promise<void>((done) => (answer = done))
+      const next = msg('m4', 'assistant', 'Made. And shall I create the next?', true)
+      return { body: { messages: [msg('m3', 'user', 'Yes'), next], created_goals: [goal({ id: 'g9' })] } }
+    },
+  })
+  const { router } = renderApp('/chat/c1', { token: 't' })
+  const pressed = async (name: string) =>
+    within(await screen.findByRole('group', { name: 'Who sees this goal' }))
+      .getByRole('button', { name })
+      .getAttribute('aria-pressed')
+  expect(await pressed('Only me')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+  // Leaving and coming back keeps it while there is no goal yet.
+  await act(() => router.navigate('/'))
+  await act(() => router.navigate('/chat/c1'))
+  expect(await pressed('Everyone')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, create goal' }))
+  await act(() => router.navigate('/'))
+  await act(async () => answer())
+  await act(() => router.navigate('/chat/c1'))
+  expect(await screen.findByText(/the next/)).toBeInTheDocument()
+  expect(await pressed('Only me')).toBe('true')
+})
+
 it('offers Yes / No under a proposal that just arrived', async () => {
   mockFetch({
     'GET /api/conversations': conversations,

@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 type Reply = { status?: number; body?: unknown }
-type Handler = (body: unknown) => Reply
+type Handler = (body: unknown) => Reply | Promise<Reply>
 /** Keys are "METHOD /path", e.g. "POST /api/goals". */
 export type Routes = Record<string, Handler | Reply>
 
@@ -18,7 +18,7 @@ export function mockFetch(routes: Routes) {
       return new Response(JSON.stringify({ error: { code: 'unmocked', message: key } }), { status: 599 })
     }
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    const reply = typeof route === 'function' ? route(body) : route
+    const reply = typeof route === 'function' ? await route(body) : route
     const status = reply.status ?? 200
     return new Response(status === 204 ? null : JSON.stringify(reply.body ?? {}), {
       status,

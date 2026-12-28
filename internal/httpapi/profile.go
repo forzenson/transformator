@@ -43,7 +43,11 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	if !validVisibility(w, in.GoalVisibility) {
 		return
 	}
+	hide := false
 	if in.GoalsPublic != nil && in.GoalVisibility == nil && *in.GoalsPublic != (u.GoalVisibility != "me") {
+		// That switch hid the goals there were, not only new ones. Turned on
+		// again it leaves them hidden: they may have been hidden one by one.
+		hide = !*in.GoalsPublic
 		v := "me"
 		if *in.GoalsPublic {
 			v = "everyone"
@@ -116,7 +120,13 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		}
 		*f.out = &v
 	}
-	user, err := s.q.UpdateProfile(r.Context(), p)
+	var user db.User
+	err := s.inTx(r, func(q *db.Queries) (err error) {
+		if user, err = q.UpdateProfile(r.Context(), p); err == nil && hide {
+			err = q.HideGoals(r.Context(), u.ID)
+		}
+		return err
+	})
 	if e := (*pgconn.PgError)(nil); errors.As(err, &e) && e.ConstraintName == "users_username_idx" {
 		writeError(w, http.StatusConflict, "username_taken", "someone else has this username")
 		return

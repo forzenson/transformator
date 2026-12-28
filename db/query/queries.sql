@@ -123,6 +123,10 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce(sqlc.narg(ste
 -- name: SetGoalVisibility :execrows
 UPDATE goals SET visibility = sqlc.arg(visibility) WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id);
 
+-- Hides every goal of the user's, those they do with someone too.
+-- name: HideGoals :exec
+UPDATE goals SET visibility = 'me' WHERE owner_id = sqlc.arg(user_id) OR partner_id = sqlc.arg(user_id);
+
 -- The user's goals, their own and those they do with an owner, each with the
 -- other person of a shared one.
 -- name: ListGoals :many
