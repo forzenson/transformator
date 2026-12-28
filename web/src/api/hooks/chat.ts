@@ -107,6 +107,14 @@ export function useCreatedGoals(conversationId: string) {
   })
 }
 
+/** Who sees the goal under discussion, once chosen in this chat; null: the usual. */
+export function useChosenVisibility(conversationId: string) {
+  const qc = useQueryClient()
+  const queryKey = [...keys.createdGoals(conversationId), 'visibility']
+  const { data } = useQuery<Visibility | null>({ queryKey, queryFn: skipToken, initialData: null, gcTime: Infinity })
+  return [data, (v: Visibility | null) => qc.setQueryData<Visibility | null>(queryKey, v)] as const
+}
+
 /** `visibility`: who sees the goals this message creates. */
 export type OutgoingMessage = { content: string; visibility?: Visibility }
 

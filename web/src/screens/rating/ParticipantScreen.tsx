@@ -55,6 +55,9 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 }
 
 function ParticipantView({ card: { participant: p, relation, achievements } }: { card: ParticipantCard }) {
+  const active = achievements.filter((a) => a.status === 'active')
+  const done = achievements.filter((a) => a.status === 'done')
+  const hidden = p.active + p.completed - achievements.length
   return (
     <div className="flex flex-col gap-pack">
       <Card tone="onyx" className="flex flex-col gap-6">
@@ -73,18 +76,29 @@ function ParticipantView({ card: { participant: p, relation, achievements } }: {
         </EmptyState>
       ) : (
         <>
-          <Section title="In progress" items={achievements.filter((a) => a.status === 'active')} ownerId={p.id} />
-          <Section
-            title={plural(achievements.filter((a) => a.status === 'done').length, 'achievement')}
-            items={achievements.filter((a) => a.status === 'done')}
-            ownerId={p.id}
-            empty="No achievements yet"
-          />
+          <Section title="In progress" items={active} ownerId={p.id} />
+          {done.length > 0 || p.completed === 0 ? (
+            <Section
+              title={plural(done.length, 'achievement')}
+              items={done}
+              ownerId={p.id}
+              empty="No achievements yet"
+            />
+          ) : null}
+          {hidden > 0 ? (
+            <p className="px-1 pt-2 text-body font-semibold">
+              {plural(hidden, 'more goal')} you cannot see. The points count them too.
+            </p>
+          ) : null}
         </>
       )}
     </div>
   )
 }
+
+/** On a shared goal it is the choice of whoever made it, who may not be the one on this card. */
+const visibleTo = ({ visibility, partner }: Achievement) =>
+  !partner ? visibilityOf(visibility).label : visibility === 'me' ? 'Only the two of you' : 'Friends of whoever made it'
 
 function Section({
   title,
@@ -139,7 +153,7 @@ function Section({
               {a.visibility !== 'everyone' ? (
                 <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
                   <Eye aria-hidden="true" size={16} className="shrink-0" />
-                  Visible to: {visibilityOf(a.visibility).label}
+                  Visible to: {visibleTo(a)}
                 </p>
               ) : null}
               {a.proof ? (

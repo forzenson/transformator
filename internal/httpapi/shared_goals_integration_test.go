@@ -508,7 +508,9 @@ func TestFinishingASharedGoalAlone(t *testing.T) {
 		!reflect.DeepEqual(his["steps"], g["steps"]) {
 		t.Fatalf("Bob goes on: %v", his)
 	}
-	bob.do("GET", "/api/goals/"+id, nil, 404)
+	if g := bob.do("GET", "/api/goals/"+id, nil, 200); g["id"] != his["id"] {
+		t.Fatalf("the old id leads Bob to %v", g)
+	}
 	complete(t, bob, his["id"].(string))
 	points(bobID, 10)
 

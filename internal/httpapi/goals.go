@@ -107,6 +107,14 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	if !ok {
 		return
 	}
+	// Someone who still has the shared goal open after the two parted gets
+	// the copy that is theirs since.
+	if copied, err := s.q.GetPartedCopy(r.Context(), db.GetPartedCopyParams{ID: id, UserID: u.ID}); err == nil {
+		id = copied
+	} else if !isNotFound(err) {
+		internalError(w, r, err)
+		return
+	}
 	s.writeGoal(w, r, id, u)
 }
 

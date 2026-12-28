@@ -14,6 +14,7 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     bonus: false,
     me_done: false,
     partner_done: false,
+    parted: false,
     owner: true,
     partner: null,
     completed_at: null,

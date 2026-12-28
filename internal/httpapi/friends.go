@@ -139,16 +139,17 @@ func (s *Server) askFriend(w http.ResponseWriter, r *http.Request, u db.User) {
 		writeError(w, http.StatusConflict, "blocked", "unblock this person first")
 		return
 	}
-	accept := func() (int64, error) {
-		return s.q.AcceptFriend(r.Context(), db.AcceptFriendParams{Requester: p.ID, UserID: u.ID})
-	}
-	n, err := accept()
-	if err == nil && n == 0 {
-		n, err = s.q.AskToBeFriends(r.Context(), db.AskToBeFriendsParams{RequesterID: u.ID, AddresseeID: p.ID})
-	}
-	if err == nil && n == 0 { // they asked at the same moment
-		n, err = accept()
-	}
+	var n int64
+	err = s.inTx(r, func(q *db.Queries) (err error) {
+		if err = q.LockPair(r.Context(), db.LockPairParams{A: u.ID, B: p.ID}); err != nil {
+			return err
+		}
+		n, err = q.AcceptFriend(r.Context(), db.AcceptFriendParams{Requester: p.ID, UserID: u.ID})
+		if err == nil && n == 0 {
+			n, err = q.AskToBeFriends(r.Context(), db.AskToBeFriendsParams{RequesterID: u.ID, AddresseeID: p.ID})
+		}
+		return err
+	})
 	switch {
 	case err != nil:
 		internalError(w, r, err)
@@ -219,6 +220,9 @@ func (s *Server) blockUser(w http.ResponseWriter, r *http.Request, u db.User) {
 		return
 	}
 	err := s.inTx(r, func(q *db.Queries) error {
+		if err := q.LockPair(r.Context(), db.LockPairParams{A: u.ID, B: id}); err != nil {
+			return err
+		}
 		if err := q.BlockUser(r.Context(), db.BlockUserParams{BlockerID: u.ID, BlockedID: id}); err != nil {
 			return err
 		}

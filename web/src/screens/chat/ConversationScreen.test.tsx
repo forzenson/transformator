@@ -221,13 +221,13 @@ it('creates the goal for those chosen under the proposal, typed answers and retr
   down = false
   await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
   await screen.findByText('Done.')
-  // Without a proposal there is no goal to choose for.
+  // The coach answered without its question: the choice still holds.
   await userEvent.type(screen.getByLabelText('Message'), 'thanks{Enter}')
   await waitFor(() => expect(sent).toHaveLength(3))
   expect(sent).toEqual([
     { content: 'ok', visibility: 'me' },
     { content: 'ok', visibility: 'me' },
-    { content: 'thanks' },
+    { content: 'thanks', visibility: 'me' },
   ])
 })
 

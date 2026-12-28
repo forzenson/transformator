@@ -146,7 +146,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 const createGoal = `-- name: CreateGoal :one
 INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps, visibility)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce($8::text[], '{}'),
-        coalesce($9::text, (SELECT u.goal_visibility FROM users u WHERE u.id = $1))) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points
+        $9::text) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from
 `
 
 type CreateGoalParams struct {
@@ -161,7 +161,7 @@ type CreateGoalParams struct {
 	Visibility      *string    `json:"visibility"`
 }
 
-// Without a visibility it gets what the owner chose for new goals.
+// Without a visibility it gets what the owner chose for new goals (a trigger).
 func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, createGoal,
 		arg.OwnerID,
@@ -196,6 +196,8 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.OwnerDoneAt,
 		&i.PartnerDoneAt,
 		&i.SplitPoints,
+		&i.Parted,
+		&i.PartedFrom,
 	)
 	return i, err
 }
@@ -445,7 +447,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 }
 
 const getGoal = `-- name: GetGoal :one
-SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
+SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
        coalesce(o.avatar_url, '')::text AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goals g LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN g.partner_id ELSE g.owner_id END
 WHERE g.id = $2 AND (g.owner_id = $1 OR g.partner_id = $1)
@@ -488,12 +490,31 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (GetGoalRow, e
 		&i.Goal.OwnerDoneAt,
 		&i.Goal.PartnerDoneAt,
 		&i.Goal.SplitPoints,
+		&i.Goal.Parted,
+		&i.Goal.PartedFrom,
 		&i.OtherID,
 		&i.OtherName,
 		&i.OtherAvatarUrl,
 		&i.OtherAvatarSetAt,
 	)
 	return i, err
+}
+
+const getPartedCopy = `-- name: GetPartedCopy :one
+SELECT id FROM goals WHERE parted_from = $1::uuid AND owner_id = $2
+`
+
+type GetPartedCopyParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+// The user's own copy of a goal they did with its owner until the two parted.
+func (q *Queries) GetPartedCopy(ctx context.Context, arg GetPartedCopyParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getPartedCopy, arg.ID, arg.UserID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getPasswordUserByEmail = `-- name: GetPasswordUserByEmail :one
@@ -686,7 +707,7 @@ func (q *Queries) InsertProof(ctx context.Context, arg InsertProofParams) error 
 }
 
 const listAchievements = `-- name: ListAchievements :many
-SELECT g.id, g.title, g.category, m.points, m.bonus::bool AS bonus, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility,
+SELECT g.id, g.title, g.category, m.points, m.bonus::bool AS bonus, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility, g.parted,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'up')::int   AS ups,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'poop')::int AS poops,
@@ -718,6 +739,7 @@ type ListAchievementsRow struct {
 	CompletedAt      *time.Time `json:"completed_at"`
 	OwnerID          uuid.UUID  `json:"owner_id"`
 	Visibility       string     `json:"visibility"`
+	Parted           bool       `json:"parted"`
 	ProofText        string     `json:"proof_text"`
 	ProofPhoto       bool       `json:"proof_photo"`
 	Ups              int32      `json:"ups"`
@@ -753,6 +775,7 @@ func (q *Queries) ListAchievements(ctx context.Context, arg ListAchievementsPara
 			&i.CompletedAt,
 			&i.OwnerID,
 			&i.Visibility,
+			&i.Parted,
 			&i.ProofText,
 			&i.ProofPhoto,
 			&i.Ups,
@@ -866,7 +889,7 @@ func (q *Queries) ListDeletedConversations(ctx context.Context, ownerID uuid.UUI
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
+SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
        coalesce(o.avatar_url, '')::text AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goals g LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN g.partner_id ELSE g.owner_id END
 WHERE (g.owner_id = $1 OR g.partner_id = $1)
@@ -919,6 +942,8 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]ListGoa
 			&i.Goal.OwnerDoneAt,
 			&i.Goal.PartnerDoneAt,
 			&i.Goal.SplitPoints,
+			&i.Goal.Parted,
+			&i.Goal.PartedFrom,
 			&i.OtherID,
 			&i.OtherName,
 			&i.OtherAvatarUrl,

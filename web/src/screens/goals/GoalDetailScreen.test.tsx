@@ -306,7 +306,7 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
   expect(screen.getByText('38')).toBeInTheDocument()
   expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument()
-  for (const name of ['Abandon', 'Delete goal', 'Invite someone'])
+  for (const name of ['Abandon', 'Delete goal', 'Invite a friend'])
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Leave this goal' }))
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
@@ -343,6 +343,34 @@ it('waits for a friend once finished, and can stop waiting', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   await userEvent.click(screen.getByRole('button', { name: /^Finish without/ }))
   expect(await screen.findByText(/Done: 40 points earned/)).toBeInTheDocument()
+  expect(screen.getByTestId('celebration')).toBeInTheDocument()
+})
+
+it('follows a goal that goes on under a new id, keeping what is typed', async () => {
+  const mine = goalFixture({ id: 'g2', parted: true, points: 40, points_each: 40 })
+  let g = goalFixture({ owner: false, partner: bob, partner_done: true, points: 40, points_each: 60, bonus: true })
+  const fetch = mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals/g2': { body: mine },
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'POST /api/goals/g1/complete': () => {
+      g = mine
+      return { status: 404, body: { error: { code: 'not_found', message: 'no such goal' } } }
+    },
+    'POST /api/goals/g2/complete': { body: { ...mine, status: 'done' } },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Mark as done' }))
+  await userEvent.type(screen.getByLabelText(/How did you do it/), 'Ran it')
+  const send = () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as done' }))
+  await send()
+  await waitFor(() => expect(screen.queryByText(bob.display_name)).not.toBeInTheDocument())
+  expect(screen.getByLabelText(/How did you do it/)).toHaveValue('Ran it')
+  // Done by the other one already: not to be shared again.
+  expect(screen.queryByRole('button', { name: 'Invite a friend' })).not.toBeInTheDocument()
+  await send()
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/g2/complete'))).toBe(true))
 })
 
 it('locks what a goal asks for once the partner has finished it', async () => {

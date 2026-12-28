@@ -113,11 +113,11 @@ INSERT INTO messages (conversation_id, role, content, proposal) VALUES ($1, $2, 
 -- name: ListMessages :many
 SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at;
 
--- Without a visibility it gets what the owner chose for new goals.
+-- Without a visibility it gets what the owner chose for new goals (a trigger).
 -- name: CreateGoal :one
 INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps, visibility)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce(sqlc.narg(steps)::text[], '{}'),
-        coalesce(sqlc.narg(visibility)::text, (SELECT u.goal_visibility FROM users u WHERE u.id = $1))) RETURNING *;
+        sqlc.narg(visibility)::text) RETURNING *;
 
 -- The owner may change who sees a goal at any time, a finished one too.
 -- name: SetGoalVisibility :execrows
@@ -146,6 +146,10 @@ SELECT sqlc.embed(g), o.id AS other_id, coalesce(o.display_name, '')::text AS ot
        coalesce(o.avatar_url, '')::text AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goals g LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = sqlc.arg(user_id) THEN g.partner_id ELSE g.owner_id END
 WHERE g.id = sqlc.arg(id) AND (g.owner_id = sqlc.arg(user_id) OR g.partner_id = sqlc.arg(user_id));
+
+-- The user's own copy of a goal they did with its owner until the two parted.
+-- name: GetPartedCopy :one
+SELECT id FROM goals WHERE parted_from = sqlc.arg(id)::uuid AND owner_id = sqlc.arg(user_id);
 
 -- Changing what a scored goal asks for (title, description, deadline) drops
 -- its points: they were given for the goal as the coach checked it. Steps are
@@ -254,7 +258,7 @@ ORDER BY points DESC, completed DESC, u.display_name, u.id;
 -- reaction, the person it is shared with and the viewer's request to share it.
 -- Only the goals the viewer may see.
 -- name: ListAchievements :many
-SELECT g.id, g.title, g.category, m.points, m.bonus::bool AS bonus, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility,
+SELECT g.id, g.title, g.category, m.points, m.bonus::bool AS bonus, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility, g.parted,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'up')::int   AS ups,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'poop')::int AS poops,

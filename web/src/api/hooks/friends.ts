@@ -29,7 +29,7 @@ function useFriendMutation(fn: (id: string) => Promise<void>) {
     // friend decides what shows in the Rating and who shares which goal.
     onSettled: () =>
       Promise.all(
-        [keys.friends, keys.foundUsers, keys.rating, keys.goalRequests, keys.goals].map((queryKey) =>
+        [keys.friends, keys.foundUsers, keys.rating, keys.goalRequests, keys.goals, keys.categories].map((queryKey) =>
           qc.invalidateQueries({ queryKey }),
         ),
       ),

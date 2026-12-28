@@ -32,8 +32,10 @@ type User struct {
 	Sex          string `json:"sex"` // '' | male | female | other
 	// GoalVisibility is what new goals start with.
 	GoalVisibility string `json:"goal_visibility"`
-	Garmin         Garmin `json:"garmin"`
-	Apple          Apple  `json:"apple"`
+	// GoalsPublic is for web apps cached before goal_visibility: whether new goals show at all.
+	GoalsPublic bool   `json:"goals_public"`
+	Garmin      Garmin `json:"garmin"`
+	Apple       Apple  `json:"apple"`
 }
 
 // avatarURL is where a participant's picture is: our own copy of an upload
@@ -72,8 +74,10 @@ type Goal struct {
 	Owner   bool    `json:"owner"`
 	Partner *Person `json:"partner"` // the other person of a shared goal
 	// Whether each of the two has finished a shared goal; it is done once both have.
-	MeDone      bool       `json:"me_done"`
-	PartnerDone bool       `json:"partner_done"`
+	MeDone      bool `json:"me_done"`
+	PartnerDone bool `json:"partner_done"`
+	// Parted: it was shared until one of the two finished it alone; it cannot be shared again.
+	Parted      bool       `json:"parted"`
 	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
 	Steps       []string   `json:"steps"`      // the goal's steps, in order
@@ -153,7 +157,7 @@ func toUser(u db.User) User {
 		ID: u.ID, DisplayName: u.DisplayName, Username: u.Username, Email: u.Email,
 		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
 		Country: u.Country, City: u.City, About: u.About,
-		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalVisibility: u.GoalVisibility,
+		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalVisibility: u.GoalVisibility, GoalsPublic: u.GoalVisibility != "me",
 		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt, Rejected: u.GarminKeyRejectedAt != nil},
 		Apple:  Apple{Connected: u.AppleKeyHash != nil, SetAt: u.AppleKeySetAt, LastDataAt: u.AppleDataAt},
 	}
@@ -164,7 +168,7 @@ func toGoal(g db.Goal) Goal {
 	out := Goal{
 		Owner: true, PointsEach: g.Points,
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
-		Status: g.Status, Visibility: g.Visibility, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Status: g.Status, Visibility: g.Visibility, Points: g.Points, Parted: g.Parted, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 		Steps: g.Steps,
 	}
 	if out.Steps == nil {
@@ -191,7 +195,9 @@ func toSharedGoal(row db.GetGoalRow, viewer uuid.UUID) Goal {
 		if !out.Owner {
 			me, other = other, me
 		}
-		out.MeDone, out.PartnerDone = me != nil, other != nil
+		// Those done before each gave a proof have no times.
+		done := out.Status == "done"
+		out.MeDone, out.PartnerDone = done || me != nil, done || other != nil
 	}
 	return out
 }

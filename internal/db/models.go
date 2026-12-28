@@ -69,6 +69,8 @@ type Goal struct {
 	OwnerDoneAt     *time.Time `json:"owner_done_at"`
 	PartnerDoneAt   *time.Time `json:"partner_done_at"`
 	SplitPoints     bool       `json:"split_points"`
+	Parted          bool       `json:"parted"`
+	PartedFrom      *uuid.UUID `json:"parted_from"`
 }
 
 type GoalMember struct {

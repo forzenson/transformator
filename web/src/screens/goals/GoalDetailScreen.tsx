@@ -1,10 +1,17 @@
 import { Check, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { isApiError, request } from '../../api/client'
 import { useMe } from '../../api/hooks/auth'
-import { useAbandonGoal, useDeleteGoal, useGoal, useSetVisibility, useUpdateGoal } from '../../api/hooks/goals'
+import {
+  useAbandonGoal,
+  useDeleteGoal,
+  refreshLists,
+  useGoal,
+  useSetVisibility,
+  useUpdateGoal,
+} from '../../api/hooks/goals'
 import { keys } from '../../api/keys'
 import type { Goal, UpdateGoalInput } from '../../api/types'
 import { BonusBadge } from '../../components/BonusBadge'
@@ -34,6 +41,19 @@ export function GoalDetailScreen() {
   const { goalId = '' } = useParams()
   const goal = useGoal(goalId)
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  // When two people part, the partner's goal goes on under a new id: the old
+  // one answers with it. The screen moves there and keeps what is typed.
+  const from = (useLocation().state as { from?: string } | null)?.from ?? goalId
+  const moved = goal.data && goal.data.id !== goalId ? goal.data : null
+  const gone = isApiError(goal.error, 404)
+  useEffect(() => {
+    if (moved) {
+      qc.setQueryData(keys.goal(moved.id), moved)
+      void navigate(`/goals/${moved.id}`, { replace: true, state: { from } })
+    }
+    if (moved || gone) refreshLists(qc)
+  }, [moved, gone, from, qc, navigate])
   // The list knows the colour before the goal itself has loaded.
   const known = goal.data ?? qc.getQueryData<Goal[]>(keys.goals)?.find((g) => g.id === goalId)
   const tone: Tone = known ? categoryTone(known.category) : 'onyx'
@@ -43,15 +63,21 @@ export function GoalDetailScreen() {
       <ScreenHeader title={known?.title ?? 'Goal'} back="/goals" written />
       {goal.isPending ? (
         <Loading />
-      ) : isApiError(goal.error, 404) ? (
-        <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+      ) : gone ? (
+        goal.data?.partner ? (
+          <EmptyState title="No longer shared">
+            You and {goal.data.partner.display_name} no longer do this goal together.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+        )
       ) : !goal.data ? (
         <ErrorState error={goal.error} onRetry={() => goal.refetch()} />
       ) : (
         // A failed reload keeps the goal: something may be half typed here.
         // Keyed by id: ticking a step saves at once and must not reset what
         // is being typed elsewhere on the screen.
-        <GoalEditor key={goal.data.id} goal={goal.data} />
+        <GoalEditor key={from} goal={goal.data} />
       )}
     </Screen>
   )
@@ -136,6 +162,7 @@ function WhoSees({ goal }: { goal: Goal }) {
     <Card tone={blockTone(goal)} className="flex flex-col gap-2">
       <VisibilityPicker
         label="Who sees this goal"
+        partner={goal.partner?.display_name}
         value={set.isPending ? set.variables : goal.visibility}
         onChange={(v) => set.mutate(v)}
       />

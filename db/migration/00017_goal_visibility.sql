@@ -14,6 +14,19 @@ UPDATE users SET goal_visibility = 'me' WHERE NOT goals_public;
 UPDATE goals g SET visibility = 'me' FROM users u
 WHERE u.id IN (g.owner_id, g.partner_id) AND NOT u.goals_public;
 
+-- A goal that comes without a choice gets its owner's. Here, not in a query:
+-- the version still running while this one is deployed adds goals too.
+ALTER TABLE goals ALTER COLUMN visibility DROP DEFAULT;
+-- +goose StatementBegin
+CREATE FUNCTION goal_visibility_default() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.visibility := (SELECT goal_visibility FROM users WHERE id = NEW.owner_id);
+    RETURN NEW;
+END $$;
+-- +goose StatementEnd
+CREATE TRIGGER goal_visibility_default BEFORE INSERT ON goals
+    FOR EACH ROW WHEN (NEW.visibility IS NULL) EXECUTE FUNCTION goal_visibility_default();
+
 -- Whether viewer may see a goal. The people who do it always may; someone
 -- blocked by, or blocking, either of them never.
 CREATE FUNCTION can_see_goal(owner uuid, partner uuid, visibility text, viewer uuid) RETURNS boolean LANGUAGE sql STABLE
@@ -22,6 +35,11 @@ RETURN viewer = owner OR coalesce(viewer = partner, false) OR (
     AND (visibility = 'everyone' OR (visibility = 'friends' AND are_friends(owner, viewer))));
 
 -- +goose Down
+-- Back to one switch: whoever hides any goal hides all.
+UPDATE users u SET goals_public = goal_visibility = 'everyone' AND NOT EXISTS (
+    SELECT 1 FROM goals g WHERE u.id IN (g.owner_id, g.partner_id) AND g.visibility <> 'everyone');
+DROP TRIGGER goal_visibility_default ON goals;
+DROP FUNCTION goal_visibility_default();
 DROP FUNCTION can_see_goal(uuid, uuid, text, uuid);
 ALTER TABLE users DROP COLUMN goal_visibility;
 ALTER TABLE goals DROP COLUMN visibility;

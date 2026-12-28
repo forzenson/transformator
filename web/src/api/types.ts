@@ -20,7 +20,6 @@ export type User = {
   weight_kg: number | null
   age: number | null
   sex: Sex
-  /** false: others see points and place, but no achievements. */
   /** What new goals start with. */
   goal_visibility: Visibility
   /** rejected: Garmin refused the key (expired or deleted). */
@@ -66,6 +65,8 @@ export type Goal = {
   /** Who of the two has finished a shared goal; it is done once both have. */
   me_done: boolean
   partner_done: boolean
+  /** It was shared until one of the two finished it alone; it cannot be shared again. */
+  parted: boolean
   /** false: someone else made this goal and the user is its partner. */
   owner: boolean
   /** The other person of a shared goal. */

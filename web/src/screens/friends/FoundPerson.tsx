@@ -1,4 +1,5 @@
 import { isApiError } from '../../api/client'
+import { isUsername } from '../../lib/username'
 import { useFoundUser } from '../../api/hooks/friends'
 import { Avatar } from '../../components/Avatar'
 import { Card } from '../../components/Card'
@@ -8,6 +9,8 @@ import { RelationAction } from './RelationAction'
 /** Whoever has this username, with a button to add them. */
 export function FoundPerson({ username }: { username: string }) {
   const found = useFoundUser(username)
+  if (!isUsername(username))
+    return <EmptyState title="Nobody found">This is not a username. Check the link.</EmptyState>
   if (found.isPending) return <Loading />
   if (isApiError(found.error, 404))
     return <EmptyState title="Nobody found">Nobody has the username @{username}. Check the spelling.</EmptyState>

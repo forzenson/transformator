@@ -33,7 +33,9 @@ func (q *Queries) AcceptFriend(ctx context.Context, arg AcceptFriendParams) (int
 }
 
 const askToBeFriends = `-- name: AskToBeFriends :execrows
-INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+INSERT INTO friendships (requester_id, addressee_id)
+SELECT $1::uuid, $2::uuid
+WHERE NOT is_blocked($1, $2) ON CONFLICT DO NOTHING
 `
 
 type AskToBeFriendsParams struct {
@@ -41,7 +43,8 @@ type AskToBeFriendsParams struct {
 	AddresseeID uuid.UUID `json:"addressee_id"`
 }
 
-// No row: there is already a request between the two, or they are friends.
+// No row: there is already a request between the two, or they are friends,
+// or one blocked the other.
 func (q *Queries) AskToBeFriends(ctx context.Context, arg AskToBeFriendsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, askToBeFriends, arg.RequesterID, arg.AddresseeID)
 	if err != nil {
@@ -169,9 +172,11 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const listBlocked = `-- name: ListBlocked :many
-SELECT u.id, u.username, u.display_name, u.avatar_url, u.avatar_set_at,
-       coalesce((SELECT sum(m.points) FROM goal_members m WHERE m.user_id = u.id AND m.status = 'done'), 0)::int AS points
+SELECT u.id, (CASE WHEN back.blocker_id IS NULL THEN u.username ELSE '' END)::text AS username, u.display_name, u.avatar_url, u.avatar_set_at,
+       coalesce((SELECT sum(m.points) FROM goal_members m
+                 WHERE m.user_id = u.id AND m.status = 'done' AND back.blocker_id IS NULL), 0)::int AS points
 FROM blocks b JOIN users u ON u.id = b.blocked_id
+LEFT JOIN blocks back ON back.blocker_id = b.blocked_id AND back.blocked_id = b.blocker_id
 WHERE b.blocker_id = $1
 ORDER BY lower(u.display_name), u.id
 `
@@ -185,6 +190,7 @@ type ListBlockedRow struct {
 	Points      int32      `json:"points"`
 }
 
+// Someone who blocked the user too stays a name: no username, no points.
 func (q *Queries) ListBlocked(ctx context.Context, userID uuid.UUID) ([]ListBlockedRow, error) {
 	rows, err := q.db.Query(ctx, listBlocked, userID)
 	if err != nil {
@@ -264,8 +270,26 @@ func (q *Queries) ListFriendships(ctx context.Context, userID uuid.UUID) ([]List
 	return items, nil
 }
 
+const lockPair = `-- name: LockPair :exec
+SELECT pg_advisory_xact_lock(hashtextextended(least(a, b)::text || greatest(a, b)::text, 0))
+FROM (SELECT $1::uuid AS a, $2::uuid AS b) pair
+`
+
+type LockPairParams struct {
+	A uuid.UUID `json:"a"`
+	B uuid.UUID `json:"b"`
+}
+
+// Held until the transaction ends. What makes two people friends or partners
+// waits for a block between them, and the other way round: neither would see
+// the other's uncommitted rows. Taken before any row lock.
+func (q *Queries) LockPair(ctx context.Context, arg LockPairParams) error {
+	_, err := q.db.Exec(ctx, lockPair, arg.A, arg.B)
+	return err
+}
+
 const lockSharedGoals = `-- name: LockSharedGoals :many
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points FROM goals
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from FROM goals
 WHERE status = 'active'
   AND ((owner_id = $1 AND partner_id = $2::uuid) OR
        (owner_id = $2::uuid AND partner_id = $1))
@@ -308,6 +332,8 @@ func (q *Queries) LockSharedGoals(ctx context.Context, arg LockSharedGoalsParams
 			&i.OwnerDoneAt,
 			&i.PartnerDoneAt,
 			&i.SplitPoints,
+			&i.Parted,
+			&i.PartedFrom,
 		); err != nil {
 			return nil, err
 		}

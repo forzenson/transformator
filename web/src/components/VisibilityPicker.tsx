@@ -5,10 +5,16 @@ import { Chip } from './Chip'
 
 const icons: Record<Visibility, LucideIcon> = { everyone: Globe, friends: Users, me: Lock }
 
-type Props = { label: string; value: Visibility; onChange: (v: Visibility) => void }
+type Props = {
+  label: string
+  value: Visibility
+  onChange: (v: Visibility) => void
+  /** Who the goal is shared with: they always see it. */
+  partner?: string
+}
 
 /** Everyone, Friends or Only me, and what the choice means. */
-export function VisibilityPicker({ label, value, onChange }: Props) {
+export function VisibilityPicker({ label, value, onChange, partner }: Props) {
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-2">
       <p className="text-body font-semibold">{label}</p>
@@ -27,7 +33,12 @@ export function VisibilityPicker({ label, value, onChange }: Props) {
           )
         })}
       </div>
-      <p className="text-body font-medium opacity-72">{visibilityOf(value).says}</p>
+      <p className="text-body font-medium opacity-72">
+        {partner && value !== 'everyone' ? `${partner} sees it too. ` : ''}
+        {partner && value === 'me'
+          ? 'Nobody else does. Its points still count in the Rating.'
+          : visibilityOf(value).says}
+      </p>
     </div>
   )
 }

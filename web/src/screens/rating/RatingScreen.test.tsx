@@ -117,6 +117,32 @@ it('says so when a participant hides all their goals', async () => {
   expect(screen.getByText('80')).toBeInTheDocument()
 })
 
+it('counts the goals a participant hides, next to those they show', async () => {
+  const ann = { id: 'u1', display_name: 'Ann', avatar_url: '', rank: 1, points: 80, completed: 2, active: 1 }
+  const shown = {
+    id: 'g1',
+    title: 'Run',
+    category: '',
+    points: 40,
+    bonus: false,
+    visibility: 'everyone',
+    status: 'active',
+    target_date: null,
+    completed_at: null,
+    reactions: { up: 0, poop: 0, mine: '' },
+    proof: null,
+    partner: null,
+    join: '',
+  }
+  mockFetch({
+    'GET /api/me': { body: userFixture({ id: 'u2' }) },
+    'GET /api/rating/u1': { body: { participant: ann, relation: 'none', achievements: [shown] } },
+  })
+  renderApp('/rating/u1', { token: 't' })
+  expect(await screen.findByText(/^2 more goals/)).toBeInTheDocument()
+  expect(screen.queryByText('No achievements yet')).not.toBeInTheDocument()
+})
+
 it("gives, switches and takes back a reaction on someone else's achievement", async () => {
   const ann = {
     id: 'u1',

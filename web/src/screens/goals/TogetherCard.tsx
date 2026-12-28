@@ -21,7 +21,8 @@ const withFriend = (points: number) => Math.ceil(points * 1.5)
 /** Who the goal is shared with; its owner can invite someone here. */
 export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
   const [inviting, setInviting] = useState(false)
-  if (!goal.partner && goal.status !== 'active') return null
+  // Once parted a goal is not shared again: whoever finished it has its points.
+  if (!goal.partner && (goal.status !== 'active' || goal.parted)) return null
   return (
     <Card tone={tone} className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
@@ -53,13 +54,16 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
   const alone = useFinishAlone(goal.id)
   const navigate = useNavigate()
   function onLeave() {
-    if (!window.confirm(`Leave “${goal.title}”? ${name} goes on alone, and you get no points for it.`)) return
+    const then = goal.partner_done ? `It is done for ${name}` : `${name} goes on alone`
+    if (!window.confirm(`Leave “${goal.title}”? ${then}, and you get no points for it.`)) return
     leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true }) })
   }
   function onAlone() {
     const points = goal.points > 0 ? ` You get ${goal.points} points, not ${goal.points_each}.` : ''
     if (!window.confirm(`Stop waiting for ${name}?${points} ${name} goes on alone.`)) return
-    alone.mutate(undefined, { onSuccess: (g) => navigate(`/goals/${g.id}`, { replace: true }) })
+    alone.mutate(undefined, {
+      onSuccess: (g) => navigate(`/goals/${g.id}`, { replace: true, state: { from: goal.id } }),
+    })
   }
   return (
     <>

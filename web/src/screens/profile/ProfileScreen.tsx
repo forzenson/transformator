@@ -211,8 +211,8 @@ function ProfileForm({ user }: { user: User }) {
       />
       <p className="-mt-2 text-body font-medium opacity-72">You can choose for each goal, also later.</p>
       <p className="text-body font-medium opacity-72">
-        All fields are optional. Your name and picture show in the Rating; the rest stays private and helps the coach
-        set goals that fit you.
+        Your name and picture show in the Rating, your username to friends and whoever looks it up. The rest is optional
+        and private: it helps the coach set goals that fit you.
       </p>
       {badNumber ? (
         <p className="text-body font-semibold text-crimson">Height, weight and age take whole numbers.</p>

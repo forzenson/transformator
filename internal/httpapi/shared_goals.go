@@ -11,8 +11,8 @@ import (
 )
 
 // A goal can be done by two people: its owner and one partner. They share its
-// steps and its result, and each gets half of the points (rounded up). Either
-// side proposes it, the other one accepts.
+// steps, each finishes it with a proof of their own, and then each gets 1.5
+// times the points. Either side proposes it, the other one accepts.
 
 // Person is what everyone signed in may see of someone else.
 type Person struct {
@@ -111,6 +111,9 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	case g.Goal.Status != "active":
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
 		return
+	case g.Goal.Parted:
+		writeError(w, http.StatusConflict, "parted", "someone has already finished this goal with you, so it goes on alone")
+		return
 	case in.UserID == u.ID:
 		writeError(w, http.StatusBadRequest, "invalid", "invite someone else")
 		return
@@ -168,6 +171,14 @@ func (s *Server) acceptGoalRequest(w http.ResponseWriter, r *http.Request, u db.
 	}
 	defer tx.Rollback(r.Context())
 	q := s.q.WithTx(tx)
+	pair, err := q.GetGoalRequestPair(r.Context(), id)
+	if err == nil {
+		err = q.LockPair(r.Context(), db.LockPairParams{A: pair.OwnerID, B: pair.UserID})
+	}
+	if err != nil && !isNotFound(err) {
+		internalError(w, r, err)
+		return
+	}
 	g, err := q.AcceptGoalRequest(r.Context(), db.AcceptGoalRequestParams{ID: id, UserID: u.ID})
 	if isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "this request is no longer open")
@@ -278,10 +289,11 @@ func (s *Server) finishAlone(w http.ResponseWriter, r *http.Request, u db.User) 
 
 // part ends the sharing of a goal in progress, locked by the caller. It stays
 // its owner's. When either has finished it, the partner gets a goal of their
-// own (its id is returned), and whoever has finished gets the plain points.
+// own (its id is returned), whoever has finished gets the plain points, and
+// neither goal can be shared again.
 func part(ctx context.Context, q *db.Queries, g db.Goal) (uuid.UUID, error) {
 	var copied uuid.UUID
-	if g.OwnerDoneAt != nil || g.PartnerDoneAt != nil {
+	if g.PartnerID != nil && (g.OwnerDoneAt != nil || g.PartnerDoneAt != nil) {
 		var err error
 		if copied, err = q.CopyGoalForPartner(ctx, g.ID); err != nil {
 			return copied, err

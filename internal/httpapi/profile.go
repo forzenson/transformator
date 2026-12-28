@@ -31,6 +31,7 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		About          *string         `json:"about"`
 		Sex            *string         `json:"sex"`
 		GoalVisibility *string         `json:"goal_visibility"`
+		GoalsPublic    *bool           `json:"goals_public"` // from web apps cached before goal_visibility
 		HeightCM       json.RawMessage `json:"height_cm"`
 		WeightKG       json.RawMessage `json:"weight_kg"`
 		Age            json.RawMessage `json:"age"`
@@ -41,6 +42,13 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	p := db.UpdateProfileParams{ID: u.ID, GoalVisibility: in.GoalVisibility}
 	if !validVisibility(w, in.GoalVisibility) {
 		return
+	}
+	if in.GoalsPublic != nil && in.GoalVisibility == nil && *in.GoalsPublic != (u.GoalVisibility != "me") {
+		v := "me"
+		if *in.GoalsPublic {
+			v = "everyone"
+		}
+		p.GoalVisibility = &v
 	}
 	if in.DisplayName != nil {
 		n := strings.TrimSpace(*in.DisplayName)

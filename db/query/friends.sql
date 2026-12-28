@@ -22,16 +22,29 @@ JOIN users u ON u.id = CASE WHEN f.requester_id = sqlc.arg(user_id) THEN f.addre
 WHERE sqlc.arg(user_id) IN (f.requester_id, f.addressee_id) AND NOT is_blocked(f.requester_id, f.addressee_id)
 ORDER BY lower(u.display_name), u.id;
 
+-- Someone who blocked the user too stays a name: no username, no points.
 -- name: ListBlocked :many
-SELECT u.id, u.username, u.display_name, u.avatar_url, u.avatar_set_at,
-       coalesce((SELECT sum(m.points) FROM goal_members m WHERE m.user_id = u.id AND m.status = 'done'), 0)::int AS points
+SELECT u.id, (CASE WHEN back.blocker_id IS NULL THEN u.username ELSE '' END)::text AS username, u.display_name, u.avatar_url, u.avatar_set_at,
+       coalesce((SELECT sum(m.points) FROM goal_members m
+                 WHERE m.user_id = u.id AND m.status = 'done' AND back.blocker_id IS NULL), 0)::int AS points
 FROM blocks b JOIN users u ON u.id = b.blocked_id
+LEFT JOIN blocks back ON back.blocker_id = b.blocked_id AND back.blocked_id = b.blocker_id
 WHERE b.blocker_id = sqlc.arg(user_id)
 ORDER BY lower(u.display_name), u.id;
 
--- No row: there is already a request between the two, or they are friends.
+-- Held until the transaction ends. What makes two people friends or partners
+-- waits for a block between them, and the other way round: neither would see
+-- the other's uncommitted rows. Taken before any row lock.
+-- name: LockPair :exec
+SELECT pg_advisory_xact_lock(hashtextextended(least(a, b)::text || greatest(a, b)::text, 0))
+FROM (SELECT sqlc.arg(a)::uuid AS a, sqlc.arg(b)::uuid AS b) pair;
+
+-- No row: there is already a request between the two, or they are friends,
+-- or one blocked the other.
 -- name: AskToBeFriends :execrows
-INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+INSERT INTO friendships (requester_id, addressee_id)
+SELECT sqlc.arg(requester_id)::uuid, sqlc.arg(addressee_id)::uuid
+WHERE NOT is_blocked(sqlc.arg(requester_id), sqlc.arg(addressee_id)) ON CONFLICT DO NOTHING;
 
 -- Accepts the request requester made to the user.
 -- name: AcceptFriend :execrows

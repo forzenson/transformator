@@ -108,7 +108,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 
 func joinState(a db.ListAchievementsRow, viewer uuid.UUID, friend bool) string {
 	switch {
-	case a.Status != "active" || a.OtherID != nil || a.OwnerID == viewer:
+	case a.Status != "active" || a.OtherID != nil || a.OwnerID == viewer || a.Parted:
 		return ""
 	case a.Request == "ask":
 		return "asked"

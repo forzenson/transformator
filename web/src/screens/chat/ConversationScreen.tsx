@@ -1,8 +1,11 @@
 import { ArrowUp, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useMe } from '../../api/hooks/auth'
+import { keys } from '../../api/keys'
 import {
+  useChosenVisibility,
   useConversations,
   useCreatedGoals,
   useMessages,
@@ -11,7 +14,7 @@ import {
 } from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
 import { useTrashChat } from '../../lib/trashChat'
-import type { Goal, Message, Visibility } from '../../api/types'
+import type { Goal, Message } from '../../api/types'
 import { Button } from '../../components/Button'
 import { IconButton } from '../../components/IconButton'
 import { Screen } from '../../components/Screen'
@@ -63,7 +66,7 @@ export function ConversationScreen() {
   const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
   // Until chosen here, the one from the Profile.
   const usual = useMe().data?.goal_visibility
-  const [chosen, setVisibility] = useState<Visibility | null>(null)
+  const [chosen, setVisibility] = useChosenVisibility(conversationId)
   const visibility = chosen ?? usual
 
   // The text leaves the composer at once and shows in the thread; a failed
@@ -74,6 +77,8 @@ export function ConversationScreen() {
     if (inFlight.current) return
     inFlight.current = true
     send.mutate(message, {
+      // The choice was for that goal, not the next one.
+      onSuccess: ({ created_goals }) => created_goals.length > 0 && setVisibility(null),
       onSettled: () => {
         inFlight.current = false
       },
@@ -82,8 +87,10 @@ export function ConversationScreen() {
   function sendText(text: string): boolean {
     const content = text.trim()
     if (!content || busy || inFlight.current) return false
-    // Typed or tapped, a yes to the proposal creates the goal as chosen here.
-    post(offerAnswers && visibility ? { content, visibility } : { content })
+    // Typed or tapped, a yes creates the goal as chosen here, also when the
+    // coach has said something else since.
+    const who = offerAnswers ? visibility : chosen
+    post(who ? { content, visibility: who } : { content })
     return true
   }
 
@@ -244,7 +251,13 @@ function Bubble({ message, failed, rises }: BubbleProps) {
   )
 }
 
-function CreatedGoalCard({ goal, rises }: { goal: Goal; rises: boolean }) {
+function CreatedGoalCard({ goal: created, rises }: { goal: Goal; rises: boolean }) {
+  // It may have changed since on its own screen.
+  const qc = useQueryClient()
+  const goal =
+    qc.getQueryData<Goal>(keys.goal(created.id)) ??
+    qc.getQueryData<Goal[]>(keys.goals)?.find((g) => g.id === created.id) ??
+    created
   // On the aqua canvas an aqua card would vanish.
   const category = categoryTone(goal.category)
   const { card, dark } = tones[category === 'aqua' ? 'lime' : category]

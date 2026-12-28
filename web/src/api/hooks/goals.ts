@@ -29,7 +29,7 @@ export function useGoal(id: string) {
 
 // A goal change can add a category, when it is done moves the Rating, and ends
 // or renames what its open requests are about.
-function refreshLists(qc: QueryClient) {
+export function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
   void qc.invalidateQueries({ queryKey: keys.categories })
   void qc.invalidateQueries({ queryKey: keys.rating })
@@ -37,8 +37,9 @@ function refreshLists(qc: QueryClient) {
 }
 
 // 409: the goal was finished elsewhere (another device); show it as it is.
+// 404: it may go on under a new id (see GoalDetailScreen).
 function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
-  if (isApiError(e, 409)) {
+  if (isApiError(e, 409) || isApiError(e, 404)) {
     void qc.invalidateQueries({ queryKey: keys.goal(id), exact: true })
     refreshLists(qc)
   }
@@ -83,7 +84,9 @@ export function useCompleteGoal(id: string) {
       if (photo) form.set('photo', photo, 'proof.jpg')
       return request<Goal>(`/api/goals/${id}/complete`, { method: 'POST', form })
     },
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      // A reload that began before would bring it back as it was.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
@@ -96,7 +99,8 @@ export function useFinishAlone(id: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => request<Goal>(`/api/goals/${id}/finish-alone`, { method: 'POST' }),
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(g.id), g)
       refreshLists(qc)
     },
@@ -124,7 +128,9 @@ export function useAbandonGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => request<Goal>(`/api/goals/${id}/abandon`, { method: 'POST' }),
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      // A reload that began before would bring it back as it was.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },

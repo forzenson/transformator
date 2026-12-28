@@ -42,6 +42,7 @@ type Goal = {
   bonus: boolean              // points_each is the 1.5 times; false on shared goals done before it, which give half
   me_done: boolean            // the user / the other person has finished a shared goal; done once both have
   partner_done: boolean
+  parted: boolean             // was shared until one of the two finished it alone; cannot be shared again
   owner: boolean              // false: someone else made it and the user is its partner
   partner: Person | null      // the other person of a shared goal
   completed_at: string | null // set when the goal is done
@@ -97,7 +98,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/auth/login` | `{email, password}` | `{token, user, new_user}`; 401 "wrong email or password" for either mistake |
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user, new_user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
-| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goal_visibility` | `User`; a field left out is kept, `null` clears a number |
+| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goal_visibility` | `User`; a field left out is kept, `null` clears a number. Web apps cached before `goal_visibility` still read and send `goals_public` (false: `me`) |
 | PUT | `/api/me/avatar` | the picture's bytes (JPEG, PNG or WebP by content, ≤512 KB) | `User`; the web app uploads a 256×256 JPEG |
 | DELETE | `/api/me/avatar` | | `User`; back to the Google photo |
 | GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |
@@ -118,26 +119,26 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/conversations/{id}/messages` | `{content, visibility?}` (of the goals this message creates; else the user's `goal_visibility`) | `{messages: [user, assistant], created_goals: Goal[]}` |
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?, visibility?}` | `Goal` (201), 0 points |
-| GET | `/api/goals/{id}` | | `Goal` |
+| GET | `/api/goals/{id}` | | `Goal`; for a partner whose shared goal became one of their own (`finish-alone`, `abandon`, a block), the old id answers with that goal, under its new `id` |
 | PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date` and leaves the other fields as they are; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters (the coach's are fitted to these limits when created), new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `base: {steps, steps_done}`, the steps an edit started from, makes it 409 `steps_changed` when they are no longer the stored ones; `tick: {step, text, done}`, sent alone, ticks one step (from 1) that still has this text, else 409 `steps_changed`; a partner may send only steps and ticks (403 `owner_only`); `status` is refused (400); 409 `not_active` for a done or abandoned goal; 409 `already_done` for all but steps and ticks once either person of a shared goal has finished it |
 | POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo. A shared goal stays active, `me_done`, until the other person finishes it too; 409 `already_done` the second time |
 | PUT | `/api/goals/{id}/visibility` | `{visibility}` | `Goal`; who sees it, at any time; points stay; its owner only (403 `owner_only`) |
 | POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points; its owner only (403 `owner_only`), and it ends for the partner too, unless they have finished it: they get a done goal of their own with its plain points; 409 `already_done` when the owner has finished it |
 | GET | `/api/goals/{id}/proof/photo` | | the photo, `?by=` one of the two people (the owner without it); for the goal's owner and partner, or once done for those who may see it in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
 | DELETE | `/api/goals/{id}` | | 204; 409 `shared` while it has a partner, unless abandoned |
-| POST | `/api/goals/{id}/invite` | `{user_id}` | 204; the owner proposes an active goal without a partner to a friend; 404 for anyone else; 409 `already_requested`, `shared` or `not_active` |
+| POST | `/api/goals/{id}/invite` | `{user_id}` | 204; the owner proposes an active goal without a partner to a friend; 404 for anyone else; 409 `already_requested`, `shared`, `parted` or `not_active` |
 | POST | `/api/goals/{id}/join` | | 204; asks the owner of a goal in progress in the Rating to do it together; 404 when it is hidden, finished, one's own, has a partner or its owner is not a friend; 409 `already_requested` |
 | POST | `/api/goals/{id}/leave` | | 204; the partner of an active goal steps out and its owner goes on alone; 409 `not_partner` for its owner, `not_active` when finished, `already_done` when the partner has finished it (see `finish-alone`); an owner who has finished gets it done with plain points |
-| POST | `/api/goals/{id}/finish-alone` | | `Goal`, the user's (a new id for a partner), done with plain points; the user has finished an active shared goal and stops waiting; the other person goes on alone (an owner's partner with a goal of their own); 409 `not_done` before their proof |
-| GET | `/api/goal-requests` | | `{requests: GoalRequest[]}` to and from the user, newest first; only about goals still open to a partner |
+| POST | `/api/goals/{id}/finish-alone` | | `Goal`, the user's (a new id for a partner), done with plain points; the user has finished an active shared goal and stops waiting; the other person goes on alone (an owner's partner with a goal of their own), and neither goal can be shared again (`parted`); 409 `not_done` before their proof |
+| GET | `/api/goal-requests` | | `{requests: GoalRequest[]}` to and from the user, newest first; only between friends and about goals still open to a partner |
 | POST | `/api/goal-requests/{id}/accept` | | `Goal`, now shared; only the side it was made to; the goal's other requests are dropped; 404 when it is no longer open |
 | DELETE | `/api/goal-requests/{id}` | | 204; declines a request, or takes back one's own |
-| GET | `/api/friends` | | `{friends, incoming, outgoing, blocked}`, each `Friend[]`, A–Z: friends, requests to and from the user, people the user blocked |
+| GET | `/api/friends` | | `{friends, incoming, outgoing, blocked}`, each `Friend[]`, A–Z: friends, requests to and from the user, people the user blocked (`username` '' and 0 points for one who blocked the user too) |
 | GET | `/api/users/{username}` | | `{person: Person, username, relation}`; exact match, any case, `@` allowed; 404 also when they blocked the user or cannot sign in |
 | POST | `/api/friends` | `{user_id}` | 204; asks someone to be friends, or accepts when they have asked already; 404 as above, 409 `already_requested` or `blocked` (by the user) |
 | POST | `/api/friends/{id}/accept` | | 204; accepts the request from that person; 404 when there is none |
 | DELETE | `/api/friends/{id}` | | 204; ends a friendship, declines a request or takes back one's own; open goal requests between the two go too, goals they do together go on |
-| PUT | `/api/blocks/{id}` | | 204; the two no longer see each other (Rating, goals, photos) nor can send requests; ends the friendship, goal requests, and goals in progress together (as with `finish-alone` when one has finished, else they go on as their owners') |
+| PUT | `/api/blocks/{id}` | | 204; the two no longer see each other (Rating, goals, photos) nor can send requests; ends the friendship, goal requests, and goals in progress together (as with `finish-alone` when one has finished, else they go on as their owners'). Goals they finished together stay in both their My Goals as they were, with the other's name and proof. |
 | DELETE | `/api/blocks/{id}` | | 204; they see each other again, and are not friends |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; people the user blocked, or who blocked them, are left out and their place stays empty; goals added by hand are not counted |

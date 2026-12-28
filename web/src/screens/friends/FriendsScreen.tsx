@@ -28,6 +28,11 @@ export function FriendsScreen() {
   const [params, setParams] = useSearchParams()
   // ?add opens the sheet: the way here from a goal with nobody to invite.
   const [adding, setAdding] = useState(params.has('add'))
+  function closeAdd() {
+    setAdding(false)
+    // Else a reload or Back would open it again.
+    if (params.has('add')) setParams((p) => (p.delete('add'), p), { replace: true })
+  }
   const tab: Tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? 'friends'
   const asked = lists.data?.incoming.length ?? 0
   return (
@@ -68,14 +73,17 @@ export function FriendsScreen() {
           <Blocked people={lists.data.blocked} />
         )}
       </div>
-      <AddFriendSheet open={adding} onClose={() => setAdding(false)} />
+      <AddFriendSheet open={adding} onClose={closeAdd} />
     </Screen>
   )
 }
 
 function Friends({ friends, onAdd }: { friends: Friend[]; onAdd: () => void }) {
   const [find, setFind] = useState('')
-  const [menu, setMenu] = useState<Friend | null>(null)
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const menu = friends.find((f) => f.id === menuId) ?? null
+  // Gone from the list, the menu must not open again when they are back.
+  if (menuId && !menu) setMenuId(null)
   if (friends.length === 0)
     return (
       <EmptyState title="No friends yet" action={<Button onClick={onAdd}>Add friend</Button>}>
@@ -95,14 +103,19 @@ function Friends({ friends, onAdd }: { friends: Friend[]; onAdd: () => void }) {
         <ul aria-label="Friends" className="flex flex-col gap-pack">
           {shown.map((f) => (
             <Row key={f.id} person={f} opens>
-              <IconButton label={`More about ${f.display_name}`} size="sm" className="z-10" onClick={() => setMenu(f)}>
+              <IconButton
+                label={`More about ${f.display_name}`}
+                size="sm"
+                className="z-10"
+                onClick={() => setMenuId(f.id)}
+              >
                 <Ellipsis aria-hidden="true" size={20} />
               </IconButton>
             </Row>
           ))}
         </ul>
       )}
-      <FriendMenu friend={menu} onClose={() => setMenu(null)} />
+      <FriendMenu friend={menu} onClose={() => setMenuId(null)} />
     </>
   )
 }
@@ -298,8 +311,13 @@ function Row({
             )}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-label font-medium opacity-72">@{p.username}</span>
-            <RankBadge points={p.points} />
+            {/* Neither shows for someone who blocked the user too. */}
+            {p.username ? (
+              <>
+                <span className="max-w-full truncate text-label font-medium opacity-72">@{p.username}</span>
+                <RankBadge points={p.points} />
+              </>
+            ) : null}
           </div>
         </div>
         {children}

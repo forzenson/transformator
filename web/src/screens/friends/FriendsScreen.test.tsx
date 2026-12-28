@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { FriendLists, Relation } from '../../api/types'
@@ -46,6 +46,24 @@ it('lists friends, finds one by username and removes one after asking', async ()
   await userEvent.click(within(menu).getByRole('button', { name: 'Remove friend' }))
   await waitFor(() => expect(screen.queryByRole('link', { name: 'Bob' })).not.toBeInTheDocument())
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('does not open the menu of a friend who left the list and came back', async () => {
+  const lists = friendLists({ friends: [bob] })
+  const { queryClient } = open('/friends', lists)
+  await userEvent.click(await screen.findByRole('button', { name: 'More about Bob' }))
+  for (const friends of [[], [bob]]) {
+    lists.friends = friends
+    await act(() => queryClient.invalidateQueries())
+    if (friends.length) await screen.findByRole('link', { name: 'Bob' })
+    else await screen.findByText('No friends yet')
+  }
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+it('says so when a friend link has no username', async () => {
+  open('/add/@', friendLists({}))
+  expect(await screen.findByText('Nobody found')).toBeInTheDocument()
 })
 
 it('shows new requests on the Profile and accepts one', async () => {

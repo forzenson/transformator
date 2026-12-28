@@ -43,7 +43,7 @@ export function HowItWorksScreen() {
       <div className="flex flex-col gap-pack">
         <video
           // The number is new with each recording, so no browser plays an old copy.
-          src="/how-it-works.mp4?v=3"
+          src="/how-it-works.mp4?v=4"
           controls
           playsInline
           // It has no sound; browsers start only muted video by themselves.

@@ -181,6 +181,12 @@ func TestABlockHidesTwoPeopleFromEachOther(t *testing.T) {
 		t.Fatalf("asking someone one has blocked: %v", e)
 	}
 
+	// Blocking her back tells him nothing more about her than her name.
+	bob.do("PUT", "/api/blocks/"+annID, nil, 204)
+	if b := bob.do("GET", "/api/friends", nil, 200)["blocked"].([]any)[0].(map[string]any); b["username"] != "" || b["points"] != float64(0) {
+		t.Fatalf("blocked back: %v", b)
+	}
+
 	// Bob cannot lift it; Ann can, and then they are strangers.
 	bob.do("DELETE", "/api/blocks/"+annID, nil, 204)
 	bob.do("GET", "/api/rating/"+annID, nil, 404)
