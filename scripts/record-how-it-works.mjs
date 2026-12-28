@@ -23,7 +23,7 @@ let goals = [
 ]
 function goal(id, title, category, points, st, status, description) {
   return { id, title, category, points, visibility: 'everyone', steps: st, status, description, target_date: '2027-03-01', completed_at: status === 'done' ? now : null,
-    steps_done: st.map(() => false), points_each: points, owner: true, partner: null,
+    steps_done: st.map(() => false), points_each: points, bonus: false, me_done: false, partner_done: false, owner: true, partner: null,
     from_chat: true, created_at: now, updated_at: now, ...(status === 'done' ? { proof: { text: 'Tracked it in my notes every day.', has_photo: false } } : {}) }
 }
 let convs = []
@@ -33,8 +33,8 @@ const others = [
   { id: 'u-oleh', display_name: 'Oleh', avatar_url: '', rank: 3, points: 45, completed: 1, active: 1 },
 ]
 const mariaCard = { participant: others[0], relation: 'friend', achievements: [
-  { id: 'a1', title: 'Swim 1 km without stopping by February 1', category: 'Sport', points: 50, visibility: 'everyone', partner: null, join: 'open', status: 'active', target_date: '2027-02-01', completed_at: null, reactions: { up: 2, poop: 0, mine: '' }, proof: null },
-  { id: 'a2', title: 'Run a half marathon', category: 'Sport', points: 80, visibility: 'everyone', partner: null, join: '', status: 'done', target_date: '2026-12-20', completed_at: '2026-12-19T10:00:00Z', reactions: { up: 5, poop: 1, mine: '' }, proof: { text: 'Finished in 2:05 at the city race.', has_photo: false } },
+  { id: 'a1', title: 'Swim 1 km without stopping by February 1', category: 'Sport', points: 50, visibility: 'everyone', bonus: false, partner: null, join: 'open', status: 'active', target_date: '2027-02-01', completed_at: null, reactions: { up: 2, poop: 0, mine: '' }, proof: null },
+  { id: 'a2', title: 'Run a half marathon', category: 'Sport', points: 80, visibility: 'everyone', bonus: false, partner: null, join: '', status: 'done', target_date: '2026-12-20', completed_at: '2026-12-19T10:00:00Z', reactions: { up: 5, poop: 1, mine: '' }, proof: { text: 'Finished in 2:05 at the city race.', has_photo: false } },
 ] }
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const myPoints = () => goals.filter((g) => g.status === 'done').reduce((s, g) => s + g.points, 0)
@@ -161,7 +161,7 @@ await tap(page.getByRole('button', { name: 'Yes, create goal' }))
 await caption('')
 await page.getByTestId('created-goal').waitFor()
 await wait(2400)
-await slide('What earns points', [['10–100', 'the harder, the more'], ['½', 'each, when two do it together'], ['0', 'without a proof']], TEAL, 5200)
+await slide('What earns points', [['10–100', 'the harder, the more'], ['×1.5', 'each, when two do it together'], ['0', 'without a proof']], TEAL, 5200)
 await tap(tab('My Goals'))
 await caption('My Goals: progress and points at a glance')
 await wait(2600)

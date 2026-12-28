@@ -8,6 +8,7 @@ import { useAskToJoin } from '../../api/hooks/sharedGoals'
 import { useParticipant, useReact } from '../../api/hooks/rating'
 import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { RelationAction } from '../friends/RelationAction'
@@ -109,6 +110,7 @@ function Section({
               <div className="flex items-center gap-2">
                 <CategoryIcon category={a.category} />
                 <span className="w-0 flex-1 truncate text-body font-semibold">{a.category || 'No category'}</span>
+                {a.bonus ? <BonusBadge /> : null}
                 <span className="rounded-full bg-lime px-3 py-1.5 font-display text-badge whitespace-nowrap">
                   {a.points} pts
                 </span>
@@ -142,7 +144,7 @@ function Section({
               ) : null}
               {a.proof ? (
                 <div className="mt-3">
-                  <ProofView goalId={a.id} proof={a.proof} tapToLoad />
+                  <ProofView goalId={a.id} proof={a.proof} by={ownerId} tapToLoad />
                 </div>
               ) : null}
               <ReactionBar ownerId={ownerId} achievement={a} />

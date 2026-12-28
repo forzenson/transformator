@@ -57,6 +57,27 @@ func (q *Queries) AskToJoinGoal(ctx context.Context, arg AskToJoinGoalParams) (i
 	return result.RowsAffected(), nil
 }
 
+const copyGoalForPartner = `-- name: CopyGoalForPartner :one
+INSERT INTO goals (owner_id, category, title, description, target_date, points, from_chat, steps, steps_done, created_at,
+                   status, completed_at, owner_done_at, visibility)
+SELECT u.id, g.category, g.title, g.description, g.target_date, g.points, g.from_chat, g.steps, g.steps_done, g.created_at,
+       CASE WHEN g.partner_done_at IS NULL THEN 'active' ELSE 'done' END, g.partner_done_at, g.partner_done_at,
+       CASE WHEN 'me' IN (g.visibility, u.goal_visibility) THEN 'me'
+            WHEN 'friends' IN (g.visibility, u.goal_visibility) THEN 'friends' ELSE 'everyone' END
+FROM goals g JOIN users u ON u.id = g.partner_id WHERE g.id = $1
+RETURNING id
+`
+
+// The partner's own goal when the two part after one of them has finished:
+// done if that was the partner, else still to do. It is seen by no more people
+// than the shared one or the partner's other goals.
+func (q *Queries) CopyGoalForPartner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, copyGoalForPartner, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const deleteGoalRequest = `-- name: DeleteGoalRequest :execrows
 DELETE FROM goal_requests q USING goals g
 WHERE q.id = $1 AND g.id = q.goal_id AND (q.user_id = $2 OR g.owner_id = $2)
@@ -82,6 +103,18 @@ DELETE FROM goal_requests WHERE goal_id = $1
 
 func (q *Queries) DeleteGoalRequests(ctx context.Context, goalID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteGoalRequests, goalID)
+	return err
+}
+
+const endPartnership = `-- name: EndPartnership :exec
+UPDATE goals SET partner_id = NULL, partner_done_at = NULL, updated_at = now(), completed_at = owner_done_at,
+    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+WHERE id = $1
+`
+
+// The goal is its owner's alone again, and done if they have finished it.
+func (q *Queries) EndPartnership(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endPartnership, id)
 	return err
 }
 
@@ -134,8 +167,9 @@ WITH gone AS (
     DELETE FROM goal_requests q USING goals g
     WHERE g.id = $1 AND q.goal_id = g.id AND g.partner_id = $2::uuid AND g.status = 'active'
 )
-UPDATE goals t SET partner_id = NULL, updated_at = now()
-WHERE t.id = $1 AND t.partner_id = $2::uuid AND t.status = 'active'
+UPDATE goals t SET partner_id = NULL, updated_at = now(), completed_at = owner_done_at,
+    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+WHERE t.id = $1 AND t.partner_id = $2::uuid AND t.status = 'active' AND t.partner_done_at IS NULL
 `
 
 type LeaveGoalParams struct {
@@ -143,8 +177,9 @@ type LeaveGoalParams struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
-// The partner steps out; the goal goes on as its owner's alone. A request that
-// slipped in while they were accepting goes too.
+// The partner, who has not finished, steps out; the goal goes on as its
+// owner's alone, and is done if they have finished it. A request that slipped
+// in while they were accepting goes too.
 func (q *Queries) LeaveGoal(ctx context.Context, arg LeaveGoalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, leaveGoal, arg.ID, arg.UserID)
 	if err != nil {
@@ -217,4 +252,59 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockGoal = `-- name: LockGoal :one
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points FROM goals
+WHERE id = $1 AND status = 'active' AND (owner_id = $2 OR partner_id = $2)
+FOR UPDATE
+`
+
+type LockGoalParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+// A goal in progress of the user's, theirs or as a partner, locked.
+func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, lockGoal, arg.ID, arg.UserID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.TargetDate,
+		&i.SourceMessageID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
+		&i.FromChat,
+		&i.Steps,
+		&i.StepsDone,
+		&i.PartnerID,
+		&i.Visibility,
+		&i.OwnerDoneAt,
+		&i.PartnerDoneAt,
+		&i.SplitPoints,
+	)
+	return i, err
+}
+
+const moveProof = `-- name: MoveProof :exec
+UPDATE proofs SET goal_id = $1 WHERE goal_id = $2 AND user_id = $3::uuid
+`
+
+type MoveProofParams struct {
+	NewGoal uuid.UUID `json:"new_goal"`
+	GoalID  uuid.UUID `json:"goal_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) MoveProof(ctx context.Context, arg MoveProofParams) error {
+	_, err := q.db.Exec(ctx, moveProof, arg.NewGoal, arg.GoalID, arg.UserID)
+	return err
 }

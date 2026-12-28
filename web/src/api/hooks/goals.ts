@@ -73,7 +73,7 @@ export function useDeleteGoal(id: string) {
   })
 }
 
-/** Marks an active goal done with its proof: text, and maybe a photo. */
+/** Finishes an active goal with a proof: text, and maybe a photo. A shared one waits for the other person. */
 export function useCompleteGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -85,6 +85,19 @@ export function useCompleteGoal(id: string) {
     },
     onSuccess: (g) => {
       qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+    onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** Stops waiting for the other person of a goal the user has finished; answers with the user's own goal. */
+export function useFinishAlone(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<Goal>(`/api/goals/${id}/finish-alone`, { method: 'POST' }),
+    onSuccess: (g) => {
+      qc.setQueryData(keys.goal(g.id), g)
       refreshLists(qc)
     },
     onError: (e) => reloadIfFinished(qc, id, e),
@@ -119,11 +132,11 @@ export function useAbandonGoal(id: string) {
   })
 }
 
-/** A proof photo (it needs the token, so <img> cannot load it itself). */
-export function useProofPhoto(goalId: string, enabled: boolean) {
+/** A proof photo, `by` one of the two people of a shared goal (it needs the token, so <img> cannot load it itself). */
+export function useProofPhoto(goalId: string, by: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: [...keys.goal(goalId), 'proof-photo'],
-    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo`, signal),
+    queryKey: [...keys.goal(goalId), 'proof-photo', by],
+    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo${by ? `?by=${by}` : ''}`, signal),
     enabled,
     staleTime: Infinity,
     gcTime: 10 * 60_000,

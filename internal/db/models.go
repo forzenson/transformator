@@ -66,13 +66,18 @@ type Goal struct {
 	StepsDone       []bool     `json:"steps_done"`
 	PartnerID       *uuid.UUID `json:"partner_id"`
 	Visibility      string     `json:"visibility"`
+	OwnerDoneAt     *time.Time `json:"owner_done_at"`
+	PartnerDoneAt   *time.Time `json:"partner_done_at"`
+	SplitPoints     bool       `json:"split_points"`
 }
 
 type GoalMember struct {
-	GoalID uuid.UUID `json:"goal_id"`
-	UserID uuid.UUID `json:"user_id"`
-	Status string    `json:"status"`
-	Points int32     `json:"points"`
+	GoalID uuid.UUID  `json:"goal_id"`
+	UserID uuid.UUID  `json:"user_id"`
+	Status string     `json:"status"`
+	Points int32      `json:"points"`
+	Bonus  *bool      `json:"bonus"`
+	DoneAt *time.Time `json:"done_at"`
 }
 
 type GoalRequest struct {
@@ -93,11 +98,12 @@ type Message struct {
 }
 
 type Proof struct {
-	GoalID    uuid.UUID `json:"goal_id"`
-	Text      string    `json:"text"`
-	Photo     []byte    `json:"photo"`
-	PhotoType string    `json:"photo_type"`
-	CreatedAt time.Time `json:"created_at"`
+	GoalID    uuid.UUID  `json:"goal_id"`
+	Text      string     `json:"text"`
+	Photo     []byte     `json:"photo"`
+	PhotoType string     `json:"photo_type"`
+	CreatedAt time.Time  `json:"created_at"`
+	UserID    *uuid.UUID `json:"user_id"`
 }
 
 type Reaction struct {

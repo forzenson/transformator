@@ -3,9 +3,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import { isApiError, request } from '../../api/client'
+import { useMe } from '../../api/hooks/auth'
 import { useAbandonGoal, useDeleteGoal, useGoal, useSetVisibility, useUpdateGoal } from '../../api/hooks/goals'
 import { keys } from '../../api/keys'
 import type { Goal, UpdateGoalInput } from '../../api/types'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
@@ -72,21 +74,29 @@ function GoalEditor({ goal }: { goal: Goal }) {
         <StatusBadge status={goal.status} />
       </div>
       <Card tone="onyx" className="flex items-center gap-4">
-        {goal.points > 0 ? <p className="font-display text-figure">{goal.points_each}</p> : null}
+        {goal.points > 0 ? (
+          <div className="flex flex-col items-start gap-2">
+            <p className="font-display text-figure">{goal.points_each}</p>
+            {goal.bonus ? <BonusBadge onDark /> : null}
+          </div>
+        ) : null}
         <p className="text-body font-medium">
           {goal.status === 'abandoned'
             ? 'Abandoned: no points. A finished goal can no longer change.'
             : goal.points > 0
               ? goal.status === 'done'
                 ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
-                : `Worth ${goal.points_each} points ${goal.partner ? 'to each of you ' : ''}once it is done.`
+                : goal.partner
+                  ? `Worth ${goal.points_each} points to each of you, not ${goal.points}, once you have both done it.`
+                  : `Worth ${goal.points_each} points once it is done.`
               : goal.status === 'done'
                 ? 'Done. Added by hand, so it earns no points.'
                 : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
         </p>
       </Card>
       <TogetherCard goal={goal} tone={blockTone(goal)} />
-      {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
+      {/* Finished by the user, a shared goal is theirs to change no more. */}
+      {goal.status === 'active' && !goal.me_done ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
       {/* Others only ever see goals with points, and not abandoned ones. */}
       {goal.owner && goal.points > 0 && goal.status !== 'abandoned' ? <WhoSees goal={goal} /> : null}
 
@@ -133,7 +143,7 @@ function Facts({ goal }: { goal: Goal }) {
   )
 }
 
-/** A done or abandoned goal: read only. */
+/** A goal done, abandoned or waiting for the other person: read only. */
 function FinishedGoal({ goal }: { goal: Goal }) {
   const tone = blockTone(goal)
   return (
@@ -146,7 +156,28 @@ function FinishedGoal({ goal }: { goal: Goal }) {
           <GoalSteps steps={goal.steps} done={goal.steps_done} />
         </Card>
       ) : null}
-      {goal.proof ? <ProofView goalId={goal.id} proof={goal.proof} /> : null}
+      <Proofs goal={goal} />
+    </>
+  )
+}
+
+/** What each of the two showed; one proof when the goal is the user's alone or from before each gave their own. */
+function Proofs({ goal }: { goal: Goal }) {
+  const me = useMe().data?.id
+  const other = goal.partner_proof && goal.partner
+  return (
+    <>
+      {goal.proof && (me || !goal.partner) ? (
+        <ProofView
+          goalId={goal.id}
+          proof={goal.proof}
+          by={goal.partner ? me : undefined}
+          title={goal.partner && other ? 'Your proof' : 'Proof'}
+        />
+      ) : null}
+      {goal.partner_proof && other ? (
+        <ProofView goalId={goal.id} proof={goal.partner_proof} by={other.id} title={`${other.display_name}’s proof`} />
+      ) : null}
     </>
   )
 }
@@ -182,6 +213,8 @@ const mergeTicks = (steps: Step[], base: Goal, fresh: Goal): Step[] =>
 
 function ActiveGoal({ goal }: { goal: Goal }) {
   const update = useUpdateGoal(goal.id)
+  // What a goal asks for stays once the partner has finished it.
+  const ownDetails = goal.owner && !goal.partner_done
   // Ticks are saved in the order they were made.
   const tick = useUpdateGoal(goal.id, 'ticks')
   const qc = useQueryClient()
@@ -218,7 +251,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
 
   const changesAsk =
     title.trim() !== goal.title || description !== savedDescription || targetDate !== (goal.target_date ?? '')
-  const dirty = (goal.owner && (changesAsk || category.trim() !== goal.category)) || stepsDirty
+  const dirty = (ownDetails && (changesAsk || category.trim() !== goal.category)) || stepsDirty
 
   function setStep(i: number, patch: Partial<Step>) {
     setSteps((old) => old.map((st, j) => (j === i ? { ...st, ...patch } : st)))
@@ -274,7 +307,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     }
     if (
-      goal.owner &&
+      ownDetails &&
       goal.points > 0 &&
       changesAsk &&
       !window.confirm(
@@ -284,7 +317,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     // Only what changed: an untouched field must never drop the points.
     const patch: UpdateGoalInput = {}
-    if (goal.owner) {
+    if (ownDetails) {
       if (title.trim() !== goal.title) patch.title = title.trim()
       if (description !== savedDescription) patch.description = description
       if (targetDate !== (goal.target_date ?? '')) patch.target_date = targetDate || null
@@ -319,7 +352,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   function onAbandon() {
     if (
       !window.confirm(
-        `Give up “${goal.title}”? It ${goal.partner ? `ends for ${goal.partner.display_name} too, ` : ''}earns no points and cannot be reopened.`,
+        `Give up “${goal.title}”? It ${goal.partner && !goal.partner_done ? `ends for ${goal.partner.display_name} too, ` : ''}earns you no points and cannot be reopened.`,
       )
     )
       return
@@ -328,7 +361,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
 
   return (
     <>
-      {goal.owner ? null : <Facts goal={goal} />}
+      {ownDetails ? null : <Facts goal={goal} />}
       <form onSubmit={onSave} className="flex flex-col gap-pack">
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
           <h2 className="font-display text-section">Steps</h2>
@@ -400,7 +433,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           <ErrorText error={tick.error} />
         </Card>
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-          {goal.owner ? (
+          {ownDetails ? (
             <>
               <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
               <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -416,7 +449,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           <Button type="submit" block disabled={!canSave} loading={update.isPending}>
             Save changes
           </Button>
-          {isApiError(update.error, 409) ? (
+          {isApiError(update.error, 409) && update.error.code === 'steps_changed' ? (
             <p role="alert" className="text-body font-semibold text-crimson">
               The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.
             </p>
@@ -437,6 +470,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
         ) : null}
       </Card>
       <ErrorText error={abandon.error} />
+      <Proofs goal={goal} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />
     </>
   )

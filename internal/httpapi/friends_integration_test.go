@@ -129,6 +129,7 @@ func TestABlockHidesTwoPeopleFromEachOther(t *testing.T) {
 	withCat := chatGoal(t, ann, "I want to ski")["id"].(string)
 	share(t, ann, cat, withCat)
 	submitProof(t, ann, withCat, "Down the hill", pngBytes, 200)
+	complete(t, cat, withCat)
 	bobs := chatGoal(t, bob, "I want to row")["id"].(string)
 	if code, _ := photoOf(t, bob, withCat); code != 200 {
 		t.Fatalf("before the block: %d", code)

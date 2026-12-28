@@ -114,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/goals/{id}/invite", auth(s.inviteToGoal))
 	mux.Handle("POST /api/goals/{id}/join", auth(s.askToJoin))
 	mux.Handle("POST /api/goals/{id}/leave", auth(s.leaveGoal))
+	mux.Handle("POST /api/goals/{id}/finish-alone", auth(s.finishAlone))
 	mux.Handle("GET /api/goal-requests", auth(s.listGoalRequests))
 	mux.Handle("POST /api/goal-requests/{id}/accept", auth(s.acceptGoalRequest))
 	mux.Handle("DELETE /api/goal-requests/{id}", auth(s.deleteGoalRequest))

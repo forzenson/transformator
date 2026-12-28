@@ -110,8 +110,7 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	s.writeGoal(w, r, id, u)
 }
 
-// writeGoal answers with the goal as the user sees it now, with its proof
-// once done.
+// writeGoal answers with the goal as the user sees it now, with its proofs.
 func (s *Server) writeGoal(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User) {
 	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	if isNotFound(err) {
@@ -123,14 +122,16 @@ func (s *Server) writeGoal(w http.ResponseWriter, r *http.Request, id uuid.UUID,
 		return
 	}
 	out := toSharedGoal(g, u.ID)
-	if g.Goal.Status == "done" {
-		pr, err := s.q.GetProof(r.Context(), db.GetProofParams{GoalID: id, UserID: u.ID})
-		if err != nil && !isNotFound(err) {
-			internalError(w, r, err)
-			return
-		}
-		if err == nil {
-			out.Proof = &Proof{Text: pr.Text, HasPhoto: pr.HasPhoto}
+	proofs, err := s.q.ListProofs(r.Context(), db.ListProofsParams{GoalID: id, UserID: u.ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	for _, p := range proofs {
+		if p.UserID == nil || *p.UserID == u.ID {
+			out.Proof = &Proof{Text: p.Text, HasPhoto: p.HasPhoto}
+		} else {
+			out.PartnerProof = &Proof{Text: p.Text, HasPhoto: p.HasPhoto}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -292,9 +293,10 @@ type stepTick struct {
 }
 
 // refusedChange says why a change to a goal was refused: it is not the user's
-// (404), it is finished (409: done and abandoned goals stay as they are), only
-// its owner may do that (403), or its steps changed meanwhile (409).
-func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, ownerOnly bool) {
+// (404), it is finished (409: done and abandoned goals stay as they are), one of
+// its two people has finished it (409), only its owner may do that (403), or its
+// steps changed meanwhile (409). what: the change is to the goal, not its steps.
+func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, what bool) {
 	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	switch {
 	case isNotFound(err):
@@ -303,7 +305,9 @@ func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.U
 		internalError(w, r, err)
 	case g.Goal.Status != "active":
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
-	case ownerOnly && g.Goal.OwnerID != u.ID:
+	case what && (g.Goal.OwnerDoneAt != nil || g.Goal.PartnerDoneAt != nil):
+		writeError(w, http.StatusConflict, "already_done", "one of you has finished this goal, so it can no longer change")
+	case what && g.Goal.OwnerID != u.ID:
 		writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
 	default:
 		writeError(w, http.StatusConflict, "steps_changed", "the steps changed meanwhile: reload the goal")

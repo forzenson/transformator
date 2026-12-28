@@ -201,7 +201,7 @@ func (s *Server) removeFriend(w http.ResponseWriter, r *http.Request, u db.User)
 }
 
 // blockUser hides the two from each other and ends what they share: the
-// friendship, open proposals, and goals in progress, which stay their owners'.
+// friendship, open proposals, and goals in progress (see part).
 func (s *Server) blockUser(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -226,8 +226,14 @@ func (s *Server) blockUser(w http.ResponseWriter, r *http.Request, u db.User) {
 			return err
 		}
 		// Goals before their requests, the order everything else locks them in.
-		if err := q.EndSharedGoals(r.Context(), db.EndSharedGoalsParams{UserID: u.ID, Person: id}); err != nil {
+		shared, err := q.LockSharedGoals(r.Context(), db.LockSharedGoalsParams{UserID: u.ID, Person: id})
+		if err != nil {
 			return err
+		}
+		for _, g := range shared {
+			if _, err := part(r.Context(), q, g); err != nil {
+				return err
+			}
 		}
 		return q.DeleteGoalRequestsBetween(r.Context(), db.DeleteGoalRequestsBetweenParams{UserID: u.ID, Person: id})
 	})

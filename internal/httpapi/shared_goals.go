@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -50,9 +51,10 @@ type GoalRequestSubject struct {
 	TargetDate *string `json:"target_date"`
 }
 
-// half is what each of two people gets for a goal; the goal_members view
-// counts the Rating the same way.
-func half(points int32) int32 { return (points + 1) / 2 }
+// withPartner is what each of two people gets for a goal once both have
+// finished it: 1.5 times its points, rounded up. The goal_members view counts
+// the Rating the same way.
+func withPartner(points int32) int32 { return (points*3 + 1) / 2 }
 
 // canSignIn: whether the person can come back and answer a request. Accounts
 // from the dev sign-in cannot once it is off.
@@ -71,7 +73,7 @@ func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.U
 		gr := GoalRequest{
 			ID: q.ID, Kind: q.Kind, Incoming: (q.OwnerID == u.ID) == (q.Kind == "ask"),
 			Person:    *toPerson(&q.OtherID, q.OtherName, q.OtherAvatarUrl, q.OtherAvatarSetAt),
-			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, Visibility: q.Visibility, PointsEach: half(q.Points)},
+			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, Visibility: q.Visibility, PointsEach: withPartner(q.Points)},
 			CreatedAt: q.CreatedAt,
 		}
 		if q.TargetDate != nil {
@@ -205,7 +207,8 @@ func (s *Server) deleteGoalRequest(w http.ResponseWriter, r *http.Request, u db.
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// leaveGoal: the partner stops doing a goal; its owner goes on alone.
+// leaveGoal: the partner stops doing a goal; its owner goes on alone. One who
+// has finished it leaves through finishAlone.
 func (s *Server) leaveGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -221,8 +224,74 @@ func (s *Server) leaveGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 			writeError(w, http.StatusConflict, "not_partner", "only a goal's partner can leave it; its owner can abandon it")
 			return
 		}
-		s.refusedChange(w, r, id, u, false)
+		s.refusedChange(w, r, id, u, true)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// finishAlone: the user, who has finished a shared goal, stops waiting for the
+// other person. It is done for the user with its plain points, and the other
+// one goes on alone. Answers with the user's goal, a new one for a partner.
+func (s *Server) finishAlone(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	mine, waiting := id, false
+	err := s.inTx(r, func(q *db.Queries) error {
+		g, err := q.LockGoal(r.Context(), db.LockGoalParams{ID: id, UserID: u.ID})
+		if isNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		done := g.OwnerDoneAt
+		if g.OwnerID != u.ID {
+			done = g.PartnerDoneAt
+		}
+		if waiting = done != nil; !waiting {
+			return nil
+		}
+		copied, err := part(r.Context(), q, g)
+		if g.OwnerID != u.ID {
+			mine = copied
+		}
+		return err
+	})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if !waiting {
+		g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
+		if err == nil && g.Goal.Status == "active" {
+			writeError(w, http.StatusConflict, "not_done", "finish the goal with a proof first")
+			return
+		}
+		s.refusedChange(w, r, id, u, false)
+		return
+	}
+	s.writeGoal(w, r, mine, u)
+}
+
+// part ends the sharing of a goal in progress, locked by the caller. It stays
+// its owner's. When either has finished it, the partner gets a goal of their
+// own (its id is returned), and whoever has finished gets the plain points.
+func part(ctx context.Context, q *db.Queries, g db.Goal) (uuid.UUID, error) {
+	var copied uuid.UUID
+	if g.OwnerDoneAt != nil || g.PartnerDoneAt != nil {
+		var err error
+		if copied, err = q.CopyGoalForPartner(ctx, g.ID); err != nil {
+			return copied, err
+		}
+		if err := q.MoveProof(ctx, db.MoveProofParams{NewGoal: copied, GoalID: g.ID, UserID: *g.PartnerID}); err != nil {
+			return copied, err
+		}
+	}
+	if err := q.EndPartnership(ctx, g.ID); err != nil {
+		return copied, err
+	}
+	return copied, q.DeleteGoalRequests(ctx, g.ID)
 }

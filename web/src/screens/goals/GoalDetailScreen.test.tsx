@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { Goal } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
-import { friend, friendLists, goal as goalFixture } from '../../test/fixtures'
+import { friend, friendLists, goal as goalFixture, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 // jsdom cannot draw pictures; the scaling itself is plain canvas code.
@@ -287,7 +287,8 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
     owner: false,
     partner: bob,
     points: 25,
-    points_each: 13,
+    points_each: 38,
+    bonus: true,
     description: 'Slowly.',
     steps: ['A'],
   })
@@ -301,7 +302,7 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
   renderApp('/goals/g1', { token: 't' })
   expect(await screen.findByLabelText('Step 1')).toHaveValue('A')
   expect(screen.getByText('Slowly.')).toBeInTheDocument()
-  expect(screen.getByText('13')).toBeInTheDocument()
+  expect(screen.getByText('38')).toBeInTheDocument()
   expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument()
   for (const name of ['Abandon', 'Delete goal', 'Invite someone'])
@@ -309,6 +310,54 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
   await userEvent.click(screen.getByRole('button', { name: 'Leave this goal' }))
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
   expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/leave'))).toBe(true)
+})
+
+it('waits for a friend once finished, and can stop waiting', async () => {
+  let g = goalFixture({ partner: bob, points: 40, points_each: 60, bonus: true })
+  const alone = goalFixture({ id: 'g2', status: 'done', points: 40, points_each: 40 })
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals/g2': { body: alone },
+    'GET /api/me': { body: userFixture() },
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'GET /api/categories': { body: { categories: [] } },
+    'POST /api/goals/g1/complete': () => {
+      g = { ...g, me_done: true, proof: { text: 'Ran it', has_photo: false } }
+      return { body: g }
+    },
+    'POST /api/goals/g1/finish-alone': { body: alone },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  expect(await screen.findByLabelText('Title')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Mark as done' }))
+  await userEvent.type(screen.getByLabelText(/How did you do it/), 'Ran it')
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as done' }))
+  expect(await screen.findByText(/Waiting for .* to finish/)).toBeInTheDocument()
+  expect(screen.getByTestId('proof')).toHaveTextContent('Ran it')
+  // Nothing left to change, give up or leave.
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+  for (const name of ['Mark as done', 'Abandon', 'Leave this goal'])
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  await userEvent.click(screen.getByRole('button', { name: /^Finish without/ }))
+  expect(await screen.findByText(/Done: 40 points earned/)).toBeInTheDocument()
+})
+
+it('locks what a goal asks for once the partner has finished it', async () => {
+  const g = goalFixture({
+    partner: bob,
+    partner_done: true,
+    description: 'Slowly.',
+    steps: ['A'],
+    partner_proof: { text: 'Bob ran', has_photo: false },
+  })
+  mockFetch({ 'GET /api/goals/g1': { body: g }, 'GET /api/goals': { body: { goals: [g] } } })
+  renderApp('/goals/g1', { token: 't' })
+  expect(await screen.findByTestId('proof')).toHaveTextContent('Bob ran')
+  expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+  expect(screen.getByText('Slowly.')).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Step 1 done' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument()
 })
 
 it('changes who sees a done goal at once', async () => {

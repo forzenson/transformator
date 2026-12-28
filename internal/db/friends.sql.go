@@ -102,24 +102,6 @@ func (q *Queries) DeleteGoalRequestsBetween(ctx context.Context, arg DeleteGoalR
 	return err
 }
 
-const endSharedGoals = `-- name: EndSharedGoals :exec
-UPDATE goals SET partner_id = NULL, updated_at = now()
-WHERE status = 'active'
-  AND ((owner_id = $1 AND partner_id = $2::uuid) OR
-       (owner_id = $2::uuid AND partner_id = $1))
-`
-
-type EndSharedGoalsParams struct {
-	UserID uuid.UUID `json:"user_id"`
-	Person uuid.UUID `json:"person"`
-}
-
-// Goals two people are doing together go on as their owners' alone.
-func (q *Queries) EndSharedGoals(ctx context.Context, arg EndSharedGoalsParams) error {
-	_, err := q.db.Exec(ctx, endSharedGoals, arg.UserID, arg.Person)
-	return err
-}
-
 const getRelation = `-- name: GetRelation :one
 SELECT (CASE
         WHEN EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = $1 AND b.blocked_id = $2) THEN 'blocked'
@@ -271,6 +253,61 @@ func (q *Queries) ListFriendships(ctx context.Context, userID uuid.UUID) ([]List
 			&i.Accepted,
 			&i.Mine,
 			&i.Points,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockSharedGoals = `-- name: LockSharedGoals :many
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points FROM goals
+WHERE status = 'active'
+  AND ((owner_id = $1 AND partner_id = $2::uuid) OR
+       (owner_id = $2::uuid AND partner_id = $1))
+ORDER BY id FOR UPDATE
+`
+
+type LockSharedGoalsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Person uuid.UUID `json:"person"`
+}
+
+// The goals in progress the two share, locked, always in the same order.
+func (q *Queries) LockSharedGoals(ctx context.Context, arg LockSharedGoalsParams) ([]Goal, error) {
+	rows, err := q.db.Query(ctx, lockSharedGoals, arg.UserID, arg.Person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Goal
+	for rows.Next() {
+		var i Goal
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerID,
+			&i.Title,
+			&i.Description,
+			&i.Status,
+			&i.TargetDate,
+			&i.SourceMessageID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Category,
+			&i.Points,
+			&i.CompletedAt,
+			&i.FromChat,
+			&i.Steps,
+			&i.StepsDone,
+			&i.PartnerID,
+			&i.Visibility,
+			&i.OwnerDoneAt,
+			&i.PartnerDoneAt,
+			&i.SplitPoints,
 		); err != nil {
 			return nil, err
 		}

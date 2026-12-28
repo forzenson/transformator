@@ -48,7 +48,13 @@ func complete(t *testing.T, c client, id string) map[string]any {
 
 func photoOf(t *testing.T, c client, goalID string) (int, []byte) {
 	t.Helper()
-	req, _ := http.NewRequest("GET", c.base+"/api/goals/"+goalID+"/proof/photo", nil)
+	return photoBy(t, c, goalID, "")
+}
+
+// photoBy gets the proof photo of one of the two people of a shared goal.
+func photoBy(t *testing.T, c client, goalID, by string) (int, []byte) {
+	t.Helper()
+	req, _ := http.NewRequest("GET", c.base+"/api/goals/"+goalID+"/proof/photo?by="+by, nil)
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

@@ -2,10 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useFriends } from '../../api/hooks/friends'
+import { useFinishAlone } from '../../api/hooks/goals'
 import { useDropRequest, useGoalRequests, useInvite, useLeaveGoal } from '../../api/hooks/sharedGoals'
 import { keys } from '../../api/keys'
 import type { Goal } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
@@ -13,19 +15,27 @@ import { Sheet } from '../../components/Sheet'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import type { Tone } from '../../lib/tones'
 
+/** What each of the two gets; the server counts it the same way. */
+const withFriend = (points: number) => Math.ceil(points * 1.5)
+
 /** Who the goal is shared with; its owner can invite someone here. */
 export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
   const [inviting, setInviting] = useState(false)
   if (!goal.partner && goal.status !== 'active') return null
   return (
     <Card tone={tone} className="flex flex-col gap-4">
-      <h2 className="font-display text-section">Together</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-section">Together</h2>
+        {goal.points > 0 && (goal.bonus || !goal.partner) ? <BonusBadge /> : null}
+      </div>
       {goal.partner ? (
         <Partner goal={goal} name={goal.partner.display_name} avatar={goal.partner.avatar_url} />
       ) : (
         <>
           <p className="text-body font-medium">
-            Do it with a friend: you share the steps, and each of you gets half of the points.
+            {goal.points > 0
+              ? `Do it with a friend: you share the steps, and once you have both done it, each of you gets ${withFriend(goal.points)} points, not ${goal.points}.`
+              : 'Do it with a friend: you share the steps.'}
           </p>
           <Invited goalId={goal.id} />
           <Button variant="secondary" className="self-start" onClick={() => setInviting(true)}>
@@ -40,10 +50,16 @@ export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
 
 function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: string }) {
   const leave = useLeaveGoal(goal.id)
+  const alone = useFinishAlone(goal.id)
   const navigate = useNavigate()
   function onLeave() {
     if (!window.confirm(`Leave “${goal.title}”? ${name} goes on alone, and you get no points for it.`)) return
     leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true }) })
+  }
+  function onAlone() {
+    const points = goal.points > 0 ? ` You get ${goal.points} points, not ${goal.points_each}.` : ''
+    if (!window.confirm(`Stop waiting for ${name}?${points} ${name} goes on alone.`)) return
+    alone.mutate(undefined, { onSuccess: (g) => navigate(`/goals/${g.id}`, { replace: true }) })
   }
   return (
     <>
@@ -57,12 +73,24 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
           </span>
         </p>
       </div>
-      {!goal.owner && goal.status === 'active' ? (
+      {goal.status === 'active' && (goal.me_done || goal.partner_done) ? (
+        <p role="status" className="text-body font-medium">
+          {goal.me_done
+            ? `You have done it. Waiting for ${name} to finish${goal.points > 0 ? ': then you both get the points' : ''}.`
+            : `${name} has done it. Your turn: mark it as done with your own proof${goal.points > 0 ? ', and you both get the points' : ''}.`}
+        </p>
+      ) : null}
+      {goal.status === 'active' && goal.me_done ? (
+        <Button variant="secondary" className="self-start" onClick={onAlone} loading={alone.isPending}>
+          Finish without {name}
+        </Button>
+      ) : null}
+      {!goal.owner && goal.status === 'active' && !goal.me_done ? (
         <Button variant="secondary" className="self-start" onClick={onLeave} loading={leave.isPending}>
           Leave this goal
         </Button>
       ) : null}
-      <ErrorText error={leave.error} />
+      <ErrorText error={leave.error ?? alone.error} />
     </>
   )
 }

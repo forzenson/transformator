@@ -123,7 +123,10 @@ or just goes back when nothing changed. A tick on steps whose text is not being
 edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). Steps not being edited follow the server's (a refused tick, a partner's changes; a shared goal reloads every 15 s); when the partner changed steps being edited here, Save says so and a second Save keeps these. Mark as done (opens `CompleteGoalSheet`: proof text
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
-ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
+ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`). A shared goal the user has finished shows the same while it waits for the other
+person, with Finish without them (`useFinishAlone`) in `TogetherCard`; once the
+partner has finished, only steps can change. `BonusBadge` (×1.5) marks what gives
+more for doing it together.
 Delete (confirm). Who sees this goal (`VisibilityPicker`, owner only, scored goals): a tap saves at once,
 also on a done goal.
 

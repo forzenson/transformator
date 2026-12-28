@@ -5,6 +5,7 @@ import type { Goal } from '../api/types'
 import { cn } from '../lib/cn'
 import { dateParts, statusLabel } from '../lib/format'
 import { categoryTone, tones } from '../lib/tones'
+import { BonusBadge } from './BonusBadge'
 import { CategoryIcon } from './CategoryIcon'
 import { CategoryPill } from './CategoryPill'
 import { StatusBadge } from './StatusBadge'
@@ -27,11 +28,16 @@ function TitleLink({ to, className, children }: { to: string; className: string;
   )
 }
 
-function With({ name, className }: { name: string; className: string }) {
+/** Who the goal is done with, and whether the user waits for them. */
+function With({ goal, className }: { goal: Goal; className: string }) {
+  if (!goal.partner) return null
+  const waits = goal.status === 'active' && goal.me_done
   return (
     <p className={cn('flex items-center gap-2 font-semibold', className)}>
       <Users aria-hidden="true" size={16} className="shrink-0" />
-      <span className="w-0 flex-1 truncate">With {name}</span>
+      <span className="w-0 flex-1 truncate">
+        {waits ? 'Waiting for' : 'With'} {goal.partner.display_name}
+      </span>
     </p>
   )
 }
@@ -73,7 +79,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
       <TitleLink to={to} className="mt-3 mb-4 line-clamp-3 text-goal-sm">
         {goal.title}
       </TitleLink>
-      {goal.partner ? <With name={goal.partner.display_name} className="mb-3 text-label" /> : null}
+      <With goal={goal} className="mb-3 text-label" />
       <div className="mt-auto flex flex-col gap-3">
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
           {total > 0 ? (
@@ -84,13 +90,16 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
           {total > 0 && wide ? bar : null}
           {goal.status !== 'active' ? <span className="text-label font-bold">{statusLabel[goal.status]}</span> : null}
           {goal.points > 0 ? (
-            <span
-              className={cn(
-                'ml-auto rounded-full px-3 py-1.5 font-display text-badge whitespace-nowrap',
-                categoryTone(goal.category) === 'white' ? 'bg-lime' : 'border-[1.5px] border-current',
-              )}
-            >
-              {goal.points_each} pts
+            <span className="ml-auto flex items-center gap-1">
+              {goal.bonus ? <BonusBadge onDark={dark} /> : null}
+              <span
+                className={cn(
+                  'rounded-full px-3 py-1.5 font-display text-badge whitespace-nowrap',
+                  categoryTone(goal.category) === 'white' ? 'bg-lime' : 'border-[1.5px] border-current',
+                )}
+              >
+                {goal.points_each} pts
+              </span>
             </span>
           ) : null}
         </div>
@@ -129,7 +138,7 @@ export function GoalCardExpanded({ goal, to }: Props) {
             {goal.description}
           </p>
         ) : null}
-        {goal.partner ? <With name={goal.partner.display_name} className="mt-3 text-body" /> : null}
+        <With goal={goal} className="mt-3 text-body" />
         {goal.from_chat ? (
           <p className="mt-3 flex items-center gap-2 text-body font-semibold">
             <MessageCircle aria-hidden="true" size={16} />
@@ -147,7 +156,10 @@ function Tiles({ goal }: { goal: Goal }) {
   const points =
     goal.points > 0 ? (
       <Tile label="Points" className={tones.crimson.card}>
-        <p className="font-display text-figure">{goal.points_each}</p>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <p className="font-display text-figure">{goal.points_each}</p>
+          {goal.bonus ? <BonusBadge onDark /> : null}
+        </div>
       </Tile>
     ) : null
   const date = target ? (

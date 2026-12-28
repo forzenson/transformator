@@ -58,9 +58,10 @@ WHERE g.id = q.goal_id
   AND ((g.owner_id = sqlc.arg(user_id) AND q.user_id = sqlc.arg(person)) OR
        (g.owner_id = sqlc.arg(person) AND q.user_id = sqlc.arg(user_id)));
 
--- Goals two people are doing together go on as their owners' alone.
--- name: EndSharedGoals :exec
-UPDATE goals SET partner_id = NULL, updated_at = now()
+-- The goals in progress the two share, locked, always in the same order.
+-- name: LockSharedGoals :many
+SELECT * FROM goals
 WHERE status = 'active'
   AND ((owner_id = sqlc.arg(user_id) AND partner_id = sqlc.arg(person)::uuid) OR
-       (owner_id = sqlc.arg(person)::uuid AND partner_id = sqlc.arg(user_id)));
+       (owner_id = sqlc.arg(person)::uuid AND partner_id = sqlc.arg(user_id)))
+ORDER BY id FOR UPDATE;

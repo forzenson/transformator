@@ -3,17 +3,20 @@ import { useProofPhoto } from '../api/hooks/goals'
 import type { Proof } from '../api/types'
 import { BlobImage } from './BlobImage'
 
+type Props = { goalId: string; proof: Proof; title?: string; by?: string; tapToLoad?: boolean }
+
 /**
  * The proof of a finished goal: the participant's text and, when there is one,
  * the photo. With tapToLoad (Rating cards) the photo loads only on a tap, so a
  * long card does not download every photo on mobile data.
+ * `by` is whose it is, for a shared goal.
  */
-export function ProofView({ goalId, proof, tapToLoad = false }: { goalId: string; proof: Proof; tapToLoad?: boolean }) {
+export function ProofView({ goalId, proof, title = 'Proof', by, tapToLoad = false }: Props) {
   const [wanted, setWanted] = useState(!tapToLoad)
-  const photo = useProofPhoto(goalId, proof.has_photo && wanted)
+  const photo = useProofPhoto(goalId, by, proof.has_photo && wanted)
   return (
     <div className="flex flex-col gap-2 rounded-field bg-aqua p-4 text-onyx" data-testid="proof">
-      <p className="font-display text-badge">Proof</p>
+      <p className="font-display text-badge">{title}</p>
       <p className="text-body font-medium wrap-break-word whitespace-pre-wrap">{proof.text}</p>
       {proof.has_photo ? (
         !wanted ? (

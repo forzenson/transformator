@@ -90,7 +90,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 	}
 	for _, a := range as {
 		out = append(out, Achievement{
-			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Visibility: a.Visibility, Status: a.Status, CompletedAt: a.CompletedAt,
+			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Bonus: a.Bonus, Visibility: a.Visibility, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 			Partner:   toPerson(a.OtherID, a.OtherName, a.OtherAvatarUrl, a.OtherAvatarSetAt),
 			Join:      joinState(a, u.ID, relation == "friend"),

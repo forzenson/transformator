@@ -59,8 +59,13 @@ export type Goal = {
   target_date: string | null
   /** 0–100, set by the coach; earned in the Rating when the goal is done. */
   points: number
-  /** What each person gets: all points, or half (rounded up) of a shared goal's. */
+  /** What each person gets: the points, or 1.5 times as many for doing it together. */
   points_each: number
+  /** points_each has the bonus for doing it together (not on ones done before there was one). */
+  bonus: boolean
+  /** Who of the two has finished a shared goal; it is done once both have. */
+  me_done: boolean
+  partner_done: boolean
   /** false: someone else made this goal and the user is its partner. */
   owner: boolean
   /** The other person of a shared goal. */
@@ -74,8 +79,9 @@ export type Goal = {
   steps_done: boolean[]
   created_at: string
   updated_at: string
-  /** On GET /api/goals/{id} of a done goal. */
+  /** On GET /api/goals/{id}: the user's proof and the other person's. */
   proof?: Proof
+  partner_proof?: Proof
 }
 
 /** What everyone signed in may see of someone else. */
@@ -134,14 +140,16 @@ export type Achievement = {
   title: string
   category: string
   points: number
+  /** The points have the bonus for doing it together. */
+  bonus: boolean
   /** active: still in progress; done: reached. */
   status: 'active' | 'done'
   target_date: string | null
   completed_at: string | null
   reactions: Reactions
-  /** null for goals finished before proofs existed. */
+  /** This participant's; null until done, and for goals finished before proofs existed. */
   proof: Proof | null
-  /** Who it is shared with; the points are then this participant's half. */
+  /** Who it is shared with. */
   partner: Person | null
   /** Whether the viewer, a friend, may do it together with its owner ('' when not). */
   join: '' | 'open' | 'asked' | 'invited'

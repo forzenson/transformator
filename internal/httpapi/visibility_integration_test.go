@@ -22,6 +22,7 @@ func TestWhoSeesAGoal(t *testing.T) {
 	done := chatGoal(t, ann, "I want to swim")["id"].(string)
 	share(t, ann, bob, done)
 	submitProof(t, ann, done, "there and back", pngBytes, 200)
+	complete(t, bob, done)
 
 	for _, c := range []struct {
 		visibility  string

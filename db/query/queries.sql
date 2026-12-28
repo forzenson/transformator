@@ -152,7 +152,8 @@ WHERE g.id = sqlc.arg(id) AND (g.owner_id = sqlc.arg(user_id) OR g.partner_id = 
 -- the plan, not the goal: changing or ticking them keeps the points. New ticks
 -- must match the number of steps the goal ends up with. A partner changes the
 -- steps only. base_steps and base_done are the steps an edit started from: it
--- is refused when the other person changed them meanwhile.
+-- is refused when the other person changed them meanwhile. What the goal asks
+-- for stays once either of the two has finished it.
 -- name: UpdateGoal :execrows
 UPDATE goals SET
     points       = CASE WHEN
@@ -169,6 +170,9 @@ UPDATE goals SET
     updated_at   = now()
 WHERE id = sqlc.arg(id) AND status = 'active'
   AND (owner_id = sqlc.arg(user_id) OR partner_id = sqlc.arg(user_id) AND
+       sqlc.narg(title)::text IS NULL AND sqlc.narg(description)::text IS NULL AND
+       sqlc.narg(category)::text IS NULL AND NOT sqlc.arg(set_target_date)::bool)
+  AND (owner_done_at IS NULL AND partner_done_at IS NULL OR
        sqlc.narg(title)::text IS NULL AND sqlc.narg(description)::text IS NULL AND
        sqlc.narg(category)::text IS NULL AND NOT sqlc.arg(set_target_date)::bool)
   AND (sqlc.narg(steps_done)::boolean[] IS NULL OR
@@ -188,29 +192,39 @@ WHERE id = sqlc.arg(id) AND (owner_id = sqlc.arg(user_id) OR partner_id = sqlc.a
   AND steps[sqlc.arg(step)::int] = sqlc.arg(text)::text;
 
 -- Statuses move one way: active to done or to abandoned, and then stay.
--- Either person may finish a shared goal; only its owner may abandon it.
+-- The user has finished the goal. A shared one is done once both have.
 -- name: CompleteGoal :execrows
-UPDATE goals SET status = 'done', completed_at = now(), updated_at = now()
-WHERE id = sqlc.arg(id) AND (owner_id = sqlc.arg(user_id) OR partner_id = sqlc.arg(user_id)) AND status = 'active';
+UPDATE goals SET
+    owner_done_at   = CASE WHEN owner_id = sqlc.arg(user_id) THEN now() ELSE owner_done_at END,
+    partner_done_at = CASE WHEN partner_id = sqlc.arg(user_id) THEN now() ELSE partner_done_at END,
+    status          = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN 'done' ELSE status END,
+    completed_at    = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN now() END,
+    updated_at      = now()
+WHERE id = sqlc.arg(id) AND status = 'active'
+  AND ((owner_id = sqlc.arg(user_id) AND owner_done_at IS NULL) OR (partner_id = sqlc.arg(user_id) AND partner_done_at IS NULL));
 
+-- Only the owner may abandon a goal, and not one they have finished.
 -- name: AbandonGoal :execrows
 UPDATE goals SET status = 'abandoned', updated_at = now()
-WHERE id = $1 AND owner_id = $2 AND status = 'active';
+WHERE id = $1 AND owner_id = $2 AND status = 'active' AND owner_done_at IS NULL;
 
 -- name: InsertProof :exec
-INSERT INTO proofs (goal_id, text, photo, photo_type) VALUES ($1, $2, $3, $4);
+INSERT INTO proofs (goal_id, user_id, text, photo, photo_type)
+VALUES (sqlc.arg(goal_id), sqlc.arg(user_id)::uuid, sqlc.arg(text), sqlc.arg(photo), sqlc.arg(photo_type));
 
--- The proof of a goal, for the people who did it.
--- name: GetProof :one
-SELECT p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals g ON g.id = p.goal_id
+-- The proofs of a goal, for the people who do it. user_id is NULL on one from
+-- before each of the two gave their own.
+-- name: ListProofs :many
+SELECT p.user_id, p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals g ON g.id = p.goal_id
 WHERE p.goal_id = sqlc.arg(goal_id) AND (g.owner_id = sqlc.arg(user_id) OR g.partner_id = sqlc.arg(user_id));
 
--- A proof photo, for the people who did the goal or, when it shows in the
--- Rating, those who may see the goal.
+-- A proof photo, for the people who do the goal or, when it shows in the
+-- Rating, those who may see the goal. by: whose it is; the owner's without it.
 -- name: GetProofPhoto :one
 SELECT p.photo, p.photo_type FROM proofs p
 JOIN goals g ON g.id = p.goal_id
 WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
+  AND (p.user_id IS NULL OR p.user_id = coalesce(sqlc.narg(by)::uuid, g.owner_id))
   AND (g.owner_id = sqlc.arg(viewer) OR g.partner_id = sqlc.arg(viewer) OR
        (g.status = 'done' AND g.points > 0 AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(viewer))));
 
@@ -224,7 +238,7 @@ UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 
 -- Rating: every participant with a scored goal, by points earned on done goals.
 -- Goals added by hand (0 points) stay private and do not count; a shared goal
--- counts for both, with half of its points. hidden: the viewer and the
+-- counts for both, with the bonus for doing it together. hidden: the viewer and the
 -- participant do not see each other; they still hold their place.
 -- name: ListRating :many
 SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at,
@@ -240,7 +254,7 @@ ORDER BY points DESC, completed DESC, u.display_name, u.id;
 -- reaction, the person it is shared with and the viewer's request to share it.
 -- Only the goals the viewer may see.
 -- name: ListAchievements :many
-SELECT g.id, g.title, g.category, m.points, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility,
+SELECT g.id, g.title, g.category, m.points, m.bonus::bool AS bonus, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'up')::int   AS ups,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'poop')::int AS poops,
@@ -250,7 +264,7 @@ SELECT g.id, g.title, g.category, m.points, g.status, g.target_date, g.completed
        coalesce((SELECT q.kind FROM goal_requests q WHERE q.goal_id = g.id AND q.user_id = sqlc.arg(viewer)), '')::text AS request
 FROM goal_members m JOIN goals g ON g.id = m.goal_id
 LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = m.user_id THEN g.partner_id ELSE g.owner_id END
-LEFT JOIN proofs p ON p.goal_id = g.id
+LEFT JOIN proofs p ON p.goal_id = g.id AND g.status = 'done' AND (p.user_id IS NULL OR p.user_id = m.user_id)
 WHERE m.user_id = sqlc.arg(participant) AND m.status IN ('active', 'done') AND m.points > 0
   AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(viewer))
 ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC;
@@ -281,7 +295,7 @@ FROM reactions WHERE goal_id = sqlc.arg(goal_id);
 -- out, so the coach may still create a scored version of it.
 -- name: ListOpenGoals :many
 SELECT g.title, m.points, g.target_date FROM goal_members m JOIN goals g ON g.id = m.goal_id
-WHERE m.user_id = sqlc.arg(user_id) AND m.status = 'active' AND m.points > 0
+WHERE m.user_id = sqlc.arg(user_id) AND m.status = 'active' AND m.done_at IS NULL AND m.points > 0
 ORDER BY g.created_at DESC, g.id
 LIMIT 50;
 

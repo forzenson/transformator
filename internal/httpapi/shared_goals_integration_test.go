@@ -182,7 +182,7 @@ func TestAskingToJoinAGoal(t *testing.T) {
 	bob.do("POST", "/api/goals/"+third["id"].(string)+"/join", nil, 404)
 }
 
-func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
+func TestTwoPeopleShareStepsAndEachGetsTheBonus(t *testing.T) {
 	srv := newServer(t)
 	ann, bob, cat := signIn(t, srv.URL, "Ann "+rand.Text()), signIn(t, srv.URL, "Bob "+rand.Text()), signIn(t, srv.URL, "Cat "+rand.Text())
 	annID, bobID := idOf(t, ann), idOf(t, bob)
@@ -237,7 +237,7 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 		t.Fatalf("an edit from old ticks: %v", e)
 	}
 
-	// An odd number of points rounds up for both.
+	// Half a point rounds up.
 	setPoints(t, id, 25)
 	if e := bob.do("POST", path+"/abandon", nil, 403); errCode(e) != "owner_only" {
 		t.Fatalf("abandoned by the partner: %v", e)
@@ -246,21 +246,62 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 		t.Fatalf("deleted under the partner: %v", e)
 	}
 	bob.do("DELETE", path, nil, 409)
-	done := complete(t, bob, id)
-	if done["points_each"] != float64(13) || done["proof"] == nil {
-		t.Fatalf("done: %v", done)
+	// Bob is done: the goal waits for Ann, and nobody has points yet.
+	half := submitProof(t, bob, id, "Bob ran", pngBytes, 200)
+	if half["status"] != "active" || half["me_done"] != true || half["partner_done"] != false || half["points_each"] != float64(38) || half["bonus"] != true {
+		t.Fatalf("Bob is done: %v", half)
 	}
-	if p := ann.do("GET", path, nil, 200); p["status"] != "done" || !reflect.DeepEqual(p["proof"], done["proof"]) {
-		t.Fatalf("Ann's view when Bob finished it: %v", p)
+	if e := submitProof(t, bob, id, "again", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("Bob done twice: %v", e)
+	}
+	g = ann.do("GET", path, nil, 200)
+	if g["me_done"] != false || g["partner_done"] != true || g["proof"] != nil || g["partner_proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("Ann's view when Bob is done: %v", g)
+	}
+	for _, who := range []string{annID, bobID} {
+		a := achievement(t, cat, who, id)
+		if p := participant(t, cat, who); p["points"] != float64(0) || p["completed"] != float64(0) || a["status"] != "active" || a["proof"] != nil {
+			t.Fatalf("%s before both are done: %v %v", who, p, a)
+		}
+	}
+	if code, _ := photoBy(t, cat, id, bobID); code != 404 {
+		t.Fatalf("Bob's photo before the goal is done: %d", code)
+	}
+	// What he has finished stays as it was; the steps may still be ticked.
+	for _, body := range []map[string]any{{"title": "Easier"}, {"description": "x"}, {"category": "x"}, {"target_date": nil}} {
+		if e := ann.do("PATCH", path, body, 409); errCode(e) != "already_done" {
+			t.Fatalf("%v after Bob finished: %v", body, e)
+		}
+	}
+	ann.do("PATCH", path, map[string]any{"tick": map[string]any{"step": 1, "text": "Run", "done": false}}, 200)
+	if e := bob.do("POST", path+"/leave", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("Bob leaves what he finished: %v", e)
+	}
+	if e := ann.do("POST", path+"/finish-alone", nil, 409); errCode(e) != "not_done" {
+		t.Fatalf("Ann ends it without a proof: %v", e)
+	}
+	cat.do("POST", path+"/finish-alone", nil, 404)
+
+	if done := submitProof(t, ann, id, "Ann ran", nil, 200); done["status"] != "done" || done["points_each"] != float64(38) || done["completed_at"] == nil ||
+		done["proof"].(map[string]any)["text"] != "Ann ran" || done["partner_proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("both are done: %v", done)
 	}
 	for _, who := range []string{annID, bobID} {
 		p := participant(t, cat, who)
 		a := achievement(t, cat, who, id)
-		if p["points"] != float64(13) || p["completed"] != float64(1) || a["points"] != float64(13) || a["partner"] == nil {
+		text := map[string]string{annID: "Ann ran", bobID: "Bob ran"}[who]
+		if p["points"] != float64(38) || p["completed"] != float64(1) || a["points"] != float64(38) || a["bonus"] != true || a["partner"] == nil ||
+			a["proof"].(map[string]any)["text"] != text {
 			t.Fatalf("%s in the Rating: %v %v", who, p, a)
 		}
 	}
+	for by, want := range map[string]int{annID: 404, bobID: 200, "x": 400} {
+		if code, _ := photoBy(t, cat, id, by); code != want {
+			t.Fatalf("photo by %s: %d", by, code)
+		}
+	}
 	// Neither deletes the other's result, and nobody leaves a finished goal.
+	bob.do("POST", path+"/finish-alone", nil, 409)
 	ann.do("DELETE", path, nil, 409)
 	bob.do("POST", path+"/leave", nil, 409)
 
@@ -274,7 +315,7 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 		t.Fatal("Bob does not see his own goal on Ann's card")
 	}
 	cat.do("PUT", "/api/achievements/"+id+"/reaction", map[string]string{"kind": "up"}, 404)
-	if p := participant(t, cat, annID); p["points"] != float64(13) {
+	if p := participant(t, cat, annID); p["points"] != float64(38) {
 		t.Fatalf("Ann's points: %v", p)
 	}
 }
@@ -328,6 +369,7 @@ func TestAPartnersViewReachesPhotosCategoriesAndTheCoach(t *testing.T) {
 		t.Fatalf("Bob's categories: %v", got)
 	}
 	submitProof(t, ann, id, "42 km", pngBytes, 200)
+	complete(t, bob, id)
 	photos := func() (out [3]int) {
 		for i, c := range []client{ann, bob, cat} {
 			out[i], _ = photoOf(t, c, id)
@@ -416,5 +458,124 @@ func setPoints(t *testing.T, goalID string, points int) {
 	defer pool.Close()
 	if _, err := pool.Exec(context.Background(), "UPDATE goals SET points = $2 WHERE id = $1", goalID, points); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// When one has finished and the other has not, the first may stop waiting: plain
+// points for them, and the other goes on alone.
+func TestFinishingASharedGoalAlone(t *testing.T) {
+	srv := newServer(t)
+	ann, bob, cat := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob"), signIn(t, srv.URL, "Cat")
+	annID, bobID := idOf(t, ann), idOf(t, bob)
+	befriend(t, bob, cat)
+	bob.do("PATCH", "/api/me", map[string]string{"goal_visibility": "friends"}, 200)
+	shared := func(points int) string {
+		id := chatGoal(t, ann, "I want to run "+rand.Text())["id"].(string)
+		setPoints(t, id, points)
+		share(t, ann, bob, id)
+		return id
+	}
+	mine := func(c client, title any) map[string]any {
+		t.Helper()
+		var found map[string]any
+		for _, g := range c.do("GET", "/api/goals", nil, 200)["goals"].([]any) {
+			if g := g.(map[string]any); g["title"] == title {
+				if found != nil {
+					t.Fatalf("two goals %v", title)
+				}
+				found = g
+			}
+		}
+		return found
+	}
+	points := func(who string, want int) {
+		t.Helper()
+		if p := participant(t, cat, who); p["points"] != float64(want) {
+			t.Fatalf("points: %v, want %d", p, want)
+		}
+	}
+
+	// The owner stops waiting; Bob goes on with a goal of his own.
+	id := shared(10)
+	submitProof(t, ann, id, "Ann ran", pngBytes, 200)
+	g := ann.do("POST", "/api/goals/"+id+"/finish-alone", nil, 200)
+	if g["id"] != id || g["status"] != "done" || g["partner"] != nil || g["points_each"] != float64(10) || g["proof"] == nil || g["completed_at"] == nil {
+		t.Fatalf("Ann finished alone: %v", g)
+	}
+	points(annID, 10)
+	his := mine(bob, g["title"])
+	if his["id"] == id || his["owner"] != true || his["status"] != "active" || his["points_each"] != float64(10) || his["visibility"] != "friends" ||
+		!reflect.DeepEqual(his["steps"], g["steps"]) {
+		t.Fatalf("Bob goes on: %v", his)
+	}
+	bob.do("GET", "/api/goals/"+id, nil, 404)
+	complete(t, bob, his["id"].(string))
+	points(bobID, 10)
+
+	// The partner stops waiting; Ann goes on.
+	id = shared(20)
+	submitProof(t, bob, id, "Bob ran", pngBytes, 200)
+	g = bob.do("POST", "/api/goals/"+id+"/finish-alone", nil, 200)
+	if g["id"] == id || g["status"] != "done" || g["owner"] != true || g["points_each"] != float64(20) || g["proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("Bob finished alone: %v", g)
+	}
+	if code, _ := photoOf(t, bob, g["id"].(string)); code != 200 {
+		t.Fatalf("his photo went with it: %d", code)
+	}
+	if a := ann.do("GET", "/api/goals/"+id, nil, 200); a["status"] != "active" || a["partner"] != nil || a["partner_proof"] != nil || a["points_each"] != float64(20) {
+		t.Fatalf("Ann goes on: %v", a)
+	}
+	points(bobID, 30)
+
+	// The owner gives it up after the partner finished: he keeps his points.
+	id = shared(30)
+	complete(t, bob, id)
+	if a := ann.do("POST", "/api/goals/"+id+"/abandon", nil, 200); a["status"] != "abandoned" || a["partner"] != nil {
+		t.Fatalf("Ann gave it up: %v", a)
+	}
+	points(bobID, 60)
+	// But nobody gives up what they have finished.
+	id = shared(40)
+	complete(t, ann, id)
+	if e := ann.do("POST", "/api/goals/"+id+"/abandon", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("abandoned after the proof: %v", e)
+	}
+	// The partner leaves: done for Ann, nothing for him.
+	bob.do("POST", "/api/goals/"+id+"/leave", nil, 204)
+	if a := ann.do("GET", "/api/goals/"+id, nil, 200); a["status"] != "done" || a["points_each"] != float64(40) {
+		t.Fatalf("Bob left: %v", a)
+	}
+	points(annID, 50)
+	points(bobID, 60)
+
+	// Blocking parts them in the same way.
+	id = shared(50)
+	complete(t, bob, id)
+	other := shared(60)
+	ann.do("PUT", "/api/blocks/"+bobID, nil, 204)
+	points(bobID, 110)
+	for _, x := range []string{id, other} {
+		if a := ann.do("GET", "/api/goals/"+x, nil, 200); a["status"] != "active" || a["partner"] != nil {
+			t.Fatalf("Ann after blocking: %v", a)
+		}
+	}
+	bob.do("GET", "/api/goals/"+other, nil, 404)
+}
+
+// Both finishing in the same moment leave a done goal with both proofs.
+func TestBothFinishAtOnce(t *testing.T) {
+	srv := newServer(t)
+	ann, bob := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob")
+	for range 5 {
+		id := chatGoal(t, ann, "I want to run "+rand.Text())["id"].(string)
+		share(t, ann, bob, id)
+		var wg sync.WaitGroup
+		for _, c := range []client{ann, bob} {
+			wg.Go(func() { complete(t, c, id) })
+		}
+		wg.Wait()
+		if g := ann.do("GET", "/api/goals/"+id, nil, 200); g["status"] != "done" || g["proof"] == nil || g["partner_proof"] == nil {
+			t.Fatalf("both finished: %v", g)
+		}
 	}
 }
