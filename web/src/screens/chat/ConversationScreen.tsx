@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/Sta
 import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones } from '../../lib/tones'
 import { visibilityOf } from '../../lib/visibility'
 
@@ -42,8 +43,19 @@ export function ConversationScreen() {
   const bottom = useRef<HTMLDivElement>(null)
 
   const count = messages.data?.length ?? 0
+  // The chat as it opened. What comes later moves in, except the user's own
+  // messages: those did when they were sent.
+  const [opened, setOpened] = useState<Set<string> | null>(null)
+  if (!opened && messages.data) setOpened(new Set(messages.data.map((m) => m.id)))
+  const arrived = (m: Message) => !!opened && !opened.has(m.id) && m.role === 'assistant'
+
+  const scrolledOnce = useRef(false)
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: 'end' })
+    bottom.current?.scrollIntoView?.({
+      block: 'end',
+      behavior: scrolledOnce.current && !lessMotion() ? 'smooth' : 'auto',
+    })
+    if (count > 0) scrolledOnce.current = true
   }, [count, send.isPending, send.isError])
 
   const busy = send.isPending || send.isError
@@ -104,14 +116,17 @@ export function ConversationScreen() {
           <ol className="flex flex-col gap-pack">
             {messages.data.map((m) => (
               <li key={m.id} className="flex flex-col gap-2">
-                <Bubble message={m} />
+                <Bubble message={m} rises={arrived(m)} />
                 {createdGoals[m.id]?.map((g) => (
-                  <CreatedGoalCard key={g.id} goal={g} />
+                  <CreatedGoalCard key={g.id} goal={g} rises={arrived(m)} />
                 ))}
               </li>
             ))}
             {offerAnswers ? (
-              <li className="flex flex-col gap-3 py-1" aria-label="Quick answers">
+              <li
+                className={cn('flex flex-col gap-3 py-1', arrived(last) && 'animate-rise [animation-delay:80ms]')}
+                aria-label="Quick answers"
+              >
                 {visibility ? (
                   <VisibilityPicker label="Who sees this goal" value={visibility} onChange={setVisibility} />
                 ) : null}
@@ -124,7 +139,7 @@ export function ConversationScreen() {
               </li>
             ) : null}
             {send.isPending || send.isError ? (
-              <li className="flex flex-col gap-2">
+              <li className="flex animate-rise flex-col gap-2">
                 <Bubble message={{ role: 'user', content: send.variables?.content ?? '' }} failed={send.isError} />
                 {send.isPending ? (
                   <span className="flex items-center gap-2 px-1 py-2 text-body font-semibold" role="status">
@@ -200,12 +215,19 @@ const Markdown = lazy(() => import('../../components/Markdown').then((m) => ({ d
 const YES = 'Yes, create goal'
 const NO = 'No, I want to change something'
 
-function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'>; failed?: boolean }) {
+type BubbleProps = {
+  message: Pick<Message, 'role' | 'content'>
+  failed?: boolean
+  /** It has just arrived. */ rises?: boolean
+}
+
+function Bubble({ message, failed, rises }: BubbleProps) {
   const mine = message.role === 'user'
   return (
     <div
       className={cn(
         'max-w-[88%] rounded-field px-4 py-3 text-body font-medium wrap-break-word',
+        rises && 'animate-rise',
         mine
           ? cn('self-end rounded-br-md bg-onyx whitespace-pre-wrap text-white', failed && 'opacity-72')
           : 'self-start rounded-bl-md bg-white',
@@ -222,12 +244,15 @@ function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'
   )
 }
 
-function CreatedGoalCard({ goal }: { goal: Goal }) {
+function CreatedGoalCard({ goal, rises }: { goal: Goal; rises: boolean }) {
   // On the aqua canvas an aqua card would vanish.
   const category = categoryTone(goal.category)
   const { card, dark } = tones[category === 'aqua' ? 'lime' : category]
   return (
-    <div className={cn('flex flex-col gap-3 rounded-card p-5', card)} data-testid="created-goal">
+    <div
+      className={cn('flex flex-col gap-3 rounded-card p-5', card, rises && 'animate-rise [animation-delay:80ms]')}
+      data-testid="created-goal"
+    >
       <span className="text-body font-semibold">
         Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
       </span>

@@ -3,6 +3,7 @@ import { Card } from '../../components/Card'
 import { GoalSteps } from '../../components/GoalSteps'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
+import { lessMotion } from '../../lib/motion'
 import { RANKS } from '../../lib/rank'
 
 const steps = [
@@ -21,7 +22,7 @@ const steps = [
  */
 export function HowItWorksScreen() {
   const next = (useLocation().state as { next?: string } | null)?.next
-  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const still = lessMotion()
   return (
     <Screen tone="teal">
       <ScreenHeader

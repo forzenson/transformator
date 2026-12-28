@@ -9,6 +9,7 @@ import { keys } from '../../api/keys'
 import type { Goal, UpdateGoalInput } from '../../api/types'
 import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
+import { Celebration } from '../../components/Celebration'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
 import { Card } from '../../components/Card'
@@ -24,6 +25,7 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { cn } from '../../lib/cn'
 import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
+import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones, type Tone } from '../../lib/tones'
 import { TogetherCard } from './TogetherCard'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
@@ -61,6 +63,17 @@ const blockTone = (goal: Goal): Tone => (categoryTone(goal.category) === 'white'
 function GoalEditor({ goal }: { goal: Goal }) {
   const remove = useDeleteGoal(goal.id)
   const navigate = useNavigate()
+  // The goal became done while it was open here.
+  const [was, setWas] = useState(goal.status)
+  const [celebrates, setCelebrates] = useState(false)
+  if (was !== goal.status) {
+    setWas(goal.status)
+    setCelebrates(goal.status === 'done')
+  }
+  const points = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (celebrates) points.current?.scrollIntoView?.({ block: 'center', behavior: lessMotion() ? 'auto' : 'smooth' })
+  }, [celebrates])
 
   function onDelete() {
     if (!window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return
@@ -73,27 +86,30 @@ function GoalEditor({ goal }: { goal: Goal }) {
         <CategoryPill category={goal.category} dark={tones[categoryTone(goal.category)].dark} />
         <StatusBadge status={goal.status} />
       </div>
-      <Card tone="onyx" className="flex items-center gap-4">
-        {goal.points > 0 ? (
-          <div className="flex flex-col items-start gap-2">
-            <p className="font-display text-figure">{goal.points_each}</p>
-            {goal.bonus ? <BonusBadge onDark /> : null}
-          </div>
-        ) : null}
-        <p className="text-body font-medium">
-          {goal.status === 'abandoned'
-            ? 'Abandoned: no points. A finished goal can no longer change.'
-            : goal.points > 0
-              ? goal.status === 'done'
-                ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
-                : goal.partner
-                  ? `Worth ${goal.points_each} points to each of you, not ${goal.points}, once you have both done it.`
-                  : `Worth ${goal.points_each} points once it is done.`
-              : goal.status === 'done'
-                ? 'Done. Added by hand, so it earns no points.'
-                : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
-        </p>
-      </Card>
+      {celebrates ? <Celebration /> : null}
+      <div ref={points}>
+        <Card tone="onyx" className="flex items-center gap-4">
+          {goal.points > 0 ? (
+            <div className="flex flex-col items-start gap-2">
+              <p className="font-display text-figure">{goal.points_each}</p>
+              {goal.bonus ? <BonusBadge onDark /> : null}
+            </div>
+          ) : null}
+          <p className="text-body font-medium">
+            {goal.status === 'abandoned'
+              ? 'Abandoned: no points. A finished goal can no longer change.'
+              : goal.points > 0
+                ? goal.status === 'done'
+                  ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
+                  : goal.partner
+                    ? `Worth ${goal.points_each} points to each of you, not ${goal.points}, once you have both done it.`
+                    : `Worth ${goal.points_each} points once it is done.`
+                : goal.status === 'done'
+                  ? 'Done. Added by hand, so it earns no points.'
+                  : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
+          </p>
+        </Card>
+      </div>
       <TogetherCard goal={goal} tone={blockTone(goal)} />
       {/* Finished by the user, a shared goal is theirs to change no more. */}
       {goal.status === 'active' && !goal.me_done ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}

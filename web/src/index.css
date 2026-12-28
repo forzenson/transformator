@@ -63,9 +63,30 @@
 
   --animate-sheet-up: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade-in: fade-in 180ms ease-out;
+  /* What has just arrived, such as a message. */
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-burst: burst 900ms cubic-bezier(0.1, 0.7, 0.3, 1) both;
   @keyframes sheet-up {
     from {
       transform: translateY(100%);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes burst {
+    from {
+      transform: scale(0.3);
+    }
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate(var(--x), calc(var(--y) + 40px)) rotate(var(--turn));
     }
   }
   @keyframes fade-in {
@@ -73,7 +94,6 @@
       opacity: 0;
     }
   }
-
 }
 
 html,

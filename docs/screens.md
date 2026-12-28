@@ -23,7 +23,10 @@ user to `/sign-in?from=<where they were>`.
 
 Canvas colours: Coach aqua, My Goals onyx, a goal its category's colour, Rating
 green yellow, Profile and How it works teal. A tapped goal card grows into its
-screen (view transitions, off with reduced motion).
+screen (view transitions, off with reduced motion). What arrives moves in with
+`animate-rise` (chat messages, created goals), a `Sheet` slides in and away, and a goal
+that becomes done while open gets a `Celebration`. Keep motion to 150–250 ms and
+check `lessMotion()` where CSS cannot.
 
 Screenshots from a real run are in [screenshots/](screenshots/).
 

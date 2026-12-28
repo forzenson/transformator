@@ -176,6 +176,30 @@ it('offers Yes / No under the latest proposal only, and sends the answer', async
   expect(screen.queryByRole('listitem', { name: 'Quick answers' })).not.toBeInTheDocument()
 })
 
+it('moves in what has just arrived, not what was there', async () => {
+  mockFetch({
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': {
+      body: { messages: [msg('m1', 'user', 'Hi'), msg('m2', 'assistant', 'Hello')] },
+    },
+    'POST /api/conversations/c1/messages': {
+      body: {
+        messages: [msg('m3', 'user', 'I ran'), msg('m4', 'assistant', 'Well done.')],
+        created_goals: [goal({ id: 'g9', title: 'Run more' })],
+      },
+    },
+  })
+  renderApp('/chat/c1', { token: 't' })
+  const moves = (el: HTMLElement) => !!el.closest('.animate-rise')
+  expect(moves(await screen.findByText('Hello'))).toBe(false)
+  await userEvent.type(screen.getByLabelText('Message'), 'I ran{Enter}')
+  expect(moves(await screen.findByText('Well done.'))).toBe(true)
+  expect(moves(screen.getByTestId('created-goal'))).toBe(true)
+  expect(moves(screen.getByText('Hello'))).toBe(false)
+  // It moved in when it was sent.
+  expect(moves(screen.getByText('I ran'))).toBe(false)
+})
+
 it('creates the goal for those chosen under the proposal, typed answers and retries included', async () => {
   const sent: unknown[] = []
   let down = true

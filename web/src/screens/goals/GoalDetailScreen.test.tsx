@@ -38,6 +38,7 @@ it('marks a goal done only with a proof, then shows it read only', async () => {
   await userEvent.click(submit)
 
   expect(await screen.findByTestId('proof')).toHaveTextContent('Ran 10.2 km')
+  expect(screen.getByTestId('celebration')).toBeInTheDocument()
   expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Abandon' })).not.toBeInTheDocument()
   const sent = fetch.mock.calls.find(([url]) => String(url).endsWith('/complete'))?.[1]?.body as FormData
@@ -333,6 +334,7 @@ it('waits for a friend once finished, and can stop waiting', async () => {
   await userEvent.type(screen.getByLabelText(/How did you do it/), 'Ran it')
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as done' }))
   expect(await screen.findByText(/Waiting for .* to finish/)).toBeInTheDocument()
+  expect(screen.queryByTestId('celebration')).not.toBeInTheDocument()
   expect(screen.getByTestId('proof')).toHaveTextContent('Ran it')
   // Nothing left to change, give up or leave.
   expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
@@ -372,6 +374,8 @@ it('changes who sees a done goal at once', async () => {
   })
   renderApp('/goals/g1', { token: 't' })
   const who = await screen.findByRole('group', { name: 'Who sees this goal' })
+  // Done before it was opened: nothing to celebrate now.
+  expect(screen.queryByTestId('celebration')).not.toBeInTheDocument()
   expect(within(who).getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(within(who).getByRole('button', { name: 'Friends' }))
   await waitFor(() => expect(g.visibility).toBe('friends'))
