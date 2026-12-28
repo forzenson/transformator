@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { isApiError, request, requestBlob } from '../client'
 import { keys } from '../keys'
-import type { Goal, UpdateGoalInput } from '../types'
+import type { Goal, UpdateGoalInput, Visibility } from '../types'
 
 export function useGoals() {
   return useQuery({
@@ -29,7 +29,7 @@ export function useGoal(id: string) {
 
 // A goal change can add a category, when it is done moves the Rating, and ends
 // or renames what its open requests are about.
-function refreshLists(qc: QueryClient) {
+export function refreshLists(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.goals, exact: true })
   void qc.invalidateQueries({ queryKey: keys.categories })
   void qc.invalidateQueries({ queryKey: keys.rating })
@@ -37,12 +37,17 @@ function refreshLists(qc: QueryClient) {
 }
 
 // 409: the goal was finished elsewhere (another device); show it as it is.
+// 404: it may go on under a new id (see GoalDetailScreen).
 function reloadIfFinished(qc: QueryClient, id: string, e: unknown) {
-  if (isApiError(e, 409)) {
+  if (isApiError(e, 409) || isApiError(e, 404)) {
     void qc.invalidateQueries({ queryKey: keys.goal(id), exact: true })
     refreshLists(qc)
   }
 }
+
+/** Why a change was refused, in words; not found, on a goal still open here, means the two have parted. */
+export const refusal = (e: unknown) =>
+  isApiError(e, 404) ? new Error('This goal has just changed. What you typed is kept: try again.') : e
 
 /** `queue`: changes with the same name run one after another, in order. */
 export function useUpdateGoal(id: string, queue?: string) {
@@ -73,7 +78,7 @@ export function useDeleteGoal(id: string) {
   })
 }
 
-/** Marks an active goal done with its proof: text, and maybe a photo. */
+/** Finishes an active goal with a proof: text, and maybe a photo. A shared one waits for the other person. */
 export function useCompleteGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -83,11 +88,42 @@ export function useCompleteGoal(id: string) {
       if (photo) form.set('photo', photo, 'proof.jpg')
       return request<Goal>(`/api/goals/${id}/complete`, { method: 'POST', form })
     },
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      // A reload that began before would bring it back as it was.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
     onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** Stops waiting for the other person of a goal the user has finished; answers with the user's own goal. */
+export function useFinishAlone(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => request<Goal>(`/api/goals/${id}/finish-alone`, { method: 'POST' }),
+    onSuccess: async (g) => {
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
+      qc.setQueryData(keys.goal(g.id), g)
+      refreshLists(qc)
+    },
+    onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** Changes who sees the goal, shown at once; the last choice wins. */
+export function useSetVisibility(id: string) {
+  const qc = useQueryClient()
+  const key = { queryKey: keys.goal(id), exact: true }
+  return useMutation({
+    scope: { id: `visibility-${id}` },
+    mutationFn: (visibility: Visibility) =>
+      request<Goal>(`/api/goals/${id}/visibility`, { method: 'PUT', body: { visibility } }),
+    onSettled: () => {
+      refreshLists(qc)
+      return qc.invalidateQueries(key)
+    },
   })
 }
 
@@ -96,7 +132,9 @@ export function useAbandonGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => request<Goal>(`/api/goals/${id}/abandon`, { method: 'POST' }),
-    onSuccess: (g) => {
+    onSuccess: async (g) => {
+      // A reload that began before would bring it back as it was.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)
     },
@@ -104,11 +142,11 @@ export function useAbandonGoal(id: string) {
   })
 }
 
-/** A proof photo (it needs the token, so <img> cannot load it itself). */
-export function useProofPhoto(goalId: string, enabled: boolean) {
+/** A proof photo, `by` one of the two people of a shared goal (it needs the token, so <img> cannot load it itself). */
+export function useProofPhoto(goalId: string, by: string | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: [...keys.goal(goalId), 'proof-photo'],
-    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo`, signal),
+    queryKey: [...keys.goal(goalId), 'proof-photo', by],
+    queryFn: ({ signal }) => requestBlob(`/api/goals/${goalId}/proof/photo${by ? `?by=${by}` : ''}`, signal),
     enabled,
     staleTime: Infinity,
     gcTime: 10 * 60_000,

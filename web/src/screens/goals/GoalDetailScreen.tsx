@@ -1,12 +1,23 @@
 import { Check, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { isApiError, request } from '../../api/client'
-import { useAbandonGoal, useDeleteGoal, useGoal, useUpdateGoal } from '../../api/hooks/goals'
+import { useMe } from '../../api/hooks/auth'
+import {
+  useAbandonGoal,
+  useDeleteGoal,
+  refreshLists,
+  refusal,
+  useGoal,
+  useSetVisibility,
+  useUpdateGoal,
+} from '../../api/hooks/goals'
 import { keys } from '../../api/keys'
 import type { Goal, UpdateGoalInput } from '../../api/types'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
+import { Celebration } from '../../components/Celebration'
 import { CategoryInput } from '../../components/CategoryInput'
 import { Input, TextArea } from '../../components/Input'
 import { Card } from '../../components/Card'
@@ -17,10 +28,12 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { GoalSteps, StepsProgress } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
+import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { StatusBadge } from '../../components/StatusBadge'
 import { cn } from '../../lib/cn'
 import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
+import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones, type Tone } from '../../lib/tones'
 import { TogetherCard } from './TogetherCard'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
@@ -29,6 +42,19 @@ export function GoalDetailScreen() {
   const { goalId = '' } = useParams()
   const goal = useGoal(goalId)
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  // When two people part, the partner's goal goes on under a new id: the old
+  // one answers with it. The screen moves there and keeps what is typed.
+  const from = (useLocation().state as { from?: string } | null)?.from ?? goalId
+  const moved = goal.data && goal.data.id !== goalId ? goal.data : null
+  const gone = isApiError(goal.error, 404)
+  useEffect(() => {
+    if (moved) {
+      qc.setQueryData(keys.goal(moved.id), moved)
+      void navigate(`/goals/${moved.id}`, { replace: true, state: { from } })
+    }
+    if (moved || gone) refreshLists(qc)
+  }, [moved, gone, from, qc, navigate])
   // The list knows the colour before the goal itself has loaded.
   const known = goal.data ?? qc.getQueryData<Goal[]>(keys.goals)?.find((g) => g.id === goalId)
   const tone: Tone = known ? categoryTone(known.category) : 'onyx'
@@ -38,15 +64,21 @@ export function GoalDetailScreen() {
       <ScreenHeader title={known?.title ?? 'Goal'} back="/goals" written />
       {goal.isPending ? (
         <Loading />
-      ) : isApiError(goal.error, 404) ? (
-        <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+      ) : gone ? (
+        goal.data?.partner ? (
+          <EmptyState title="No longer shared">
+            You and {goal.data.partner.display_name} no longer do this goal together.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+        )
       ) : !goal.data ? (
         <ErrorState error={goal.error} onRetry={() => goal.refetch()} />
       ) : (
         // A failed reload keeps the goal: something may be half typed here.
         // Keyed by id: ticking a step saves at once and must not reset what
         // is being typed elsewhere on the screen.
-        <GoalEditor key={goal.data.id} goal={goal.data} />
+        <GoalEditor key={from} goal={goal.data} />
       )}
     </Screen>
   )
@@ -58,6 +90,17 @@ const blockTone = (goal: Goal): Tone => (categoryTone(goal.category) === 'white'
 function GoalEditor({ goal }: { goal: Goal }) {
   const remove = useDeleteGoal(goal.id)
   const navigate = useNavigate()
+  // The goal became done while it was open here.
+  const [was, setWas] = useState(goal.status)
+  const [celebrates, setCelebrates] = useState(false)
+  if (was !== goal.status) {
+    setWas(goal.status)
+    setCelebrates(goal.status === 'done')
+  }
+  const points = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (celebrates) points.current?.scrollIntoView?.({ block: 'center', behavior: lessMotion() ? 'auto' : 'smooth' })
+  }, [celebrates])
 
   function onDelete() {
     if (!window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return
@@ -70,22 +113,35 @@ function GoalEditor({ goal }: { goal: Goal }) {
         <CategoryPill category={goal.category} dark={tones[categoryTone(goal.category)].dark} />
         <StatusBadge status={goal.status} />
       </div>
-      <Card tone="onyx" className="flex items-center gap-4">
-        {goal.points > 0 ? <p className="font-display text-figure">{goal.points_each}</p> : null}
-        <p className="text-body font-medium">
-          {goal.status === 'abandoned'
-            ? 'Abandoned: no points. A finished goal can no longer change.'
-            : goal.points > 0
-              ? goal.status === 'done'
-                ? `Done: ${goal.points_each} points earned. It shows on your Rating card.`
-                : `Worth ${goal.points_each} points ${goal.partner ? 'to each of you ' : ''}once it is done. It shows on your Rating card now, as in progress.`
-              : goal.status === 'done'
-                ? 'Done. Added by hand, so it earns no points.'
-                : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
-        </p>
-      </Card>
+      {celebrates ? <Celebration /> : null}
+      <div ref={points}>
+        <Card tone="onyx" className="flex items-center gap-4">
+          {goal.points > 0 ? (
+            <div className="flex flex-col items-start gap-2">
+              <p className="font-display text-figure">{goal.points_each}</p>
+              {goal.bonus ? <BonusBadge onDark /> : null}
+            </div>
+          ) : null}
+          <p className="text-body font-medium">
+            {goal.status === 'abandoned'
+              ? 'Abandoned: no points. A finished goal can no longer change.'
+              : goal.points > 0
+                ? goal.status === 'done'
+                  ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
+                  : goal.partner
+                    ? `Worth ${goal.points_each} points to each of you, not ${goal.points}, once you have both done it.`
+                    : `Worth ${goal.points_each} points once it is done.`
+                : goal.status === 'done'
+                  ? 'Done. Added by hand, so it earns no points.'
+                  : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
+          </p>
+        </Card>
+      </div>
       <TogetherCard goal={goal} tone={blockTone(goal)} />
-      {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
+      {/* Finished by the user, a shared goal is theirs to change no more. */}
+      {goal.status === 'active' && !goal.me_done ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
+      {/* Others only ever see goals with points, and not abandoned ones. */}
+      {goal.owner && goal.points > 0 && goal.status !== 'abandoned' ? <WhoSees goal={goal} /> : null}
 
       {/* A goal of two is not one person's to delete, unless abandoned. */}
       {goal.owner && (!goal.partner || goal.status === 'abandoned') ? (
@@ -97,6 +153,22 @@ function GoalEditor({ goal }: { goal: Goal }) {
         </Card>
       ) : null}
     </div>
+  )
+}
+
+/** Who sees the goal; a tap saves at once. */
+function WhoSees({ goal }: { goal: Goal }) {
+  const set = useSetVisibility(goal.id)
+  return (
+    <Card tone={blockTone(goal)} className="flex flex-col gap-2">
+      <VisibilityPicker
+        label="Who sees this goal"
+        partner={goal.partner?.display_name}
+        value={set.isPending ? set.variables : goal.visibility}
+        onChange={(v) => set.mutate(v)}
+      />
+      <ErrorText error={set.error} />
+    </Card>
   )
 }
 
@@ -115,7 +187,7 @@ function Facts({ goal }: { goal: Goal }) {
   )
 }
 
-/** A done or abandoned goal: read only. */
+/** A goal done, abandoned or waiting for the other person: read only. */
 function FinishedGoal({ goal }: { goal: Goal }) {
   const tone = blockTone(goal)
   return (
@@ -128,7 +200,28 @@ function FinishedGoal({ goal }: { goal: Goal }) {
           <GoalSteps steps={goal.steps} done={goal.steps_done} />
         </Card>
       ) : null}
-      {goal.proof ? <ProofView goalId={goal.id} proof={goal.proof} /> : null}
+      <Proofs goal={goal} />
+    </>
+  )
+}
+
+/** What each of the two showed; one proof when the goal is the user's alone or from before each gave their own. */
+function Proofs({ goal }: { goal: Goal }) {
+  const me = useMe().data?.id
+  const other = goal.partner_proof && goal.partner
+  return (
+    <>
+      {goal.proof && (me || !goal.partner) ? (
+        <ProofView
+          goalId={goal.id}
+          proof={goal.proof}
+          by={goal.partner ? me : undefined}
+          title={goal.partner && other ? 'Your proof' : 'Proof'}
+        />
+      ) : null}
+      {goal.partner_proof && other ? (
+        <ProofView goalId={goal.id} proof={goal.partner_proof} by={other.id} title={`${other.display_name}’s proof`} />
+      ) : null}
     </>
   )
 }
@@ -164,6 +257,8 @@ const mergeTicks = (steps: Step[], base: Goal, fresh: Goal): Step[] =>
 
 function ActiveGoal({ goal }: { goal: Goal }) {
   const update = useUpdateGoal(goal.id)
+  // What a goal asks for stays once the partner has finished it.
+  const ownDetails = goal.owner && !goal.partner_done
   // Ticks are saved in the order they were made.
   const tick = useUpdateGoal(goal.id, 'ticks')
   const qc = useQueryClient()
@@ -200,7 +295,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
 
   const changesAsk =
     title.trim() !== goal.title || description !== savedDescription || targetDate !== (goal.target_date ?? '')
-  const dirty = (goal.owner && (changesAsk || category.trim() !== goal.category)) || stepsDirty
+  const dirty = (ownDetails && (changesAsk || category.trim() !== goal.category)) || stepsDirty
 
   function setStep(i: number, patch: Partial<Step>) {
     setSteps((old) => old.map((st, j) => (j === i ? { ...st, ...patch } : st)))
@@ -256,7 +351,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     }
     if (
-      goal.owner &&
+      ownDetails &&
       goal.points > 0 &&
       changesAsk &&
       !window.confirm(
@@ -266,7 +361,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       return
     // Only what changed: an untouched field must never drop the points.
     const patch: UpdateGoalInput = {}
-    if (goal.owner) {
+    if (ownDetails) {
       if (title.trim() !== goal.title) patch.title = title.trim()
       if (description !== savedDescription) patch.description = description
       if (targetDate !== (goal.target_date ?? '')) patch.target_date = targetDate || null
@@ -301,7 +396,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   function onAbandon() {
     if (
       !window.confirm(
-        `Give up “${goal.title}”? It ${goal.partner ? `ends for ${goal.partner.display_name} too, ` : ''}earns no points and cannot be reopened.`,
+        `Give up “${goal.title}”? It ${goal.partner && !goal.partner_done ? `ends for ${goal.partner.display_name} too, ` : ''}earns you no points and cannot be reopened.`,
       )
     )
       return
@@ -310,7 +405,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
 
   return (
     <>
-      {goal.owner ? null : <Facts goal={goal} />}
+      {ownDetails ? null : <Facts goal={goal} />}
       <form onSubmit={onSave} className="flex flex-col gap-pack">
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
           <h2 className="font-display text-section">Steps</h2>
@@ -379,10 +474,10 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               Add step
             </Button>
           ) : null}
-          <ErrorText error={tick.error} />
+          <ErrorText error={refusal(tick.error)} />
         </Card>
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-          {goal.owner ? (
+          {ownDetails ? (
             <>
               <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
               <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -398,12 +493,12 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           <Button type="submit" block disabled={!canSave} loading={update.isPending}>
             Save changes
           </Button>
-          {isApiError(update.error, 409) ? (
+          {isApiError(update.error, 409) && update.error.code === 'steps_changed' ? (
             <p role="alert" className="text-body font-semibold text-crimson">
               The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.
             </p>
           ) : (
-            <ErrorText error={update.error} />
+            <ErrorText error={refusal(update.error)} />
           )}
         </Card>
       </form>
@@ -418,7 +513,8 @@ function ActiveGoal({ goal }: { goal: Goal }) {
           </Button>
         ) : null}
       </Card>
-      <ErrorText error={abandon.error} />
+      <ErrorText error={refusal(abandon.error)} />
+      <Proofs goal={goal} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />
     </>
   )

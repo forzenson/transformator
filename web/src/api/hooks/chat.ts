@@ -1,7 +1,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isApiError, request } from '../client'
 import { keys } from '../keys'
-import type { Conversation, Goal, Message, SendMessageResponse } from '../types'
+import type { Conversation, Goal, Message, SendMessageResponse, Visibility } from '../types'
 
 export function useConversations() {
   return useQuery({
@@ -107,13 +107,24 @@ export function useCreatedGoals(conversationId: string) {
   })
 }
 
+/** Who sees the goal under discussion, once chosen in this chat; null: the usual. */
+export function useChosenVisibility(conversationId: string) {
+  const qc = useQueryClient()
+  const queryKey = keys.chosenVisibility(conversationId)
+  const { data } = useQuery<Visibility | null>({ queryKey, queryFn: skipToken, initialData: null, gcTime: Infinity })
+  return [data, (v: Visibility | null) => qc.setQueryData<Visibility | null>(queryKey, v)] as const
+}
+
+/** `visibility`: who sees the goals this message creates. */
+export type OutgoingMessage = { content: string; visibility?: Visibility }
+
 export function useSendMessage(conversationId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (content: string) =>
+    mutationFn: (message: OutgoingMessage) =>
       request<SendMessageResponse>(`/api/conversations/${conversationId}/messages`, {
         method: 'POST',
-        body: { content },
+        body: message,
       }),
     onSuccess: ({ messages, created_goals }) => {
       qc.setQueryData<Message[]>(keys.messages(conversationId), (old = []) => [...old, ...messages])
@@ -125,6 +136,9 @@ export function useSendMessage(conversationId: string) {
           ...old,
           [assistant.id]: created_goals,
         }))
+        // The choice was for that goal, not the next one. Here, so that it
+        // also ends when the user has left the chat meanwhile.
+        qc.setQueryData<Visibility | null>(keys.chosenVisibility(conversationId), null)
         for (const g of created_goals) qc.setQueryData(keys.goal(g.id), g)
         // New goals, maybe in a new category.
         void qc.invalidateQueries({ queryKey: keys.goals, exact: true })

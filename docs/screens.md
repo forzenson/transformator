@@ -23,7 +23,10 @@ user to `/sign-in?from=<where they were>`.
 
 Canvas colours: Coach aqua, My Goals onyx, a goal its category's colour, Rating
 green yellow, Profile and How it works teal. A tapped goal card grows into its
-screen (view transitions, off with reduced motion).
+screen (view transitions, off with reduced motion). What arrives moves in with
+`animate-rise` (chat messages, created goals), a `Sheet` slides in and away, and a goal
+that becomes done while open gets a `Celebration`. Keep motion to 150–250 ms and
+check `lessMotion()` where CSS cannot.
 
 Screenshots from a real run are in [screenshots/](screenshots/).
 
@@ -56,7 +59,9 @@ the thread with the error, Retry and Edit (back into the composer); the server
 forgets a message the coach failed to answer, so Retry then makes no copy. Send is off
 while a message is in flight or failed (Retry or Edit it first), and a double
 tap sends once. `ConversationRoute` gives each chat a fresh screen. Under the latest message, when it is a proposal (`proposal: true`), two
-buttons send "Yes, create goal" or "No, I want to change something". When the
+buttons send "Yes, create goal" or "No, I want to change something", and `VisibilityPicker`
+(Everyone, Friends, Only me) sets who sees the goal, starting from the choice in the Profile;
+a typed answer carries it too. When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
 
@@ -121,17 +126,21 @@ or just goes back when nothing changed. A tick on steps whose text is not being
 edited is saved at once, in order; while one is being saved the steps can only be ticked (text, Remove, Add step and Save wait). Steps not being edited follow the server's (a refused tick, a partner's changes; a shared goal reloads every 15 s); when the partner changed steps being edited here, Save says so and a second Save keeps these. Mark as done (opens `CompleteGoalSheet`: proof text
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
-ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
-Delete (confirm).
+ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`). A shared goal the user has finished shows the same while it waits for the other
+person, with Finish without them (`useFinishAlone`) in `TogetherCard`; once the
+partner has finished, only steps can change. `BonusBadge` (×1.5) marks what gives
+more for doing it together.
+Delete (confirm). Who sees this goal (`VisibilityPicker`, owner only, scored goals): a tap saves at once,
+also on a done goal.
 
-`TogetherCard` shows the partner, or lets the owner invite someone (`Invite`
+`TogetherCard` shows the partner, or lets the owner invite a friend (`Invite`
 sheet: find by name) and see who was asked. A partner edits steps, may finish
 the goal and may leave it; the rest is read only for them, and a goal of two
 cannot be deleted unless abandoned.
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
-  `POST /api/goals/{id}/abandon` (`useAbandonGoal`).
+  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `PUT /api/goals/{id}/visibility` (`useSetVisibility`).
   Together: `api/hooks/sharedGoals.ts`. Every goal change refreshes the goal list, categories and the Rating.
 - TODO: a nicer confirm than `window.confirm`; the chat message that created
   the goal.
@@ -145,11 +154,13 @@ signed-in user marked "(you)"), each with a rank badge. Ranks come from points
 `components/Rank.tsx`). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with the rank and a bar to the next one, place, points and the number of goals in progress,
 then an In progress section (scored goals not yet done) and the
-achievements (with proof; the photo loads on a tap). Both are hidden from
-others when the participant made their goals private. Each goal has big up
+achievements (with proof; the photo loads on a tap). Only the goals the viewer
+may see are there; when none is, the card says so. Each goal has big up
 and poop counts; on someone else's a tap gives, switches or takes back your
-reaction (`ReactionBar`, `useReact`). A goal in progress without a partner has
-Do it together, which asks its owner.
+reaction (`ReactionBar`, `useReact`). A friend's goal in progress without a partner has
+Do it together, which asks its owner. `RelationAction` on the card adds the person
+as a friend or says where that stands. A friend has a card even before a scored goal.
+People who blocked each other are missing from each other's Rating; places do not move.
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).
@@ -172,9 +183,9 @@ Record it again when the screens change.
 
 `screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
 resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
-Google photo) and email (from Google); an optional form: name, country, city,
-about, height, weight, age, gender (`sex` in the API), and whether achievements are public or
-private in the Rating; the Garmin personal API key (password field; once saved
+Google photo) and email (from Google); an optional form: name, username, country, city,
+about, height, weight, age, gender (`sex` in the API), and who sees new
+goals; the Garmin personal API key (password field; once saved
 only "key ending in …1234", Replace and Remove), then "The coach sees" (a
 summary of the activities and steps the coach gets, `GarminActivity`) or an
 alert that Garmin refused the key; Apple Watch (`AppleWatchSection`: make a key, shown once, the steps to
@@ -188,6 +199,20 @@ Under the photo: my points and rank with a bar to the next rank (from
   Also: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
   `GET /api/me/garmin/activity`, `GET/PUT/DELETE /api/me/apple` (`hooks/auth.ts`).
 - TODO: delete account.
+
+## Friends — `/friends?tab=requests|blocked` and `/add/:username`
+
+`screens/friends/`. `FriendsBlock` on the Profile shows how many, a few faces and
+the number of new requests (also a dot on the Profile tab), and opens
+`FriendsScreen`: Add friend, then Friends (search by name or username; a tap
+opens the person's card, ⋯ has Remove friend and Block, both ask first),
+Requests (Accept / Decline / Block, or Take back one's own) and Blocked
+(Unblock). `AddFriendSheet` (also opened by `?add`) finds a person by username or pasted link and
+shares the user's own link, `/add/<username>` (`AddFriendScreen`); someone who
+is not signed in comes back to it after signing in.
+
+- API: `hooks/friends.ts`. Every change refreshes friends, the Rating, goals and
+  goal requests.
 
 ## Where to add things
 

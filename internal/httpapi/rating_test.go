@@ -6,6 +6,13 @@ import (
 	"github.com/forzenson/transformator/internal/db"
 )
 
+func TestAHiddenParticipantKeepsTheirPlace(t *testing.T) {
+	got := toParticipants([]db.ListRatingRow{{Points: 50, Hidden: true}, {Points: 50}, {Points: 30, Hidden: true}, {Points: 10}})
+	if len(got) != 2 || got[0].Rank != 1 || got[1].Rank != 4 {
+		t.Fatalf("got %+v, want places 1 and 4", got)
+	}
+}
+
 func TestTiesShareARank(t *testing.T) {
 	rows := []db.ListRatingRow{{Points: 50}, {Points: 30}, {Points: 30}, {Points: 10}}
 	got := toParticipants(rows)

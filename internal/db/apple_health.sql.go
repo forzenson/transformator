@@ -14,7 +14,7 @@ import (
 
 const clearAppleKey = `-- name: ClearAppleKey :one
 UPDATE users SET apple_key_hash = NULL, apple_key_set_at = NULL, apple_data_at = NULL, apple_time_zone = ''
-WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone, username, goal_visibility
 `
 
 func (q *Queries) ClearAppleKey(ctx context.Context, id uuid.UUID) (User, error) {
@@ -45,6 +45,8 @@ func (q *Queries) ClearAppleKey(ctx context.Context, id uuid.UUID) (User, error)
 		&i.AppleKeySetAt,
 		&i.AppleDataAt,
 		&i.AppleTimeZone,
+		&i.Username,
+		&i.GoalVisibility,
 	)
 	return i, err
 }
@@ -73,7 +75,7 @@ func (q *Queries) DeleteOldAppleDays(ctx context.Context, arg DeleteOldAppleDays
 }
 
 const getUserByAppleKey = `-- name: GetUserByAppleKey :one
-SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone FROM users WHERE apple_key_hash = $1 FOR UPDATE
+SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone, username, goal_visibility FROM users WHERE apple_key_hash = $1 FOR UPDATE
 `
 
 // The key names its owner, and may do nothing but add their data. The row
@@ -106,6 +108,8 @@ func (q *Queries) GetUserByAppleKey(ctx context.Context, appleKeyHash []byte) (U
 		&i.AppleKeySetAt,
 		&i.AppleDataAt,
 		&i.AppleTimeZone,
+		&i.Username,
+		&i.GoalVisibility,
 	)
 	return i, err
 }
@@ -191,7 +195,7 @@ func (q *Queries) PutAppleDay(ctx context.Context, arg PutAppleDayParams) error 
 
 const setAppleKey = `-- name: SetAppleKey :one
 UPDATE users SET apple_key_hash = $2, apple_key_set_at = now(), apple_time_zone = $3
-WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone
+WHERE id = $1 RETURNING id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone, username, goal_visibility
 `
 
 type SetAppleKeyParams struct {
@@ -228,6 +232,8 @@ func (q *Queries) SetAppleKey(ctx context.Context, arg SetAppleKeyParams) (User,
 		&i.AppleKeySetAt,
 		&i.AppleDataAt,
 		&i.AppleTimeZone,
+		&i.Username,
+		&i.GoalVisibility,
 	)
 	return i, err
 }

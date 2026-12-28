@@ -13,7 +13,7 @@ export function ProgressBar({ label, value, max, dark, className }: Props) {
       className={cn('h-3 overflow-hidden rounded-full', dark ? 'bg-white/25' : 'bg-onyx/18', className)}
     >
       <div
-        className={cn('h-full rounded-full transition-[width] duration-200', dark ? 'bg-lime' : 'bg-onyx')}
+        className={cn('h-full rounded-full transition-[width] duration-250 ease-out', dark ? 'bg-lime' : 'bg-onyx')}
         style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
       />
     </div>

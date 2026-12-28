@@ -1,4 +1,4 @@
-import type { Goal, User } from '../api/types'
+import type { Friend, FriendLists, Goal, User } from '../api/types'
 
 export function goal(overrides: Partial<Goal> = {}): Goal {
   return {
@@ -6,10 +6,15 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     category: '',
     title: 'Run a 10k',
     description: '',
+    visibility: 'everyone',
     status: 'active',
     target_date: '2027-06-30',
     points: 30,
     points_each: overrides.points ?? 30,
+    bonus: false,
+    me_done: false,
+    partner_done: false,
+    parted: false,
     owner: true,
     partner: null,
     completed_at: null,
@@ -25,6 +30,7 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
 export const userFixture = (over: Partial<User> = {}): User => ({
   id: 'u1',
   display_name: 'Ann',
+  username: 'ann',
   email: 'ann@example.com',
   avatar_url: '',
   custom_avatar: false,
@@ -35,8 +41,25 @@ export const userFixture = (over: Partial<User> = {}): User => ({
   weight_kg: null,
   age: null,
   sex: '',
-  goals_public: true,
+  goal_visibility: 'everyone',
   garmin: { connected: false, last4: '', set_at: null, rejected: false },
   apple: { connected: false, set_at: null, last_data_at: null },
+  ...over,
+})
+
+export const friend = (over: Partial<Friend> = {}): Friend => ({
+  id: 'u2',
+  display_name: 'Bob',
+  username: 'bob',
+  avatar_url: '',
+  points: 0,
+  ...over,
+})
+
+export const friendLists = (over: Partial<FriendLists> = {}): FriendLists => ({
+  friends: [],
+  incoming: [],
+  outgoing: [],
+  blocked: [],
   ...over,
 })

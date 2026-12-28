@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"crypto/rand"
+	"strings"
 	"testing"
 )
 
@@ -62,7 +63,7 @@ func TestReactionsToAchievements(t *testing.T) {
 	bob.do("PUT", "/api/achievements/"+annID+"/reaction", map[string]string{"kind": "up"}, 404)
 
 	// Private achievements take no reactions.
-	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	ann.do("PUT", "/api/goals/"+strings.Split(path, "/")[3]+"/visibility", map[string]string{"visibility": "me"}, 200)
 	bob.do("PUT", path, map[string]string{"kind": "up"}, 404)
 	// Taking back works, but shows no counts of a private achievement:
 	// Cat's poop is still there.

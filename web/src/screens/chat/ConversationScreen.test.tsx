@@ -1,9 +1,9 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Message } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
-import { goal } from '../../test/fixtures'
+import { goal, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 const conversations = { body: { conversations: [{ id: 'c1', title: '', created_at: '2026-12-16T10:00:00Z' }] } }
@@ -174,6 +174,94 @@ it('offers Yes / No under the latest proposal only, and sends the answer', async
   expect(await screen.findByText('Done.')).toBeInTheDocument()
   expect(sent).toEqual([{ content: 'Yes, create goal' }])
   expect(screen.queryByRole('listitem', { name: 'Quick answers' })).not.toBeInTheDocument()
+})
+
+it('moves in what has just arrived, not what was there', async () => {
+  mockFetch({
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': {
+      body: { messages: [msg('m1', 'user', 'Hi'), msg('m2', 'assistant', 'Hello')] },
+    },
+    'POST /api/conversations/c1/messages': {
+      body: {
+        messages: [msg('m3', 'user', 'I ran'), msg('m4', 'assistant', 'Well done.')],
+        created_goals: [goal({ id: 'g9', title: 'Run more' })],
+      },
+    },
+  })
+  renderApp('/chat/c1', { token: 't' })
+  const moves = (el: HTMLElement) => !!el.closest('.animate-rise')
+  expect(moves(await screen.findByText('Hello'))).toBe(false)
+  await userEvent.type(screen.getByLabelText('Message'), 'I ran{Enter}')
+  expect(moves(await screen.findByText('Well done.'))).toBe(true)
+  expect(moves(screen.getByTestId('created-goal'))).toBe(true)
+  expect(moves(screen.getByText('Hello'))).toBe(false)
+  // It moved in when it was sent.
+  expect(moves(screen.getByText('I ran'))).toBe(false)
+})
+
+it('creates the goal for those chosen under the proposal, typed answers and retries included', async () => {
+  const sent: unknown[] = []
+  let down = true
+  mockFetch({
+    'GET /api/me': { body: userFixture({ goal_visibility: 'friends' }) },
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': { body: { messages: [msg('m2', 'assistant', 'Shall I create it?', true)] } },
+    'POST /api/conversations/c1/messages': (body) => {
+      sent.push(body)
+      if (down) return { status: 503, body: { error: { code: 'unavailable', message: 'busy' } } }
+      return { body: { messages: [msg('m3', 'user', 'ok'), msg('m4', 'assistant', 'Done.')], created_goals: [] } }
+    },
+  })
+  renderApp('/chat/c1', { token: 't' })
+  const who = await screen.findByRole('group', { name: 'Who sees this goal' })
+  expect(within(who).getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(who).getByRole('button', { name: 'Only me' }))
+  await userEvent.type(screen.getByLabelText('Message'), 'ok{Enter}')
+  down = false
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+  await screen.findByText('Done.')
+  // The coach answered without its question: the choice still holds.
+  await userEvent.type(screen.getByLabelText('Message'), 'thanks{Enter}')
+  await waitFor(() => expect(sent).toHaveLength(3))
+  expect(sent).toEqual([
+    { content: 'ok', visibility: 'me' },
+    { content: 'ok', visibility: 'me' },
+    { content: 'thanks', visibility: 'me' },
+  ])
+})
+
+it('forgets the choice once the goal is made, also when the user has left the chat', async () => {
+  let answer = () => {}
+  const asked = msg('m2', 'assistant', 'Shall I create it?', true)
+  mockFetch({
+    'GET /api/me': { body: userFixture({ goal_visibility: 'me' }) },
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': { body: { messages: [asked] } },
+    'GET /api/goals': { body: { goals: [] } },
+    'POST /api/conversations/c1/messages': async () => {
+      await new Promise<void>((done) => (answer = done))
+      const next = msg('m4', 'assistant', 'Made. And shall I create the next?', true)
+      return { body: { messages: [msg('m3', 'user', 'Yes'), next], created_goals: [goal({ id: 'g9' })] } }
+    },
+  })
+  const { router } = renderApp('/chat/c1', { token: 't' })
+  const pressed = async (name: string) =>
+    within(await screen.findByRole('group', { name: 'Who sees this goal' }))
+      .getByRole('button', { name })
+      .getAttribute('aria-pressed')
+  expect(await pressed('Only me')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: 'Everyone' }))
+  // Leaving and coming back keeps it while there is no goal yet.
+  await act(() => router.navigate('/'))
+  await act(() => router.navigate('/chat/c1'))
+  expect(await pressed('Everyone')).toBe('true')
+  await userEvent.click(screen.getByRole('button', { name: 'Yes, create goal' }))
+  await act(() => router.navigate('/'))
+  await act(async () => answer())
+  await act(() => router.navigate('/chat/c1'))
+  expect(await screen.findByText(/the next/)).toBeInTheDocument()
+  expect(await pressed('Only me')).toBe('true')
 })
 
 it('offers Yes / No under a proposal that just arrived', async () => {

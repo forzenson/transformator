@@ -27,12 +27,25 @@ type Avatar struct {
 	Data        []byte    `json:"data"`
 }
 
+type Block struct {
+	BlockerID uuid.UUID `json:"blocker_id"`
+	BlockedID uuid.UUID `json:"blocked_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Conversation struct {
 	ID        uuid.UUID  `json:"id"`
 	OwnerID   uuid.UUID  `json:"owner_id"`
 	Title     string     `json:"title"`
 	CreatedAt time.Time  `json:"created_at"`
 	DeletedAt *time.Time `json:"deleted_at"`
+}
+
+type Friendship struct {
+	RequesterID uuid.UUID  `json:"requester_id"`
+	AddresseeID uuid.UUID  `json:"addressee_id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	AcceptedAt  *time.Time `json:"accepted_at"`
 }
 
 type Goal struct {
@@ -52,13 +65,21 @@ type Goal struct {
 	Steps           []string   `json:"steps"`
 	StepsDone       []bool     `json:"steps_done"`
 	PartnerID       *uuid.UUID `json:"partner_id"`
+	Visibility      string     `json:"visibility"`
+	OwnerDoneAt     *time.Time `json:"owner_done_at"`
+	PartnerDoneAt   *time.Time `json:"partner_done_at"`
+	SplitPoints     bool       `json:"split_points"`
+	Parted          bool       `json:"parted"`
+	PartedFrom      *uuid.UUID `json:"parted_from"`
 }
 
 type GoalMember struct {
-	GoalID uuid.UUID `json:"goal_id"`
-	UserID uuid.UUID `json:"user_id"`
-	Status string    `json:"status"`
-	Points int32     `json:"points"`
+	GoalID uuid.UUID  `json:"goal_id"`
+	UserID uuid.UUID  `json:"user_id"`
+	Status string     `json:"status"`
+	Points int32      `json:"points"`
+	Bonus  *bool      `json:"bonus"`
+	DoneAt *time.Time `json:"done_at"`
 }
 
 type GoalRequest struct {
@@ -79,11 +100,12 @@ type Message struct {
 }
 
 type Proof struct {
-	GoalID    uuid.UUID `json:"goal_id"`
-	Text      string    `json:"text"`
-	Photo     []byte    `json:"photo"`
-	PhotoType string    `json:"photo_type"`
-	CreatedAt time.Time `json:"created_at"`
+	GoalID    uuid.UUID  `json:"goal_id"`
+	Text      string     `json:"text"`
+	Photo     []byte     `json:"photo"`
+	PhotoType string     `json:"photo_type"`
+	CreatedAt time.Time  `json:"created_at"`
+	UserID    *uuid.UUID `json:"user_id"`
 }
 
 type Reaction struct {
@@ -133,4 +155,6 @@ type User struct {
 	AppleKeySetAt       *time.Time `json:"apple_key_set_at"`
 	AppleDataAt         *time.Time `json:"apple_data_at"`
 	AppleTimeZone       string     `json:"apple_time_zone"`
+	Username            string     `json:"username"`
+	GoalVisibility      string     `json:"goal_visibility"`
 }

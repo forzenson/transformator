@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { useCompleteGoal } from '../../api/hooks/goals'
+import { refusal, useCompleteGoal } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
 import { Button } from '../../components/Button'
 import { TextArea } from '../../components/Input'
@@ -18,6 +18,13 @@ export function CompleteGoalSheet({ goal, open, onClose }: Props) {
       <CompleteForm goal={goal} onDone={onClose} />
     </Sheet>
   )
+}
+
+function seenBy({ points, visibility, owner, partner }: Goal) {
+  const only = `Only you ${partner ? `and ${partner.display_name} see` : 'see'} the proof.`
+  if (points === 0 || visibility === 'me') return only
+  if (visibility === 'everyone') return 'Everyone sees the proof in the Rating.'
+  return `${owner || !partner ? 'Your friends' : `Friends of ${partner.display_name}`} see the proof.`
 }
 
 function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
@@ -51,8 +58,10 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <p className="text-body font-medium">
-        Show how you did “{goal.title}”. Everyone sees the proof in the Rating when your goals are public. A done goal
-        can no longer change.
+        Show how you did “{goal.title}”. {seenBy(goal)}{' '}
+        {goal.partner && !goal.partner_done
+          ? `The goal is done once ${goal.partner.display_name} has finished it too.`
+          : 'A done goal can no longer change.'}
       </p>
       <TextArea
         label="How did you do it?"
@@ -81,7 +90,7 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       <Button type="submit" block disabled={!text.trim() || processing} loading={complete.isPending}>
         Mark as done
       </Button>
-      <ErrorText error={complete.error} />
+      <ErrorText error={refusal(complete.error)} />
     </form>
   )
 }

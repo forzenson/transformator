@@ -169,10 +169,10 @@ func TestProfileDetailsRoundTrip(t *testing.T) {
 	c := signIn(t, srv.URL, "Ann "+rand.Text())
 	me := c.do("PATCH", "/api/me", map[string]any{
 		"country": " Ukraine ", "city": "Kyiv", "about": "Runner", "height_cm": 168, "weight_kg": 60, "age": 34,
-		"sex": "female", "goals_public": false,
+		"sex": "female", "goal_visibility": "friends",
 	}, 200)
 	if me["country"] != "Ukraine" || me["height_cm"] != float64(168) || me["weight_kg"] != float64(60) ||
-		me["age"] != float64(34) || me["sex"] != "female" || me["goals_public"] != false {
+		me["age"] != float64(34) || me["sex"] != "female" || me["goal_visibility"] != "friends" {
 		t.Fatalf("me: %v", me)
 	}
 	// Leaving a field out keeps it; null clears a number.
@@ -270,10 +270,10 @@ func TestPrivateGoalsHideAchievements(t *testing.T) {
 	if n := len(bob.do("GET", "/api/rating/"+annID, nil, 200)["achievements"].([]any)); n != 1 {
 		t.Fatalf("public: %d achievements", n)
 	}
-	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	show(t, ann, g["id"], "me")
 	card := bob.do("GET", "/api/rating/"+annID, nil, 200)
 	p := card["participant"].(map[string]any)
-	if len(card["achievements"].([]any)) != 0 || p["goals_private"] != true || p["points"] != float64(10) {
+	if len(card["achievements"].([]any)) != 0 || p["points"] != float64(10) {
 		t.Fatalf("private, as Bob sees it: %v", card)
 	}
 	if body := bob.raw("GET", "/api/rating/"+annID); strings.Contains(body, g["title"].(string)) {
@@ -282,8 +282,5 @@ func TestPrivateGoalsHideAchievements(t *testing.T) {
 	// Ann still sees her own.
 	if n := len(ann.do("GET", "/api/rating/"+annID, nil, 200)["achievements"].([]any)); n != 1 {
 		t.Fatalf("Ann's own card: %d achievements", n)
-	}
-	if participant(t, bob, annID)["goals_private"] != true {
-		t.Fatal("the Rating row must say the goals are private")
 	}
 }

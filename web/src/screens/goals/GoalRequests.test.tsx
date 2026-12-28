@@ -7,7 +7,15 @@ import { goal, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 const bob = { id: 'u2', display_name: 'Bob', avatar_url: '' }
-const subject = { id: 'g1', title: 'Run a 10k', category: 'Sport', points: 25, points_each: 13, target_date: null }
+const subject = {
+  id: 'g1',
+  title: 'Run a 10k',
+  category: 'Sport',
+  visibility: 'everyone',
+  points: 25,
+  points_each: 38,
+  target_date: null,
+}
 
 it('answers a request to do a goal together', async () => {
   let requests: unknown[] = [
@@ -15,7 +23,7 @@ it('answers a request to do a goal together', async () => {
     { id: 'q1', kind: 'ask', incoming: true, person: bob, goal: subject },
   ]
   let mine: Goal[] = []
-  const shared = goal({ partner: bob, points: 25, points_each: 13 })
+  const shared = goal({ partner: bob, points: 25, points_each: 38 })
   mockFetch({
     'GET /api/goals': () => ({ body: { goals: mine } }),
     'GET /api/categories': { body: { categories: [] } },
@@ -31,7 +39,7 @@ it('answers a request to do a goal together', async () => {
   const [first, second] = within(list).getAllByRole('listitem')
   // The one to answer comes first; the user's own can only be taken back.
   expect(first).toHaveTextContent('Bob wants to do your goal together')
-  expect(first).toHaveTextContent('13 of 25 pts each')
+  expect(first).toHaveTextContent('38 pts each, not 25')
   expect(within(second!).getAllByRole('button')).toHaveLength(1)
   expect(screen.getByRole('link', { name: /My Goals.*1 to answer/ })).toBeInTheDocument()
 
@@ -43,7 +51,7 @@ it('answers a request to do a goal together', async () => {
 it('asks to join someone’s goal from the Rating', async () => {
   let join = 'open'
   const card = () => ({
-    participant: { ...bob, goals_private: false, rank: 1, points: 0, completed: 0, active: 1 },
+    participant: { ...bob, rank: 1, points: 0, completed: 0, active: 1 },
     achievements: [
       {
         ...subject,

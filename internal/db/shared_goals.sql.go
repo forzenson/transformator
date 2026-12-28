@@ -16,6 +16,7 @@ const acceptGoalRequest = `-- name: AcceptGoalRequest :one
 UPDATE goals g SET partner_id = q.user_id, updated_at = now()
 FROM goal_requests q
 WHERE q.id = $1 AND g.id = q.goal_id AND g.status = 'active' AND g.partner_id IS NULL
+  AND NOT g.parted AND are_friends(g.owner_id, q.user_id)
   AND ((q.kind = 'invite' AND q.user_id = $2) OR (q.kind = 'ask' AND g.owner_id = $2))
 RETURNING g.id, q.user_id AS partner_id
 `
@@ -56,6 +57,27 @@ func (q *Queries) AskToJoinGoal(ctx context.Context, arg AskToJoinGoalParams) (i
 	return result.RowsAffected(), nil
 }
 
+const copyGoalForPartner = `-- name: CopyGoalForPartner :one
+INSERT INTO goals (owner_id, category, title, description, target_date, points, from_chat, steps, steps_done, created_at,
+                   status, completed_at, owner_done_at, parted, parted_from, visibility)
+SELECT u.id, g.category, g.title, g.description, g.target_date, g.points, g.from_chat, g.steps, g.steps_done, g.created_at,
+       CASE WHEN g.partner_done_at IS NULL THEN 'active' ELSE 'done' END, g.partner_done_at, g.partner_done_at, true, g.id,
+       CASE WHEN 'me' IN (g.visibility, u.goal_visibility) THEN 'me'
+            WHEN 'friends' IN (g.visibility, u.goal_visibility) THEN 'friends' ELSE 'everyone' END
+FROM goals g JOIN users u ON u.id = g.partner_id WHERE g.id = $1
+RETURNING id
+`
+
+// The partner's own goal when the two part after one of them has finished:
+// done if that was the partner, else still to do. It is seen by no more people
+// than the shared one or the partner's other goals.
+func (q *Queries) CopyGoalForPartner(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, copyGoalForPartner, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const deleteGoalRequest = `-- name: DeleteGoalRequest :execrows
 DELETE FROM goal_requests q USING goals g
 WHERE q.id = $1 AND g.id = q.goal_id AND (q.user_id = $2 OR g.owner_id = $2)
@@ -84,24 +106,52 @@ func (q *Queries) DeleteGoalRequests(ctx context.Context, goalID uuid.UUID) erro
 	return err
 }
 
+const endPartnership = `-- name: EndPartnership :exec
+UPDATE goals SET partner_id = NULL, partner_done_at = NULL, updated_at = now(), completed_at = owner_done_at,
+    parted = parted OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL,
+    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+WHERE id = $1
+`
+
+// The goal is its owner's alone again, and done if they have finished it.
+func (q *Queries) EndPartnership(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endPartnership, id)
+	return err
+}
+
+const getGoalRequestPair = `-- name: GetGoalRequestPair :one
+SELECT g.owner_id, q.user_id FROM goal_requests q JOIN goals g ON g.id = q.goal_id WHERE q.id = $1
+`
+
+type GetGoalRequestPairRow struct {
+	OwnerID uuid.UUID `json:"owner_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+// The two people a request is about.
+func (q *Queries) GetGoalRequestPair(ctx context.Context, id uuid.UUID) (GetGoalRequestPairRow, error) {
+	row := q.db.QueryRow(ctx, getGoalRequestPair, id)
+	var i GetGoalRequestPairRow
+	err := row.Scan(&i.OwnerID, &i.UserID)
+	return i, err
+}
+
 const getJoinable = `-- name: GetJoinable :one
-SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
+SELECT g.id FROM goals g
 WHERE g.id = $1 AND g.owner_id <> $2 AND g.partner_id IS NULL
-  AND g.status = 'active' AND g.points > 0 AND u.goals_public
-  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $3::bool)
+  AND g.status = 'active' AND NOT g.parted AND g.points > 0
+  AND are_friends(g.owner_id, $2) AND can_see_goal(g.owner_id, g.partner_id, g.visibility, $2)
 `
 
 type GetJoinableParams struct {
-	GoalID   uuid.UUID `json:"goal_id"`
-	UserID   uuid.UUID `json:"user_id"`
-	DevLogin bool      `json:"dev_login"`
+	GoalID uuid.UUID `json:"goal_id"`
+	UserID uuid.UUID `json:"user_id"`
 }
 
-// Someone else's goal that the user may ask to join: they can see it in the
-// Rating, it is in progress, has no partner yet and its owner can sign in to
-// answer.
+// A friend's goal that the user may ask to join: they can see it in the
+// Rating, it is in progress and has no partner yet.
 func (q *Queries) GetJoinable(ctx context.Context, arg GetJoinableParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID, arg.DevLogin)
+	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -110,8 +160,8 @@ func (q *Queries) GetJoinable(ctx context.Context, arg GetJoinableParams) (uuid.
 const inviteToGoal = `-- name: InviteToGoal :execrows
 INSERT INTO goal_requests (goal_id, user_id, kind)
 SELECT g.id, u.id, 'invite' FROM goals g, users u
-WHERE g.id = $1 AND g.owner_id = $2 AND g.status = 'active' AND g.partner_id IS NULL
-  AND u.id = $3 AND u.id <> g.owner_id
+WHERE g.id = $1 AND g.owner_id = $2 AND g.status = 'active' AND g.partner_id IS NULL AND NOT g.parted
+  AND u.id = $3 AND are_friends(g.owner_id, u.id)
 ON CONFLICT DO NOTHING
 `
 
@@ -121,7 +171,7 @@ type InviteToGoalParams struct {
 	Invitee uuid.UUID `json:"invitee"`
 }
 
-// An owner's invitation. No row: they already have a request about this goal.
+// An owner's invitation to a friend. No row: they already have a request about this goal.
 func (q *Queries) InviteToGoal(ctx context.Context, arg InviteToGoalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, inviteToGoal, arg.GoalID, arg.OwnerID, arg.Invitee)
 	if err != nil {
@@ -135,8 +185,9 @@ WITH gone AS (
     DELETE FROM goal_requests q USING goals g
     WHERE g.id = $1 AND q.goal_id = g.id AND g.partner_id = $2::uuid AND g.status = 'active'
 )
-UPDATE goals t SET partner_id = NULL, updated_at = now()
-WHERE t.id = $1 AND t.partner_id = $2::uuid AND t.status = 'active'
+UPDATE goals t SET partner_id = NULL, updated_at = now(), completed_at = owner_done_at,
+    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+WHERE t.id = $1 AND t.partner_id = $2::uuid AND t.status = 'active' AND t.partner_done_at IS NULL
 `
 
 type LeaveGoalParams struct {
@@ -144,8 +195,9 @@ type LeaveGoalParams struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
-// The partner steps out; the goal goes on as its owner's alone. A request that
-// slipped in while they were accepting goes too.
+// The partner, who has not finished, steps out; the goal goes on as its
+// owner's alone, and is done if they have finished it. A request that slipped
+// in while they were accepting goes too.
 func (q *Queries) LeaveGoal(ctx context.Context, arg LeaveGoalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, leaveGoal, arg.ID, arg.UserID)
 	if err != nil {
@@ -155,13 +207,14 @@ func (q *Queries) LeaveGoal(ctx context.Context, arg LeaveGoalParams) (int64, er
 }
 
 const listGoalRequests = `-- name: ListGoalRequests :many
-SELECT q.id, q.kind, q.created_at, g.id AS goal_id, g.owner_id, g.title, g.category, g.points, g.target_date,
+SELECT q.id, q.kind, q.created_at, g.id AS goal_id, g.owner_id, g.title, g.category, g.points, g.target_date, g.visibility,
        o.id AS other_id, o.display_name AS other_name, o.avatar_url AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goal_requests q JOIN goals g ON g.id = q.goal_id
 JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN q.user_id ELSE g.owner_id END
 WHERE (q.user_id = $1 OR g.owner_id = $1)
-  AND g.status = 'active' AND g.partner_id IS NULL
-  AND (g.owner_id = $1 OR q.kind = 'invite' OR (o.goals_public AND g.points > 0))
+  AND g.status = 'active' AND g.partner_id IS NULL AND NOT g.parted AND are_friends(g.owner_id, q.user_id)
+  AND (g.owner_id = $1 OR q.kind = 'invite'
+       OR (g.points > 0 AND can_see_goal(g.owner_id, g.partner_id, g.visibility, $1)))
 ORDER BY q.created_at DESC, q.id
 `
 
@@ -175,14 +228,15 @@ type ListGoalRequestsRow struct {
 	Category         string     `json:"category"`
 	Points           int32      `json:"points"`
 	TargetDate       *time.Time `json:"target_date"`
+	Visibility       string     `json:"visibility"`
 	OtherID          uuid.UUID  `json:"other_id"`
 	OtherName        string     `json:"other_name"`
 	OtherAvatarUrl   string     `json:"other_avatar_url"`
 	OtherAvatarSetAt *time.Time `json:"other_avatar_set_at"`
 }
 
-// Requests to and from the user about goals still open to a partner. One the
-// user sent leaves their list when the owner hides their goals.
+// Requests between the user and their friends about goals still open to a
+// partner. One the user sent leaves their list when the owner hides the goal.
 func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]ListGoalRequestsRow, error) {
 	rows, err := q.db.Query(ctx, listGoalRequests, userID)
 	if err != nil {
@@ -202,6 +256,7 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.Category,
 			&i.Points,
 			&i.TargetDate,
+			&i.Visibility,
 			&i.OtherID,
 			&i.OtherName,
 			&i.OtherAvatarUrl,
@@ -217,47 +272,59 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 	return items, nil
 }
 
-const listPeople = `-- name: ListPeople :many
-SELECT id, display_name, avatar_url, avatar_set_at FROM users
-WHERE id <> $1 AND (google_sub IS NOT NULL OR password_hash IS NOT NULL OR $2::bool)
-ORDER BY lower(display_name), id LIMIT 1000
+const lockGoal = `-- name: LockGoal :one
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from FROM goals
+WHERE id = $1 AND status = 'active' AND (owner_id = $2 OR partner_id = $2)
+FOR UPDATE
 `
 
-type ListPeopleParams struct {
-	UserID   uuid.UUID `json:"user_id"`
-	DevLogin bool      `json:"dev_login"`
+type LockGoalParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
 }
 
-type ListPeopleRow struct {
-	ID          uuid.UUID  `json:"id"`
-	DisplayName string     `json:"display_name"`
-	AvatarUrl   string     `json:"avatar_url"`
-	AvatarSetAt *time.Time `json:"avatar_set_at"`
+// A goal in progress of the user's, theirs or as a partner, locked.
+func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, lockGoal, arg.ID, arg.UserID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.TargetDate,
+		&i.SourceMessageID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Category,
+		&i.Points,
+		&i.CompletedAt,
+		&i.FromChat,
+		&i.Steps,
+		&i.StepsDone,
+		&i.PartnerID,
+		&i.Visibility,
+		&i.OwnerDoneAt,
+		&i.PartnerDoneAt,
+		&i.SplitPoints,
+		&i.Parted,
+		&i.PartedFrom,
+	)
+	return i, err
 }
 
-// Everyone else who can sign in and see an invitation. Accounts from the dev
-// sign-in (a name, no way back in) count only while it is on.
-func (q *Queries) ListPeople(ctx context.Context, arg ListPeopleParams) ([]ListPeopleRow, error) {
-	rows, err := q.db.Query(ctx, listPeople, arg.UserID, arg.DevLogin)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPeopleRow
-	for rows.Next() {
-		var i ListPeopleRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.AvatarSetAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+const moveProof = `-- name: MoveProof :exec
+UPDATE proofs SET goal_id = $1 WHERE goal_id = $2 AND user_id = $3::uuid
+`
+
+type MoveProofParams struct {
+	NewGoal uuid.UUID `json:"new_goal"`
+	GoalID  uuid.UUID `json:"goal_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) MoveProof(ctx context.Context, arg MoveProofParams) error {
+	_, err := q.db.Exec(ctx, moveProof, arg.NewGoal, arg.GoalID, arg.UserID)
+	return err
 }

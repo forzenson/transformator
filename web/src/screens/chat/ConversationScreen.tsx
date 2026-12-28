@@ -1,7 +1,17 @@
 import { ArrowUp, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useConversations, useCreatedGoals, useMessages, useSendMessage } from '../../api/hooks/chat'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMe } from '../../api/hooks/auth'
+import { keys } from '../../api/keys'
+import {
+  useChosenVisibility,
+  useConversations,
+  useCreatedGoals,
+  useMessages,
+  useSendMessage,
+  type OutgoingMessage,
+} from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
 import { useTrashChat } from '../../lib/trashChat'
 import type { Goal, Message } from '../../api/types'
@@ -10,9 +20,12 @@ import { IconButton } from '../../components/IconButton'
 import { Screen } from '../../components/Screen'
 import { BackLink } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
+import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
+import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones } from '../../lib/tones'
+import { visibilityOf } from '../../lib/visibility'
 
 /** A fresh thread per chat: a pending or failed send never shows in another. */
 export function ConversationRoute() {
@@ -33,19 +46,37 @@ export function ConversationScreen() {
   const bottom = useRef<HTMLDivElement>(null)
 
   const count = messages.data?.length ?? 0
+  // The chat as it opened. What comes later moves in, except the user's own
+  // messages: those did when they were sent.
+  const [opened, setOpened] = useState<Set<string> | null>(null)
+  if (!opened && messages.data) setOpened(new Set(messages.data.map((m) => m.id)))
+  const arrived = (m: Message) => !!opened && !opened.has(m.id) && m.role === 'assistant'
+
+  const scrolledOnce = useRef(false)
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: 'end' })
+    bottom.current?.scrollIntoView?.({
+      block: 'end',
+      behavior: scrolledOnce.current && !lessMotion() ? 'smooth' : 'auto',
+    })
+    if (count > 0) scrolledOnce.current = true
   }, [count, send.isPending, send.isError])
+
+  const busy = send.isPending || send.isError
+  const last = messages.data?.[count - 1]
+  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
+  // Until chosen here, the one from the Profile.
+  const usual = useMe().data?.goal_visibility
+  const [chosen, setVisibility] = useChosenVisibility(conversationId)
+  const visibility = chosen ?? usual
 
   // The text leaves the composer at once and shows in the thread; a failed
   // send keeps it there with Retry (the server forgets an unanswered message).
   // A second tap in the same frame sees the old render; the ref does not.
   const inFlight = useRef(false)
-  const busy = send.isPending || send.isError
-  function post(content: string) {
+  function post(message: OutgoingMessage) {
     if (inFlight.current) return
     inFlight.current = true
-    send.mutate(content, {
+    send.mutate(message, {
       onSettled: () => {
         inFlight.current = false
       },
@@ -54,7 +85,10 @@ export function ConversationScreen() {
   function sendText(text: string): boolean {
     const content = text.trim()
     if (!content || busy || inFlight.current) return false
-    post(content)
+    // Typed or tapped, a yes creates the goal as chosen here, also when the
+    // coach has said something else since.
+    const who = offerAnswers ? visibility : chosen
+    post(who ? { content, visibility: who } : { content })
     return true
   }
 
@@ -62,9 +96,6 @@ export function ConversationScreen() {
     e.preventDefault()
     if (sendText(draft)) setDraft('')
   }
-
-  const last = messages.data?.[count - 1]
-  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
 
   return (
     <Screen tone="aqua" fill>
@@ -90,23 +121,31 @@ export function ConversationScreen() {
           <ol className="flex flex-col gap-pack">
             {messages.data.map((m) => (
               <li key={m.id} className="flex flex-col gap-2">
-                <Bubble message={m} />
+                <Bubble message={m} rises={arrived(m)} />
                 {createdGoals[m.id]?.map((g) => (
-                  <CreatedGoalCard key={g.id} goal={g} />
+                  <CreatedGoalCard key={g.id} goal={g} rises={arrived(m)} />
                 ))}
               </li>
             ))}
             {offerAnswers ? (
-              <li className="flex flex-wrap gap-2 py-1" aria-label="Quick answers">
-                <Button onClick={() => sendText(YES)}>{YES}</Button>
-                <Button variant="secondary" onClick={() => sendText(NO)}>
-                  {NO}
-                </Button>
+              <li
+                className={cn('flex flex-col gap-3 py-1', arrived(last) && 'animate-rise [animation-delay:80ms]')}
+                aria-label="Quick answers"
+              >
+                {visibility ? (
+                  <VisibilityPicker label="Who sees this goal" value={visibility} onChange={setVisibility} />
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => sendText(YES)}>{YES}</Button>
+                  <Button variant="secondary" onClick={() => sendText(NO)}>
+                    {NO}
+                  </Button>
+                </div>
               </li>
             ) : null}
             {send.isPending || send.isError ? (
-              <li className="flex flex-col gap-2">
-                <Bubble message={{ role: 'user', content: send.variables ?? '' }} failed={send.isError} />
+              <li className="flex animate-rise flex-col gap-2">
+                <Bubble message={{ role: 'user', content: send.variables?.content ?? '' }} failed={send.isError} />
                 {send.isPending ? (
                   <span className="flex items-center gap-2 px-1 py-2 text-body font-semibold" role="status">
                     <span className="flex gap-1" aria-hidden="true">
@@ -123,13 +162,13 @@ export function ConversationScreen() {
                       <Button
                         variant="ghost"
                         onClick={() => {
-                          setDraft(send.variables ?? '')
+                          setDraft(send.variables?.content ?? '')
                           send.reset()
                         }}
                       >
                         Edit
                       </Button>
-                      <Button variant="secondary" onClick={() => post(send.variables ?? '')}>
+                      <Button variant="secondary" onClick={() => send.variables && post(send.variables)}>
                         Retry
                       </Button>
                     </div>
@@ -181,12 +220,19 @@ const Markdown = lazy(() => import('../../components/Markdown').then((m) => ({ d
 const YES = 'Yes, create goal'
 const NO = 'No, I want to change something'
 
-function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'>; failed?: boolean }) {
+type BubbleProps = {
+  message: Pick<Message, 'role' | 'content'>
+  failed?: boolean
+  /** It has just arrived. */ rises?: boolean
+}
+
+function Bubble({ message, failed, rises }: BubbleProps) {
   const mine = message.role === 'user'
   return (
     <div
       className={cn(
         'max-w-[88%] rounded-field px-4 py-3 text-body font-medium wrap-break-word',
+        rises && 'animate-rise',
         mine
           ? cn('self-end rounded-br-md bg-onyx whitespace-pre-wrap text-white', failed && 'opacity-72')
           : 'self-start rounded-bl-md bg-white',
@@ -203,12 +249,21 @@ function Bubble({ message, failed }: { message: Pick<Message, 'role' | 'content'
   )
 }
 
-function CreatedGoalCard({ goal }: { goal: Goal }) {
+function CreatedGoalCard({ goal: created, rises }: { goal: Goal; rises: boolean }) {
+  // It may have changed since on its own screen.
+  const qc = useQueryClient()
+  const goal =
+    qc.getQueryData<Goal>(keys.goal(created.id)) ??
+    qc.getQueryData<Goal[]>(keys.goals)?.find((g) => g.id === created.id) ??
+    created
   // On the aqua canvas an aqua card would vanish.
   const category = categoryTone(goal.category)
   const { card, dark } = tones[category === 'aqua' ? 'lime' : category]
   return (
-    <div className={cn('flex flex-col gap-3 rounded-card p-5', card)} data-testid="created-goal">
+    <div
+      className={cn('flex flex-col gap-3 rounded-card p-5', card, rises && 'animate-rise [animation-delay:80ms]')}
+      data-testid="created-goal"
+    >
       <span className="text-body font-semibold">
         Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
       </span>
@@ -218,6 +273,9 @@ function CreatedGoalCard({ goal }: { goal: Goal }) {
           Target {formatDate(goal.target_date)}
         </span>
       ) : null}
+      <span className={cn('text-body font-medium', dark ? 'opacity-85' : 'opacity-72')}>
+        Visible to: {visibilityOf(goal.visibility).label}
+      </span>
       <GoalSteps steps={goal.steps} />
       <Link
         to={`/goals/${goal.id}`}

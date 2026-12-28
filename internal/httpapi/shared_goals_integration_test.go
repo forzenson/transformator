@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/store"
 )
 
@@ -34,9 +33,20 @@ func requests(t *testing.T, c client, goalID any) []map[string]any {
 	return out
 }
 
-// share makes bob the partner of ann's goal by her invitation.
+// befriend makes friends of ann and each of the others.
+func befriend(t *testing.T, ann client, others ...client) {
+	t.Helper()
+	for _, c := range others {
+		ann.do("POST", "/api/friends", map[string]string{"user_id": idOf(t, c)}, 204)
+		c.do("POST", "/api/friends/"+idOf(t, ann)+"/accept", nil, 204)
+	}
+}
+
+// share makes bob, a friend by then, the partner of ann's goal by her invitation.
 func share(t *testing.T, ann, bob client, goalID string) map[string]any {
 	t.Helper()
+	status(t, ann, "POST", "/api/friends", `{"user_id":"`+idOf(t, bob)+`"}`)
+	status(t, bob, "POST", "/api/friends/"+idOf(t, ann)+"/accept", "")
 	ann.do("POST", "/api/goals/"+goalID+"/invite", map[string]string{"user_id": idOf(t, bob)}, 204)
 	return bob.do("POST", "/api/goal-requests/"+requests(t, bob, goalID)[0]["id"].(string)+"/accept", nil, 200)
 }
@@ -63,18 +73,12 @@ func TestInvitingSomeoneToAGoal(t *testing.T) {
 		t.Fatalf("a goal of one's own: %v", g)
 	}
 
-	// Everyone but the user can be invited.
-	names := map[any]bool{}
-	for _, p := range ann.do("GET", "/api/people", nil, 200)["people"].([]any) {
-		p := p.(map[string]any)
-		names[p["id"]] = true
-		if len(p) != 3 {
-			t.Fatalf("a person shows more than id, name and picture: %v", p)
-		}
-	}
-	if names[annID] {
-		t.Fatal("Ann can invite herself")
-	}
+	// Only a friend can be invited, and a request to be one is not enough.
+	ann.do("POST", path+"/invite", map[string]string{"user_id": bobID}, 404)
+	ann.do("POST", "/api/friends", map[string]string{"user_id": bobID}, 204)
+	ann.do("POST", path+"/invite", map[string]string{"user_id": bobID}, 404)
+	bob.do("POST", "/api/friends/"+annID+"/accept", nil, 204)
+	befriend(t, ann, cat)
 
 	ann.do("POST", path+"/invite", map[string]string{"user_id": annID}, 400)
 	ann.do("POST", path+"/invite", map[string]string{"user_id": id}, 404)
@@ -130,6 +134,11 @@ func TestAskingToJoinAGoal(t *testing.T) {
 
 	bob.do("POST", "/api/goals/"+hand["id"].(string)+"/join", nil, 404) // not in the Rating
 	ann.do("POST", "/api/goals/"+id+"/join", nil, 404)                  // her own
+	if a := achievement(t, bob, annID, id); a["join"] != "" {
+		t.Fatalf("a stranger may join: %v", a)
+	}
+	bob.do("POST", "/api/goals/"+id+"/join", nil, 404)
+	befriend(t, ann, bob)
 	if a := achievement(t, bob, annID, id); a["join"] != "open" {
 		t.Fatalf("before asking: %v", a)
 	}
@@ -161,18 +170,19 @@ func TestAskingToJoinAGoal(t *testing.T) {
 	}
 	bob.do("PUT", "/api/achievements/"+id+"/reaction", map[string]string{"kind": "up"}, 404)
 
-	// A private participant's goals cannot be asked for.
+	// A goal only for herself cannot be asked for.
 	other := chatGoal(t, ann, "I want to swim")
 	bob.do("POST", "/api/goals/"+other["id"].(string)+"/join", nil, 204)
-	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	show(t, ann, other["id"], "me")
 	if n := len(requests(t, bob, other["id"])); n != 0 {
 		t.Fatal("Bob's request still shows a goal Ann hid")
 	}
 	third := chatGoal(t, ann, "I want to swim 5 km")
+	show(t, ann, third["id"], "me")
 	bob.do("POST", "/api/goals/"+third["id"].(string)+"/join", nil, 404)
 }
 
-func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
+func TestTwoPeopleShareStepsAndEachGetsTheBonus(t *testing.T) {
 	srv := newServer(t)
 	ann, bob, cat := signIn(t, srv.URL, "Ann "+rand.Text()), signIn(t, srv.URL, "Bob "+rand.Text()), signIn(t, srv.URL, "Cat "+rand.Text())
 	annID, bobID := idOf(t, ann), idOf(t, bob)
@@ -227,7 +237,7 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 		t.Fatalf("an edit from old ticks: %v", e)
 	}
 
-	// An odd number of points rounds up for both.
+	// Half a point rounds up.
 	setPoints(t, id, 25)
 	if e := bob.do("POST", path+"/abandon", nil, 403); errCode(e) != "owner_only" {
 		t.Fatalf("abandoned by the partner: %v", e)
@@ -236,34 +246,76 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 		t.Fatalf("deleted under the partner: %v", e)
 	}
 	bob.do("DELETE", path, nil, 409)
-	done := complete(t, bob, id)
-	if done["points_each"] != float64(13) || done["proof"] == nil {
-		t.Fatalf("done: %v", done)
+	// Bob is done: the goal waits for Ann, and nobody has points yet.
+	half := submitProof(t, bob, id, "Bob ran", pngBytes, 200)
+	if half["status"] != "active" || half["me_done"] != true || half["partner_done"] != false || half["points_each"] != float64(38) || half["bonus"] != true {
+		t.Fatalf("Bob is done: %v", half)
 	}
-	if p := ann.do("GET", path, nil, 200); p["status"] != "done" || !reflect.DeepEqual(p["proof"], done["proof"]) {
-		t.Fatalf("Ann's view when Bob finished it: %v", p)
+	if e := submitProof(t, bob, id, "again", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("Bob done twice: %v", e)
+	}
+	g = ann.do("GET", path, nil, 200)
+	if g["me_done"] != false || g["partner_done"] != true || g["proof"] != nil || g["partner_proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("Ann's view when Bob is done: %v", g)
+	}
+	for _, who := range []string{annID, bobID} {
+		a := achievement(t, cat, who, id)
+		if p := participant(t, cat, who); p["points"] != float64(0) || p["completed"] != float64(0) || a["status"] != "active" || a["proof"] != nil {
+			t.Fatalf("%s before both are done: %v %v", who, p, a)
+		}
+	}
+	if code, _ := photoBy(t, cat, id, bobID); code != 404 {
+		t.Fatalf("Bob's photo before the goal is done: %d", code)
+	}
+	// What he has finished stays as it was; the steps may still be ticked.
+	for _, body := range []map[string]any{{"title": "Easier"}, {"description": "x"}, {"category": "x"}, {"target_date": nil}} {
+		if e := ann.do("PATCH", path, body, 409); errCode(e) != "already_done" {
+			t.Fatalf("%v after Bob finished: %v", body, e)
+		}
+	}
+	ann.do("PATCH", path, map[string]any{"tick": map[string]any{"step": 1, "text": "Run", "done": false}}, 200)
+	if e := bob.do("POST", path+"/leave", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("Bob leaves what he finished: %v", e)
+	}
+	if e := ann.do("POST", path+"/finish-alone", nil, 409); errCode(e) != "not_done" {
+		t.Fatalf("Ann ends it without a proof: %v", e)
+	}
+	cat.do("POST", path+"/finish-alone", nil, 404)
+
+	if done := submitProof(t, ann, id, "Ann ran", nil, 200); done["status"] != "done" || done["points_each"] != float64(38) || done["completed_at"] == nil ||
+		done["proof"].(map[string]any)["text"] != "Ann ran" || done["partner_proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("both are done: %v", done)
 	}
 	for _, who := range []string{annID, bobID} {
 		p := participant(t, cat, who)
 		a := achievement(t, cat, who, id)
-		if p["points"] != float64(13) || p["completed"] != float64(1) || a["points"] != float64(13) || a["partner"] == nil {
+		text := map[string]string{annID: "Ann ran", bobID: "Bob ran"}[who]
+		if p["points"] != float64(38) || p["completed"] != float64(1) || a["points"] != float64(38) || a["bonus"] != true || a["partner"] == nil ||
+			a["proof"].(map[string]any)["text"] != text {
 			t.Fatalf("%s in the Rating: %v %v", who, p, a)
 		}
 	}
+	for by, want := range map[string]int{annID: 404, bobID: 200, "x": 400} {
+		if code, _ := photoBy(t, cat, id, by); code != want {
+			t.Fatalf("photo by %s: %d", by, code)
+		}
+	}
 	// Neither deletes the other's result, and nobody leaves a finished goal.
+	bob.do("POST", path+"/finish-alone", nil, 409)
 	ann.do("DELETE", path, nil, 409)
 	bob.do("POST", path+"/leave", nil, 409)
 
-	// One of them hides their goals: the shared one hides on both cards.
-	bob.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	// Its owner hides it: it is gone from both cards.
+	bob.do("PUT", path+"/visibility", map[string]string{"visibility": "me"}, 403)
+	show(t, ann, id, "me")
 	if a := achievement(t, cat, annID, id); a != nil {
-		t.Fatalf("Bob is private, but Ann's card shows him: %v", a)
+		t.Fatalf("it is private, but Ann's card shows him: %v", a)
 	}
 	if a := achievement(t, bob, annID, id); a == nil {
 		t.Fatal("Bob does not see his own goal on Ann's card")
 	}
 	cat.do("PUT", "/api/achievements/"+id+"/reaction", map[string]string{"kind": "up"}, 404)
-	if p := participant(t, cat, annID); p["points"] != float64(13) {
+	if p := participant(t, cat, annID); p["points"] != float64(38) {
 		t.Fatalf("Ann's points: %v", p)
 	}
 }
@@ -317,6 +369,7 @@ func TestAPartnersViewReachesPhotosCategoriesAndTheCoach(t *testing.T) {
 		t.Fatalf("Bob's categories: %v", got)
 	}
 	submitProof(t, ann, id, "42 km", pngBytes, 200)
+	complete(t, bob, id)
 	photos := func() (out [3]int) {
 		for i, c := range []client{ann, bob, cat} {
 			out[i], _ = photoOf(t, c, id)
@@ -324,15 +377,11 @@ func TestAPartnersViewReachesPhotosCategoriesAndTheCoach(t *testing.T) {
 		return out
 	}
 	if got := photos(); got != [3]int{200, 200, 200} {
-		t.Fatalf("both public: %v", got)
+		t.Fatalf("public: %v", got)
 	}
-	// Either of the two going private hides it from everyone else.
-	for _, c := range []client{bob, ann} {
-		c.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
-		if got := photos(); got != [3]int{200, 200, 404} {
-			t.Fatalf("one private: %v", got)
-		}
-		c.do("PATCH", "/api/me", map[string]any{"goals_public": true}, 200)
+	show(t, ann, id, "me")
+	if got := photos(); got != [3]int{200, 200, 404} {
+		t.Fatalf("private: %v", got)
 	}
 }
 
@@ -340,6 +389,7 @@ func TestTwoAcceptsMakeOnePartner(t *testing.T) {
 	srv := newServer(t)
 	ann, bob, cat := signIn(t, srv.URL, "Ann "+rand.Text()), signIn(t, srv.URL, "Bob "+rand.Text()), signIn(t, srv.URL, "Cat "+rand.Text())
 	id := chatGoal(t, ann, "I want to run a marathon")["id"].(string)
+	befriend(t, ann, bob, cat)
 	paths := make([]string, 2)
 	for i, c := range []client{bob, cat} {
 		ann.do("POST", "/api/goals/"+id+"/invite", map[string]string{"user_id": idOf(t, c)}, 204)
@@ -411,39 +461,123 @@ func setPoints(t *testing.T, goalID string, points int) {
 	}
 }
 
-// An account from the dev sign-in has no way back in once that is off: nobody
-// would see a request made to it.
-func TestOnlyPeopleWhoCanSignInAreAskedToShareAGoal(t *testing.T) {
-	dev := newServer(t)
-	srv := newServerWith(t, config.Config{GoogleClientID: "test-client"})
-	ghost := signIn(t, dev.URL, "Ghost")
-	ghostID := idOf(t, ghost)
-	ghostGoal := chatGoal(t, ghost, "I want to run a marathon")["id"].(string)
-	ann, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":ann@example.com:Ann")
-	_, gail := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":gail@example.com:Gail")
-	paul := client{t: t, base: srv.URL}.do("POST", "/api/auth/register",
-		map[string]string{"email": strings.ToLower(rand.Text()) + "@example.com", "password": "1", "display_name": "Paul"}, 200)["user"].(map[string]any)
+// When one has finished and the other has not, the first may stop waiting: plain
+// points for them, and the other goes on alone.
+func TestFinishingASharedGoalAlone(t *testing.T) {
+	srv := newServer(t)
+	ann, bob, cat := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob"), signIn(t, srv.URL, "Cat")
+	annID, bobID := idOf(t, ann), idOf(t, bob)
+	befriend(t, bob, cat)
+	bob.do("PATCH", "/api/me", map[string]string{"goal_visibility": "friends"}, 200)
+	shared := func(points int) string {
+		id := chatGoal(t, ann, "I want to run "+rand.Text())["id"].(string)
+		setPoints(t, id, points)
+		share(t, ann, bob, id)
+		return id
+	}
+	mine := func(c client, title any) map[string]any {
+		t.Helper()
+		var found map[string]any
+		for _, g := range c.do("GET", "/api/goals", nil, 200)["goals"].([]any) {
+			if g := g.(map[string]any); g["title"] == title {
+				if found != nil {
+					t.Fatalf("two goals %v", title)
+				}
+				found = g
+			}
+		}
+		return found
+	}
+	points := func(who string, want int) {
+		t.Helper()
+		if p := participant(t, cat, who); p["points"] != float64(want) {
+			t.Fatalf("points: %v, want %d", p, want)
+		}
+	}
 
-	listed := map[any]bool{}
-	for _, p := range ann.do("GET", "/api/people", nil, 200)["people"].([]any) {
-		listed[p.(map[string]any)["id"]] = true
+	// The owner stops waiting; Bob goes on with a goal of his own.
+	id := shared(10)
+	submitProof(t, ann, id, "Ann ran", pngBytes, 200)
+	g := ann.do("POST", "/api/goals/"+id+"/finish-alone", nil, 200)
+	if g["id"] != id || g["status"] != "done" || g["partner"] != nil || g["points_each"] != float64(10) || g["proof"] == nil || g["completed_at"] == nil {
+		t.Fatalf("Ann finished alone: %v", g)
 	}
-	if !listed[gail["id"]] || !listed[paul["id"]] || listed[ghostID] {
-		t.Fatalf("Gail %v, Paul %v, ghost %v", listed[gail["id"]], listed[paul["id"]], listed[ghostID])
+	points(annID, 10)
+	his := mine(bob, g["title"])
+	if his["id"] == id || his["owner"] != true || his["status"] != "active" || his["points_each"] != float64(10) || his["visibility"] != "friends" ||
+		!reflect.DeepEqual(his["steps"], g["steps"]) {
+		t.Fatalf("Bob goes on: %v", his)
 	}
-	mine := "/api/goals/" + chatGoal(t, ann, "I want to run a marathon")["id"].(string) + "/invite"
-	ann.do("POST", mine, map[string]any{"user_id": ghostID}, 404)
-	ann.do("POST", mine, map[string]any{"user_id": paul["id"]}, 204)
+	if g := bob.do("GET", "/api/goals/"+id, nil, 200); g["id"] != his["id"] {
+		t.Fatalf("the old id leads Bob to %v", g)
+	}
+	complete(t, bob, his["id"].(string))
+	points(bobID, 10)
 
-	ann.do("POST", "/api/goals/"+ghostGoal+"/join", nil, 404)
-	join := func(c client) any {
-		return c.do("GET", "/api/rating/"+ghostID, nil, 200)["achievements"].([]any)[0].(map[string]any)["join"]
+	// The partner stops waiting; Ann goes on.
+	id = shared(20)
+	submitProof(t, bob, id, "Bob ran", pngBytes, 200)
+	g = bob.do("POST", "/api/goals/"+id+"/finish-alone", nil, 200)
+	if g["id"] == id || g["status"] != "done" || g["owner"] != true || g["points_each"] != float64(20) || g["proof"].(map[string]any)["text"] != "Bob ran" {
+		t.Fatalf("Bob finished alone: %v", g)
 	}
-	if got := join(ann); got != "" {
-		t.Fatalf("join a goal nobody answers for: %v", got)
+	if code, _ := photoOf(t, bob, g["id"].(string)); code != 200 {
+		t.Fatalf("his photo went with it: %d", code)
 	}
-	// While the dev sign-in is on, such accounts are like any other.
-	if got := join(signIn(t, dev.URL, "Dee")); got != "open" {
-		t.Fatalf("join with dev sign-in: %v", got)
+	if a := ann.do("GET", "/api/goals/"+id, nil, 200); a["status"] != "active" || a["partner"] != nil || a["partner_proof"] != nil || a["points_each"] != float64(20) {
+		t.Fatalf("Ann goes on: %v", a)
+	}
+	points(bobID, 30)
+
+	// The owner gives it up after the partner finished: he keeps his points.
+	id = shared(30)
+	complete(t, bob, id)
+	if a := ann.do("POST", "/api/goals/"+id+"/abandon", nil, 200); a["status"] != "abandoned" || a["partner"] != nil {
+		t.Fatalf("Ann gave it up: %v", a)
+	}
+	points(bobID, 60)
+	// But nobody gives up what they have finished.
+	id = shared(40)
+	complete(t, ann, id)
+	if e := ann.do("POST", "/api/goals/"+id+"/abandon", nil, 409); errCode(e) != "already_done" {
+		t.Fatalf("abandoned after the proof: %v", e)
+	}
+	// The partner leaves: done for Ann, nothing for him.
+	bob.do("POST", "/api/goals/"+id+"/leave", nil, 204)
+	if a := ann.do("GET", "/api/goals/"+id, nil, 200); a["status"] != "done" || a["points_each"] != float64(40) {
+		t.Fatalf("Bob left: %v", a)
+	}
+	points(annID, 50)
+	points(bobID, 60)
+
+	// Blocking parts them in the same way.
+	id = shared(50)
+	complete(t, bob, id)
+	other := shared(60)
+	ann.do("PUT", "/api/blocks/"+bobID, nil, 204)
+	points(bobID, 110)
+	for _, x := range []string{id, other} {
+		if a := ann.do("GET", "/api/goals/"+x, nil, 200); a["status"] != "active" || a["partner"] != nil {
+			t.Fatalf("Ann after blocking: %v", a)
+		}
+	}
+	bob.do("GET", "/api/goals/"+other, nil, 404)
+}
+
+// Both finishing in the same moment leave a done goal with both proofs.
+func TestBothFinishAtOnce(t *testing.T) {
+	srv := newServer(t)
+	ann, bob := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob")
+	for range 5 {
+		id := chatGoal(t, ann, "I want to run "+rand.Text())["id"].(string)
+		share(t, ann, bob, id)
+		var wg sync.WaitGroup
+		for _, c := range []client{ann, bob} {
+			wg.Go(func() { complete(t, c, id) })
+		}
+		wg.Wait()
+		if g := ann.do("GET", "/api/goals/"+id, nil, 200); g["status"] != "done" || g["proof"] == nil || g["partner_proof"] == nil {
+			t.Fatalf("both finished: %v", g)
+		}
 	}
 }

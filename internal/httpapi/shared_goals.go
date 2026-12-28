@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -10,8 +11,8 @@ import (
 )
 
 // A goal can be done by two people: its owner and one partner. They share its
-// steps and its result, and each gets half of the points (rounded up). Either
-// side proposes it, the other one accepts.
+// steps, each finishes it with a proof of their own, and then each gets 1.5
+// times the points. Either side proposes it, the other one accepts.
 
 // Person is what everyone signed in may see of someone else.
 type Person struct {
@@ -40,35 +41,25 @@ type GoalRequest struct {
 }
 
 type GoalRequestSubject struct {
-	ID         uuid.UUID `json:"id"`
-	Title      string    `json:"title"`
-	Category   string    `json:"category"`
-	Points     int32     `json:"points"`      // of the whole goal
-	PointsEach int32     `json:"points_each"` // for each of the two
-	TargetDate *string   `json:"target_date"`
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	Category string    `json:"category"`
+	// Visibility: the partner's card shows it as widely as the owner chose.
+	Visibility string  `json:"visibility"`
+	Points     int32   `json:"points"`      // of the whole goal
+	PointsEach int32   `json:"points_each"` // for each of the two
+	TargetDate *string `json:"target_date"`
 }
 
-// half is what each of two people gets for a goal; the goal_members view
-// counts the Rating the same way.
-func half(points int32) int32 { return (points + 1) / 2 }
+// withPartner is what each of two people gets for a goal once both have
+// finished it: 1.5 times its points, rounded up. The goal_members view counts
+// the Rating the same way.
+func withPartner(points int32) int32 { return (points*3 + 1) / 2 }
 
 // canSignIn: whether the person can come back and answer a request. Accounts
 // from the dev sign-in cannot once it is off.
 func (s *Server) canSignIn(u db.User) bool {
 	return u.GoogleSub != nil || u.PasswordHash != nil || s.cfg.DevLoginEnabled
-}
-
-func (s *Server) listPeople(w http.ResponseWriter, r *http.Request, u db.User) {
-	rows, err := s.q.ListPeople(r.Context(), db.ListPeopleParams{UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled})
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	out := make([]Person, 0, len(rows))
-	for _, p := range rows {
-		out = append(out, *toPerson(&p.ID, p.DisplayName, p.AvatarUrl, p.AvatarSetAt))
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"people": out})
 }
 
 func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.User) {
@@ -82,7 +73,7 @@ func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.U
 		gr := GoalRequest{
 			ID: q.ID, Kind: q.Kind, Incoming: (q.OwnerID == u.ID) == (q.Kind == "ask"),
 			Person:    *toPerson(&q.OtherID, q.OtherName, q.OtherAvatarUrl, q.OtherAvatarSetAt),
-			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, PointsEach: half(q.Points)},
+			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, Visibility: q.Visibility, PointsEach: withPartner(q.Points)},
 			CreatedAt: q.CreatedAt,
 		}
 		if q.TargetDate != nil {
@@ -94,7 +85,7 @@ func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.U
 	writeJSON(w, http.StatusOK, map[string]any{"requests": out})
 }
 
-// inviteToGoal: the owner proposes their goal to someone.
+// inviteToGoal: the owner proposes their goal to a friend.
 func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -120,12 +111,15 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	case g.Goal.Status != "active":
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
 		return
+	case g.Goal.Parted:
+		writeError(w, http.StatusConflict, "parted", "someone has already finished this goal with you, so it goes on alone")
+		return
 	case in.UserID == u.ID:
 		writeError(w, http.StatusBadRequest, "invalid", "invite someone else")
 		return
 	}
-	if p, err := s.q.GetUser(r.Context(), in.UserID); isNotFound(err) || err == nil && !s.canSignIn(p) {
-		writeError(w, http.StatusNotFound, "not_found", "no such person")
+	if rel, err := s.q.GetRelation(r.Context(), db.GetRelationParams{Viewer: u.ID, Person: in.UserID}); err == nil && rel.Relation != "friend" {
+		writeError(w, http.StatusNotFound, "not_found", "only a friend can be invited")
 		return
 	} else if err != nil {
 		internalError(w, r, err)
@@ -135,13 +129,13 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	s.requested(w, r, n, err)
 }
 
-// askToJoin: someone who sees a goal in the Rating proposes to do it together.
+// askToJoin: a friend who sees a goal in the Rating proposes to do it together.
 func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled}); isNotFound(err) {
+	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID}); isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "no such goal to join")
 		return
 	} else if err != nil {
@@ -177,6 +171,14 @@ func (s *Server) acceptGoalRequest(w http.ResponseWriter, r *http.Request, u db.
 	}
 	defer tx.Rollback(r.Context())
 	q := s.q.WithTx(tx)
+	pair, err := q.GetGoalRequestPair(r.Context(), id)
+	if err == nil {
+		err = q.LockPair(r.Context(), db.LockPairParams{A: pair.OwnerID, B: pair.UserID})
+	}
+	if err != nil && !isNotFound(err) {
+		internalError(w, r, err)
+		return
+	}
 	g, err := q.AcceptGoalRequest(r.Context(), db.AcceptGoalRequestParams{ID: id, UserID: u.ID})
 	if isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "this request is no longer open")
@@ -216,7 +218,8 @@ func (s *Server) deleteGoalRequest(w http.ResponseWriter, r *http.Request, u db.
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// leaveGoal: the partner stops doing a goal; its owner goes on alone.
+// leaveGoal: the partner stops doing a goal; its owner goes on alone. One who
+// has finished it leaves through finishAlone.
 func (s *Server) leaveGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -232,8 +235,75 @@ func (s *Server) leaveGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 			writeError(w, http.StatusConflict, "not_partner", "only a goal's partner can leave it; its owner can abandon it")
 			return
 		}
-		s.refusedChange(w, r, id, u, false)
+		s.refusedChange(w, r, id, u, true)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// finishAlone: the user, who has finished a shared goal, stops waiting for the
+// other person. It is done for the user with its plain points, and the other
+// one goes on alone. Answers with the user's goal, a new one for a partner.
+func (s *Server) finishAlone(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	mine, waiting := id, false
+	err := s.inTx(r, func(q *db.Queries) error {
+		g, err := q.LockGoal(r.Context(), db.LockGoalParams{ID: id, UserID: u.ID})
+		if isNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		done := g.OwnerDoneAt
+		if g.OwnerID != u.ID {
+			done = g.PartnerDoneAt
+		}
+		if waiting = done != nil; !waiting {
+			return nil
+		}
+		copied, err := part(r.Context(), q, g)
+		if g.OwnerID != u.ID {
+			mine = copied
+		}
+		return err
+	})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if !waiting {
+		g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
+		if err == nil && g.Goal.Status == "active" {
+			writeError(w, http.StatusConflict, "not_done", "finish the goal with a proof first")
+			return
+		}
+		s.refusedChange(w, r, id, u, false)
+		return
+	}
+	s.writeGoal(w, r, mine, u)
+}
+
+// part ends the sharing of a goal in progress, locked by the caller. It stays
+// its owner's. When either has finished it, the partner gets a goal of their
+// own (its id is returned), whoever has finished gets the plain points, and
+// neither goal can be shared again.
+func part(ctx context.Context, q *db.Queries, g db.Goal) (uuid.UUID, error) {
+	var copied uuid.UUID
+	if g.PartnerID != nil && (g.OwnerDoneAt != nil || g.PartnerDoneAt != nil) {
+		var err error
+		if copied, err = q.CopyGoalForPartner(ctx, g.ID); err != nil {
+			return copied, err
+		}
+		if err := q.MoveProof(ctx, db.MoveProofParams{NewGoal: copied, GoalID: g.ID, UserID: *g.PartnerID}); err != nil {
+			return copied, err
+		}
+	}
+	if err := q.EndPartnership(ctx, g.ID); err != nil {
+		return copied, err
+	}
+	return copied, q.DeleteGoalRequests(ctx, g.ID)
 }

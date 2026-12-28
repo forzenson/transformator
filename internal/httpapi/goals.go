@@ -69,8 +69,9 @@ func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		Description string  `json:"description"`
 		TargetDate  *string `json:"target_date"`
 		Category    string  `json:"category"`
+		Visibility  *string `json:"visibility"`
 	}
-	if !decode(w, r, &in) {
+	if !decode(w, r, &in) || !validVisibility(w, in.Visibility) {
 		return
 	}
 	in.Title = strings.TrimSpace(in.Title)
@@ -92,6 +93,7 @@ func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	// checks that the goal is realistic first.
 	g, err := s.q.CreateGoal(r.Context(), db.CreateGoalParams{
 		OwnerID: u.ID, Category: category, Title: in.Title, Description: in.Description, TargetDate: date,
+		Visibility: in.Visibility,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -105,11 +107,18 @@ func (s *Server) getGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	if !ok {
 		return
 	}
+	// Someone who still has the shared goal open after the two parted gets
+	// the copy that is theirs since.
+	if copied, err := s.q.GetPartedCopy(r.Context(), db.GetPartedCopyParams{ID: id, UserID: u.ID}); err == nil {
+		id = copied
+	} else if !isNotFound(err) {
+		internalError(w, r, err)
+		return
+	}
 	s.writeGoal(w, r, id, u)
 }
 
-// writeGoal answers with the goal as the user sees it now, with its proof
-// once done.
+// writeGoal answers with the goal as the user sees it now, with its proofs.
 func (s *Server) writeGoal(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User) {
 	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	if isNotFound(err) {
@@ -121,14 +130,16 @@ func (s *Server) writeGoal(w http.ResponseWriter, r *http.Request, id uuid.UUID,
 		return
 	}
 	out := toSharedGoal(g, u.ID)
-	if g.Goal.Status == "done" {
-		pr, err := s.q.GetProof(r.Context(), db.GetProofParams{GoalID: id, UserID: u.ID})
-		if err != nil && !isNotFound(err) {
-			internalError(w, r, err)
-			return
-		}
-		if err == nil {
-			out.Proof = &Proof{Text: pr.Text, HasPhoto: pr.HasPhoto}
+	proofs, err := s.q.ListProofs(r.Context(), db.ListProofsParams{GoalID: id, UserID: u.ID})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	for _, p := range proofs {
+		if p.UserID == nil || *p.UserID == u.ID {
+			out.Proof = &Proof{Text: p.Text, HasPhoto: p.HasPhoto}
+		} else {
+			out.PartnerProof = &Proof{Text: p.Text, HasPhoto: p.HasPhoto}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -245,6 +256,42 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	s.writeGoal(w, r, id, u)
 }
 
+// validVisibility answers 400 for anything but the three choices; nil, none
+// made, is fine.
+func validVisibility(w http.ResponseWriter, v *string) bool {
+	if v == nil || *v == "everyone" || *v == "friends" || *v == "me" {
+		return true
+	}
+	writeError(w, http.StatusBadRequest, "invalid", "visibility must be everyone, friends or me")
+	return false
+}
+
+// setVisibility changes who sees a goal, a finished one too. Points stay.
+func (s *Server) setVisibility(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Visibility string `json:"visibility"`
+	}
+	if !decode(w, r, &in) || !validVisibility(w, &in.Visibility) {
+		return
+	}
+	n, err := s.q.SetGoalVisibility(r.Context(), db.SetGoalVisibilityParams{ID: id, OwnerID: u.ID, Visibility: in.Visibility})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		if _, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID}); err == nil {
+			writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
+			return
+		}
+	}
+	s.writeGoal(w, r, id, u)
+}
+
 // stepTick ticks or unticks one step: its number from 1, and its text as the
 // user saw it, so a tick never lands on a step that moved meanwhile.
 type stepTick struct {
@@ -254,9 +301,10 @@ type stepTick struct {
 }
 
 // refusedChange says why a change to a goal was refused: it is not the user's
-// (404), it is finished (409: done and abandoned goals stay as they are), only
-// its owner may do that (403), or its steps changed meanwhile (409).
-func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, ownerOnly bool) {
+// (404), it is finished (409: done and abandoned goals stay as they are), one of
+// its two people has finished it (409), only its owner may do that (403), or its
+// steps changed meanwhile (409). what: the change is to the goal, not its steps.
+func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.UUID, u db.User, what bool) {
 	g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
 	switch {
 	case isNotFound(err):
@@ -265,7 +313,9 @@ func (s *Server) refusedChange(w http.ResponseWriter, r *http.Request, id uuid.U
 		internalError(w, r, err)
 	case g.Goal.Status != "active":
 		writeError(w, http.StatusConflict, "not_active", "this goal is finished and can no longer change")
-	case ownerOnly && g.Goal.OwnerID != u.ID:
+	case what && (g.Goal.OwnerDoneAt != nil || g.Goal.PartnerDoneAt != nil):
+		writeError(w, http.StatusConflict, "already_done", "one of you has finished this goal, so it can no longer change")
+	case what && g.Goal.OwnerID != u.ID:
 		writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
 	default:
 		writeError(w, http.StatusConflict, "steps_changed", "the steps changed meanwhile: reload the goal")

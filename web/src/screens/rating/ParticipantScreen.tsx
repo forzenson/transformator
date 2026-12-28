@@ -1,5 +1,6 @@
-import { Award, createLucideIcon, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import type { ReactNode } from 'react'
+import { Award, createLucideIcon, Eye, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router'
 import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
 import { useMe } from '../../api/hooks/auth'
@@ -7,8 +8,10 @@ import { useAskToJoin } from '../../api/hooks/sharedGoals'
 import { useParticipant, useReact } from '../../api/hooks/rating'
 import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { RelationAction } from '../friends/RelationAction'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -16,15 +19,17 @@ import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { formatDate, formatDay, plural } from '../../lib/format'
+import { visibilityOf } from '../../lib/visibility'
 
 /** One participant's card: place, points, scored goals in progress and achievements. */
 export function ParticipantScreen() {
   const { userId = '' } = useParams()
   const card = useParticipant(userId)
+  const back = (useLocation().state as { back?: string } | null)?.back ?? '/rating'
 
   return (
     <Screen tone="lime">
-      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back="/rating" written />
+      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back={back} written />
       {card.isPending ? (
         <Loading />
       ) : card.isError ? (
@@ -40,7 +45,7 @@ export function ParticipantScreen() {
   )
 }
 
-function Fact({ label, value }: { label: string; value: number }) {
+function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <dt className="text-label font-semibold opacity-72">{label}</dt>
@@ -49,34 +54,51 @@ function Fact({ label, value }: { label: string; value: number }) {
   )
 }
 
-function ParticipantView({ card: { participant: p, achievements } }: { card: ParticipantCard }) {
+function ParticipantView({ card: { participant: p, relation, achievements } }: { card: ParticipantCard }) {
+  const active = achievements.filter((a) => a.status === 'active')
+  const done = achievements.filter((a) => a.status === 'done')
+  const hidden = p.active + p.completed - achievements.length
   return (
     <div className="flex flex-col gap-pack">
       <Card tone="onyx" className="flex flex-col gap-6">
         <Avatar name={p.display_name} url={p.avatar_url} size="size-20 text-section" />
         <dl className="grid grid-cols-3 gap-2">
-          <Fact label="Place" value={p.rank} />
+          <Fact label="Place" value={p.rank || '–'} />
           <Fact label="Points" value={p.points} />
           <Fact label="In progress" value={p.active} />
         </dl>
         <RankProgress points={p.points} dark />
+        {relation && relation !== 'self' ? <RelationAction person={p} relation={relation} variant="secondary" /> : null}
       </Card>
-      {p.goals_private && achievements.length === 0 ? (
-        <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>
+      {achievements.length === 0 && p.active + p.completed > 0 ? (
+        <EmptyState title="Goals are hidden">
+          You see {p.display_name}’s points and place, but not the goals.
+        </EmptyState>
       ) : (
         <>
-          <Section title="In progress" items={achievements.filter((a) => a.status === 'active')} ownerId={p.id} />
-          <Section
-            title={plural(achievements.filter((a) => a.status === 'done').length, 'achievement')}
-            items={achievements.filter((a) => a.status === 'done')}
-            ownerId={p.id}
-            empty="No achievements yet"
-          />
+          <Section title="In progress" items={active} ownerId={p.id} />
+          {done.length > 0 || p.completed === 0 ? (
+            <Section
+              title={plural(done.length, 'achievement')}
+              items={done}
+              ownerId={p.id}
+              empty="No achievements yet"
+            />
+          ) : null}
+          {hidden > 0 ? (
+            <p className="px-1 pt-2 text-body font-semibold">
+              {plural(hidden, 'more goal')} you cannot see. The points count them too.
+            </p>
+          ) : null}
         </>
       )}
     </div>
   )
 }
+
+/** On a shared goal it is the choice of whoever made it, who may not be the one on this card. */
+const visibleTo = ({ visibility, partner }: Achievement) =>
+  !partner ? visibilityOf(visibility).label : visibility === 'me' ? 'Only the two of you' : 'Friends of whoever made it'
 
 function Section({
   title,
@@ -102,6 +124,7 @@ function Section({
               <div className="flex items-center gap-2">
                 <CategoryIcon category={a.category} />
                 <span className="w-0 flex-1 truncate text-body font-semibold">{a.category || 'No category'}</span>
+                {a.bonus ? <BonusBadge /> : null}
                 <span className="rounded-full bg-lime px-3 py-1.5 font-display text-badge whitespace-nowrap">
                   {a.points} pts
                 </span>
@@ -127,9 +150,15 @@ function Section({
                   <span className="min-w-0 wrap-break-word">Together with {a.partner.display_name}</span>
                 </p>
               ) : null}
+              {a.visibility !== 'everyone' ? (
+                <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
+                  <Eye aria-hidden="true" size={16} className="shrink-0" />
+                  Visible to: {visibleTo(a)}
+                </p>
+              ) : null}
               {a.proof ? (
                 <div className="mt-3">
-                  <ProofView goalId={a.id} proof={a.proof} tapToLoad />
+                  <ProofView goalId={a.id} proof={a.proof} by={ownerId} tapToLoad />
                 </div>
               ) : null}
               <ReactionBar ownerId={ownerId} achievement={a} />

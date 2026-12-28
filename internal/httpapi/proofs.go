@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
+
 	"github.com/forzenson/transformator/internal/db"
 )
 
@@ -16,9 +18,10 @@ const (
 	maxProofPhoto = 1 << 20
 )
 
-// completeGoal marks an active goal done with its proof: multipart form
+// completeGoal finishes an active goal for the user with their proof (a shared
+// one is done once the other person has finished it too): multipart form
 // fields "text" (required) and "photo" (optional JPEG, PNG or WebP; the web
-// app sends a resized JPEG). The goal can never change status again.
+// app sends a resized JPEG). There is no way back.
 func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -72,10 +75,10 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 		return
 	}
 	if n == 0 {
-		s.refusedChange(w, r, id, u, false)
+		s.refusedChange(w, r, id, u, true)
 		return
 	}
-	if err := q.InsertProof(r.Context(), db.InsertProofParams{GoalID: id, Text: text, Photo: photo, PhotoType: photoType}); err != nil {
+	if err := q.InsertProof(r.Context(), db.InsertProofParams{GoalID: id, UserID: u.ID, Text: text, Photo: photo, PhotoType: photoType}); err != nil {
 		internalError(w, r, err)
 		return
 	}
@@ -98,13 +101,26 @@ func readPhoto(f multipart.File) ([]byte, error) {
 }
 
 // abandonGoal gives up an active goal, for its partner too: no points, no
-// proof, no way back.
+// proof, no way back. A partner who has finished it keeps theirs.
 func (s *Server) abandonGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	n, err := s.q.AbandonGoal(r.Context(), db.AbandonGoalParams{ID: id, OwnerID: u.ID})
+	var n int64
+	err := s.inTx(r, func(q *db.Queries) error {
+		g, err := q.LockGoal(r.Context(), db.LockGoalParams{ID: id, UserID: u.ID})
+		if isNotFound(err) {
+			return nil
+		}
+		if err == nil && g.OwnerID == u.ID && g.OwnerDoneAt == nil && g.PartnerDoneAt != nil {
+			_, err = part(r.Context(), q, g)
+		}
+		if err == nil {
+			n, err = q.AbandonGoal(r.Context(), db.AbandonGoalParams{ID: id, OwnerID: u.ID})
+		}
+		return err
+	})
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -117,14 +133,23 @@ func (s *Server) abandonGoal(w http.ResponseWriter, r *http.Request, u db.User) 
 }
 
 // proofPhoto serves a proof photo to the goal's owner and partner, or to anyone
-// signed in when the achievement shows in the Rating. The page loads it with the token and
+// who may see the achievement in the Rating; ?by= says whose of the two. The page loads it with the token and
 // shows it from a blob.
 func (s *Server) proofPhoto(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	p, err := s.q.GetProofPhoto(r.Context(), db.GetProofPhotoParams{GoalID: id, Viewer: u.ID})
+	params := db.GetProofPhotoParams{GoalID: id, Viewer: u.ID}
+	if by := r.URL.Query().Get("by"); by != "" {
+		person, err := uuid.Parse(by)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid", "by must be a user id")
+			return
+		}
+		params.By = &person
+	}
+	p, err := s.q.GetProofPhoto(r.Context(), params)
 	if isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "no such photo")
 		return

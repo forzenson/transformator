@@ -1,6 +1,7 @@
 import { MessageCircle, Target, Trophy, User, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
+import { useFriends } from '../api/hooks/friends'
 import { useGoalRequests } from '../api/hooks/sharedGoals'
 import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
@@ -10,14 +11,14 @@ type Tab = {
   to: string
   label: string
   icon: LucideIcon
-  /** Other path prefixes that light this tab. */ also?: string
+  /** Other path prefixes that light this tab. */ also?: string[]
 }
 
 const tabs: Tab[] = [
-  { to: '/', label: 'Coach', icon: MessageCircle, also: '/chat' },
+  { to: '/', label: 'Coach', icon: MessageCircle, also: ['/chat'] },
   { to: '/goals', label: 'My Goals', icon: Target },
   { to: '/rating', label: 'Rating', icon: Trophy },
-  { to: '/profile', label: 'Profile', icon: User, also: '/how-it-works' },
+  { to: '/profile', label: 'Profile', icon: User, also: ['/how-it-works', '/friends', '/add/'] },
 ]
 
 /**
@@ -40,7 +41,11 @@ export function AppShell() {
     // The same screen under a new address (a filter): it stays where it is.
     else places.current.set(key, main.current.scrollTop)
   }, [pathname, key, back])
-  const waiting = useGoalRequests().data?.filter((q) => q.incoming).length ?? 0
+  // What waits for an answer, by tab.
+  const waiting: Record<string, number> = {
+    '/goals': useGoalRequests().data?.filter((q) => q.incoming).length ?? 0,
+    '/profile': useFriends().data?.incoming.length ?? 0,
+  }
   return (
     // A toast makes the bar taller: screens keep clear of both.
     <div className="relative h-full" style={{ '--toast': toast ? '64px' : '0px' } as CSSProperties}>
@@ -68,7 +73,7 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   'flex flex-col items-center justify-center gap-1 rounded-full text-label transition',
-                  isActive || (t.also && pathname.startsWith(t.also))
+                  isActive || t.also?.some((p) => pathname.startsWith(p))
                     ? 'bg-lime font-extrabold text-onyx'
                     : 'font-semibold text-white',
                 )
@@ -76,7 +81,7 @@ export function AppShell() {
             >
               <span className="relative">
                 <t.icon aria-hidden="true" size={20} />
-                {t.to === '/goals' && waiting > 0 ? (
+                {waiting[t.to] ? (
                   <span
                     aria-hidden="true"
                     className="absolute -top-1 -right-1.5 size-3 rounded-full border-2 border-onyx bg-aqua"
@@ -84,7 +89,7 @@ export function AppShell() {
                 ) : null}
               </span>
               {t.label}
-              {t.to === '/goals' && waiting > 0 ? <span className="sr-only">, {waiting} to answer</span> : null}
+              {waiting[t.to] ? <span className="sr-only">, {waiting[t.to]} to answer</span> : null}
             </NavLink>
           ))}
         </nav>

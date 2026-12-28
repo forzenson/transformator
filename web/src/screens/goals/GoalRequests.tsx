@@ -1,6 +1,7 @@
 import { useAcceptRequest, useDropRequest, useGoalRequests } from '../../api/hooks/sharedGoals'
 import type { GoalRequest } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { ErrorText } from '../../components/States'
 import { formatDate } from '../../lib/format'
@@ -35,7 +36,7 @@ function Request({ request: q }: { request: GoalRequest }) {
         ? `${name} wants to do your goal together`
         : `You asked ${name} to do this goal together`
   const facts = [
-    q.goal.points > 0 ? `${q.goal.points_each} of ${q.goal.points} pts each` : 'No points',
+    q.goal.points > 0 ? `${q.goal.points_each} pts each, not ${q.goal.points}` : 'No points',
     q.goal.target_date ? `by ${formatDate(q.goal.target_date)}` : '',
   ].filter(Boolean)
   return (
@@ -44,7 +45,10 @@ function Request({ request: q }: { request: GoalRequest }) {
         <Avatar name={name} url={q.person.avatar_url} size="size-11 text-body border-[1.5px] border-onyx" />
         <p className="min-w-0 flex-1 text-body font-semibold wrap-break-word">{says}</p>
       </div>
-      <p className="text-goal-sm font-extrabold wrap-break-word">{q.goal.title}</p>
+      <div className="flex items-start gap-2">
+        <p className="w-0 flex-1 text-goal-sm font-extrabold wrap-break-word">{q.goal.title}</p>
+        {q.goal.points > 0 ? <BonusBadge /> : null}
+      </div>
       <p className="text-body font-medium opacity-72">{facts.join(' · ')}</p>
       <div className="flex flex-wrap gap-2">
         {q.incoming ? (

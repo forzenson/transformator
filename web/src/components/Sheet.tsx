@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { lessMotion } from '../lib/motion'
 import { IconButton } from './IconButton'
 
 type Props = {
@@ -13,6 +14,40 @@ type Props = {
 // File inputs are hidden behind a button.
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled, [type=file]), select:not(:disabled), textarea:not(:disabled)'
+
+/**
+ * Lets the sheet slide away after React has removed it, however that came
+ * about: closed, or gone with the screen part that held it. What slides is the
+ * removed node itself, out of reach of taps, focus and screen readers.
+ */
+function SlideAway({ children }: { children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = root.current
+    return () => {
+      const [backdrop, panel] = (el?.children ?? []) as unknown as HTMLElement[]
+      if (!el || !backdrop || !panel?.animate || lessMotion()) return
+      const scrolled = panel.scrollTop
+      queueMicrotask(() => {
+        if (el.isConnected) return // not removed after all
+        el.inert = true
+        el.ariaHidden = 'true'
+        backdrop.style.animation = panel.style.animation = 'none'
+        document.body.append(el)
+        panel.scrollTop = scrolled
+        const how: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
+        backdrop.animate({ opacity: [1, 0] }, how)
+        const gone = panel.animate({ transform: ['none', 'translateY(100%)'] }, how)
+        gone.onfinish = gone.oncancel = () => el.remove()
+      })
+    }
+  }, [])
+  return (
+    <div ref={root} className="fixed inset-0 z-50 flex items-end justify-center">
+      {children}
+    </div>
+  )
+}
 
 /** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
 export function Sheet({ open, title, onClose, children }: Props) {
@@ -54,7 +89,7 @@ export function Sheet({ open, title, onClose, children }: Props) {
   // Outside the screen: one with a view-transition name is its own stacking
   // context, and the tab bar would cover the sheet.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <SlideAway>
       <div className="absolute inset-0 animate-fade-in bg-onyx/60" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
@@ -73,7 +108,7 @@ export function Sheet({ open, title, onClose, children }: Props) {
         </div>
         {children}
       </div>
-    </div>,
+    </SlideAway>,
     document.body,
   )
 }

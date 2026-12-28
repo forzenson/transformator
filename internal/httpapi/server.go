@@ -108,15 +108,24 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/goals/{id}", auth(s.deleteGoal))
 	mux.Handle("POST /api/goals/{id}/complete", auth(s.completeGoal))
 	mux.Handle("POST /api/goals/{id}/abandon", auth(s.abandonGoal))
+	mux.Handle("PUT /api/goals/{id}/visibility", auth(s.setVisibility))
 	mux.Handle("GET /api/goals/{id}/proof/photo", auth(s.proofPhoto))
 
 	mux.Handle("POST /api/goals/{id}/invite", auth(s.inviteToGoal))
 	mux.Handle("POST /api/goals/{id}/join", auth(s.askToJoin))
 	mux.Handle("POST /api/goals/{id}/leave", auth(s.leaveGoal))
+	mux.Handle("POST /api/goals/{id}/finish-alone", auth(s.finishAlone))
 	mux.Handle("GET /api/goal-requests", auth(s.listGoalRequests))
 	mux.Handle("POST /api/goal-requests/{id}/accept", auth(s.acceptGoalRequest))
 	mux.Handle("DELETE /api/goal-requests/{id}", auth(s.deleteGoalRequest))
-	mux.Handle("GET /api/people", auth(s.listPeople))
+
+	mux.Handle("GET /api/friends", auth(s.listFriends))
+	mux.Handle("POST /api/friends", auth(s.askFriend))
+	mux.Handle("POST /api/friends/{id}/accept", auth(s.acceptFriend))
+	mux.Handle("DELETE /api/friends/{id}", auth(s.removeFriend))
+	mux.Handle("PUT /api/blocks/{id}", auth(s.blockUser))
+	mux.Handle("DELETE /api/blocks/{id}", auth(s.unblockUser))
+	mux.Handle("GET /api/users/{username}", auth(s.findUser))
 
 	mux.Handle("GET /api/categories", auth(s.listCategories))
 

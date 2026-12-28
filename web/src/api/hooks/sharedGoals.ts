@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { request } from '../client'
 import { keys } from '../keys'
-import type { Goal, GoalRequest, Person } from '../types'
+import type { Goal, GoalRequest } from '../types'
 
 /** Proposals to do a goal together, to and from the user. */
 export function useGoalRequests() {
@@ -11,15 +11,6 @@ export function useGoalRequests() {
       request<{ requests: GoalRequest[] }>('/api/goal-requests', { signal }).then((r) => r.requests),
     // Someone may ask while the app is open.
     refetchInterval: 60_000,
-  })
-}
-
-/** Everyone else with an account, to invite. */
-export function usePeople(enabled: boolean) {
-  return useQuery({
-    queryKey: keys.people,
-    queryFn: ({ signal }) => request<{ people: Person[] }>('/api/people', { signal }).then((r) => r.people),
-    enabled,
   })
 }
 

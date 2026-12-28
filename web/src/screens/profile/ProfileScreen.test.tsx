@@ -94,7 +94,7 @@ it('saves body details and private goals, and clears a number', async () => {
   await userEvent.type(screen.getByLabelText('Height, cm'), '168')
   await userEvent.clear(screen.getByLabelText('Weight, kg'))
   await userEvent.selectOptions(screen.getByLabelText('Gender'), 'female')
-  await userEvent.click(screen.getByRole('radio', { name: /Private/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Only me' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByText('Saved.')).toBeInTheDocument()
   const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')
@@ -103,7 +103,7 @@ it('saves body details and private goals, and clears a number', async () => {
     height_cm: 168,
     weight_kg: null,
     sex: 'female',
-    goals_public: false,
+    goal_visibility: 'me',
   })
 })
 
@@ -154,7 +154,6 @@ it('shows my rank and the way to the next one', async () => {
             id: 'u2',
             display_name: 'Bob',
             avatar_url: '',
-            goals_private: false,
             rank: 1,
             points: 350,
             completed: 9,
@@ -164,7 +163,6 @@ it('shows my rank and the way to the next one', async () => {
             id: 'u1',
             display_name: 'Ann',
             avatar_url: '',
-            goals_private: false,
             rank: 2,
             points: 130,
             completed: 3,

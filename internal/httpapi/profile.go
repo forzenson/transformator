@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/forzenson/transformator/internal/db"
 )
@@ -23,20 +24,36 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u db.User) {
 // the Google photo come from Google. Numbers take null to clear them.
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		DisplayName *string         `json:"display_name"`
-		Country     *string         `json:"country"`
-		City        *string         `json:"city"`
-		About       *string         `json:"about"`
-		Sex         *string         `json:"sex"`
-		GoalsPublic *bool           `json:"goals_public"`
-		HeightCM    json.RawMessage `json:"height_cm"`
-		WeightKG    json.RawMessage `json:"weight_kg"`
-		Age         json.RawMessage `json:"age"`
+		DisplayName    *string         `json:"display_name"`
+		Username       *string         `json:"username"`
+		Country        *string         `json:"country"`
+		City           *string         `json:"city"`
+		About          *string         `json:"about"`
+		Sex            *string         `json:"sex"`
+		GoalVisibility *string         `json:"goal_visibility"`
+		GoalsPublic    *bool           `json:"goals_public"` // from web apps cached before goal_visibility
+		HeightCM       json.RawMessage `json:"height_cm"`
+		WeightKG       json.RawMessage `json:"weight_kg"`
+		Age            json.RawMessage `json:"age"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	p := db.UpdateProfileParams{ID: u.ID, GoalsPublic: in.GoalsPublic}
+	p := db.UpdateProfileParams{ID: u.ID, GoalVisibility: in.GoalVisibility}
+	if !validVisibility(w, in.GoalVisibility) {
+		return
+	}
+	hide := false
+	if in.GoalsPublic != nil && in.GoalVisibility == nil && *in.GoalsPublic != (u.GoalVisibility != "me") {
+		// That switch hid the goals there were, not only new ones. Turned on
+		// again it leaves them hidden: they may have been hidden one by one.
+		hide = !*in.GoalsPublic
+		v := "me"
+		if *in.GoalsPublic {
+			v = "everyone"
+		}
+		p.GoalVisibility = &v
+	}
 	if in.DisplayName != nil {
 		n := strings.TrimSpace(*in.DisplayName)
 		if n == "" || len([]rune(n)) > 80 {
@@ -44,6 +61,14 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 			return
 		}
 		p.DisplayName = &n
+	}
+	if in.Username != nil {
+		n, ok := cleanUsername(*in.Username)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid", "username must be 3–20 letters a–z, digits or _")
+			return
+		}
+		p.Username = &n
 	}
 	for _, f := range []struct {
 		name string
@@ -95,7 +120,17 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		}
 		*f.out = &v
 	}
-	user, err := s.q.UpdateProfile(r.Context(), p)
+	var user db.User
+	err := s.inTx(r, func(q *db.Queries) (err error) {
+		if user, err = q.UpdateProfile(r.Context(), p); err == nil && hide {
+			err = q.HideGoals(r.Context(), u.ID)
+		}
+		return err
+	})
+	if e := (*pgconn.PgError)(nil); errors.As(err, &e) && e.ConstraintName == "users_username_idx" {
+		writeError(w, http.StatusConflict, "username_taken", "someone else has this username")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return

@@ -17,7 +17,9 @@ import (
 type User struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
-	Email       string    `json:"email"`
+	// Username finds them among friends; made up until they choose one.
+	Username string `json:"username"`
+	Email    string `json:"email"`
 	// AvatarURL is the uploaded picture if there is one, else the Google photo.
 	AvatarURL    string `json:"avatar_url"`
 	CustomAvatar bool   `json:"custom_avatar"`
@@ -28,9 +30,12 @@ type User struct {
 	WeightKG     *int16 `json:"weight_kg"`
 	Age          *int16 `json:"age"`
 	Sex          string `json:"sex"` // '' | male | female | other
-	GoalsPublic  bool   `json:"goals_public"`
-	Garmin       Garmin `json:"garmin"`
-	Apple        Apple  `json:"apple"`
+	// GoalVisibility is what new goals start with.
+	GoalVisibility string `json:"goal_visibility"`
+	// GoalsPublic is for web apps cached before goal_visibility: whether new goals show at all.
+	GoalsPublic bool   `json:"goals_public"`
+	Garmin      Garmin `json:"garmin"`
+	Apple       Apple  `json:"apple"`
 }
 
 // avatarURL is where a participant's picture is: our own copy of an upload
@@ -58,23 +63,34 @@ type Goal struct {
 	Description string    `json:"description"`
 	Status      string    `json:"status"`
 	TargetDate  *string   `json:"target_date"` // YYYY-MM-DD
-	Points      int32     `json:"points"`
-	// PointsEach is what each person gets: all of them, or half of a shared goal.
+	// Visibility: who else sees it: everyone, the owner's friends, or me (nobody else).
+	Visibility string `json:"visibility"`
+	Points     int32  `json:"points"`
+	// PointsEach is what each person gets: Points, or 1.5 times as many for
+	// doing it together (Bonus); half on shared goals done before the bonus.
 	PointsEach int32 `json:"points_each"`
+	Bonus      bool  `json:"bonus"`
 	// Owner: the user made this goal; false when they are its partner.
-	Owner       bool       `json:"owner"`
-	Partner     *Person    `json:"partner"` // the other person of a shared goal
+	Owner   bool    `json:"owner"`
+	Partner *Person `json:"partner"` // the other person of a shared goal
+	// Whether each of the two has finished a shared goal; it is done once both have.
+	MeDone      bool `json:"me_done"`
+	PartnerDone bool `json:"partner_done"`
+	// Parted: it was shared until one of the two finished it alone; it cannot be shared again.
+	Parted      bool       `json:"parted"`
 	CompletedAt *time.Time `json:"completed_at"`
 	FromChat    bool       `json:"from_chat"`
 	Steps       []string   `json:"steps"`      // the goal's steps, in order
 	StepsDone   []bool     `json:"steps_done"` // ticked steps, one entry per step
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
-	Proof       *Proof     `json:"proof,omitempty"` // GET /api/goals/{id} of a done goal
+	// On GET /api/goals/{id}: the user's proof and the other person's.
+	Proof        *Proof `json:"proof,omitempty"`
+	PartnerProof *Proof `json:"partner_proof,omitempty"`
 }
 
 // Proof is what the participant showed when they finished a goal; the photo
-// is at /api/goals/{id}/proof/photo.
+// is at /api/goals/{id}/proof/photo?by={user id}.
 type Proof struct {
 	Text     string `json:"text"`
 	HasPhoto bool   `json:"has_photo"`
@@ -86,12 +102,10 @@ type Participant struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
 	AvatarURL   string    `json:"avatar_url"`
-	// GoalsPrivate: the participant hides their achievements from others.
-	GoalsPrivate bool  `json:"goals_private"`
-	Rank         int   `json:"rank"`
-	Points       int32 `json:"points"`
-	Completed    int32 `json:"completed"`
-	Active       int32 `json:"active"`
+	Rank        int       `json:"rank"`
+	Points      int32     `json:"points"`
+	Completed   int32     `json:"completed"`
+	Active      int32     `json:"active"`
 }
 
 type Achievement struct {
@@ -99,13 +113,15 @@ type Achievement struct {
 	Title       string     `json:"title"`
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
+	Bonus       bool       `json:"bonus"` // the points are 1.5 times the goal's, for doing it together
+	Visibility  string     `json:"visibility"`
 	Status      string     `json:"status"`      // active (in progress) or done
 	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
 	CompletedAt *time.Time `json:"completed_at"`
 	Reactions   Reactions  `json:"reactions"`
-	Proof       *Proof     `json:"proof"`   // null for goals finished before proofs
-	Partner     *Person    `json:"partner"` // who it is shared with; points are then halved
-	// Join: whether the viewer may do it together with its owner: '' (no),
+	Proof       *Proof     `json:"proof"`   // this participant's; null until done, and for goals finished before proofs
+	Partner     *Person    `json:"partner"` // who it is shared with
+	// Join: whether the viewer, a friend, may do it together with its owner: '' (no),
 	// open, asked (they did, waiting) or invited (the owner proposed it).
 	Join string `json:"join"`
 }
@@ -138,10 +154,10 @@ const dateLayout = "2006-01-02"
 
 func toUser(u db.User) User {
 	return User{
-		ID: u.ID, DisplayName: u.DisplayName, Email: u.Email,
+		ID: u.ID, DisplayName: u.DisplayName, Username: u.Username, Email: u.Email,
 		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
 		Country: u.Country, City: u.City, About: u.About,
-		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,
+		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalVisibility: u.GoalVisibility, GoalsPublic: u.GoalVisibility != "me",
 		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt, Rejected: u.GarminKeyRejectedAt != nil},
 		Apple:  Apple{Connected: u.AppleKeyHash != nil, SetAt: u.AppleKeySetAt, LastDataAt: u.AppleDataAt},
 	}
@@ -152,7 +168,7 @@ func toGoal(g db.Goal) Goal {
 	out := Goal{
 		Owner: true, PointsEach: g.Points,
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
-		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Status: g.Status, Visibility: g.Visibility, Points: g.Points, Parted: g.Parted, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 		Steps: g.Steps,
 	}
 	if out.Steps == nil {
@@ -171,7 +187,17 @@ func toSharedGoal(row db.GetGoalRow, viewer uuid.UUID) Goal {
 	out := toGoal(row.Goal)
 	out.Owner = row.Goal.OwnerID == viewer
 	if out.Partner = toPerson(row.OtherID, row.OtherName, row.OtherAvatarUrl, row.OtherAvatarSetAt); out.Partner != nil {
-		out.PointsEach = half(out.Points)
+		out.PointsEach, out.Bonus = withPartner(out.Points), out.Points > 0
+		if row.Goal.SplitPoints {
+			out.PointsEach, out.Bonus = (out.Points+1)/2, false
+		}
+		me, other := row.Goal.OwnerDoneAt, row.Goal.PartnerDoneAt
+		if !out.Owner {
+			me, other = other, me
+		}
+		// Those done before each gave a proof have no times.
+		done := out.Status == "done"
+		out.MeDone, out.PartnerDone = done || me != nil, done || other != nil
 	}
 	return out
 }

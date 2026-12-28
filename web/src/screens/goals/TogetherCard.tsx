@@ -1,10 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useDropRequest, useGoalRequests, useInvite, useLeaveGoal, usePeople } from '../../api/hooks/sharedGoals'
+import { Link, useNavigate } from 'react-router'
+import { useFriends } from '../../api/hooks/friends'
+import { useFinishAlone } from '../../api/hooks/goals'
+import { useDropRequest, useGoalRequests, useInvite, useLeaveGoal } from '../../api/hooks/sharedGoals'
 import { keys } from '../../api/keys'
 import type { Goal } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Input } from '../../components/Input'
@@ -12,23 +15,32 @@ import { Sheet } from '../../components/Sheet'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import type { Tone } from '../../lib/tones'
 
+/** What each of the two gets; the server counts it the same way. */
+const withFriend = (points: number) => Math.ceil(points * 1.5)
+
 /** Who the goal is shared with; its owner can invite someone here. */
 export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
   const [inviting, setInviting] = useState(false)
-  if (!goal.partner && goal.status !== 'active') return null
+  // Once parted a goal is not shared again: whoever finished it has its points.
+  if (!goal.partner && (goal.status !== 'active' || goal.parted)) return null
   return (
     <Card tone={tone} className="flex flex-col gap-4">
-      <h2 className="font-display text-section">Together</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-section">Together</h2>
+        {goal.points > 0 && (goal.bonus || !goal.partner) ? <BonusBadge /> : null}
+      </div>
       {goal.partner ? (
         <Partner goal={goal} name={goal.partner.display_name} avatar={goal.partner.avatar_url} />
       ) : (
         <>
           <p className="text-body font-medium">
-            Do it with someone: you share the steps, and each of you gets half of the points.
+            {goal.points > 0
+              ? `Do it with a friend: you share the steps, and once you have both done it, each of you gets ${withFriend(goal.points)} points, not ${goal.points}.`
+              : 'Do it with a friend: you share the steps.'}
           </p>
           <Invited goalId={goal.id} />
           <Button variant="secondary" className="self-start" onClick={() => setInviting(true)}>
-            Invite someone
+            Invite a friend
           </Button>
           <InviteSheet goalId={goal.id} open={inviting} onClose={() => setInviting(false)} />
         </>
@@ -39,10 +51,19 @@ export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
 
 function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: string }) {
   const leave = useLeaveGoal(goal.id)
+  const alone = useFinishAlone(goal.id)
   const navigate = useNavigate()
   function onLeave() {
-    if (!window.confirm(`Leave “${goal.title}”? ${name} goes on alone, and you get no points for it.`)) return
+    const then = goal.partner_done ? `It is done for ${name}` : `${name} goes on alone`
+    if (!window.confirm(`Leave “${goal.title}”? ${then}, and you get no points for it.`)) return
     leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true }) })
+  }
+  function onAlone() {
+    const points = goal.points > 0 ? ` You get ${goal.points} points, not ${goal.points_each}.` : ''
+    if (!window.confirm(`Stop waiting for ${name}?${points} ${name} goes on alone.`)) return
+    alone.mutate(undefined, {
+      onSuccess: (g) => navigate(`/goals/${g.id}`, { replace: true, state: { from: goal.id } }),
+    })
   }
   return (
     <>
@@ -56,12 +77,24 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
           </span>
         </p>
       </div>
-      {!goal.owner && goal.status === 'active' ? (
+      {goal.status === 'active' && (goal.me_done || goal.partner_done) ? (
+        <p role="status" className="text-body font-medium">
+          {goal.me_done
+            ? `You have done it. Waiting for ${name} to finish${goal.points > 0 ? ': then you both get the points' : ''}.`
+            : `${name} has done it. Your turn: mark it as done with your own proof${goal.points > 0 ? ', and you both get the points' : ''}.`}
+        </p>
+      ) : null}
+      {goal.status === 'active' && goal.me_done ? (
+        <Button variant="secondary" className="self-start" onClick={onAlone} loading={alone.isPending}>
+          Finish without {name}
+        </Button>
+      ) : null}
+      {!goal.owner && goal.status === 'active' && !goal.me_done ? (
         <Button variant="secondary" className="self-start" onClick={onLeave} loading={leave.isPending}>
           Leave this goal
         </Button>
       ) : null}
-      <ErrorText error={leave.error} />
+      <ErrorText error={leave.error ?? alone.error} />
     </>
   )
 }
@@ -116,28 +149,39 @@ function Invited({ goalId }: { goalId: string }) {
 }
 
 function InviteSheet({ goalId, open, onClose }: { goalId: string; open: boolean; onClose: () => void }) {
-  const people = usePeople(open)
+  const lists = useFriends()
+  const friends = lists.data?.friends
   const requests = useGoalRequests()
   const invite = useInvite(goalId)
   const [find, setFind] = useState('')
   const asked = new Set(requests.data?.filter((q) => q.goal.id === goalId).map((q) => q.person.id))
   const wanted = find.trim().toLowerCase()
-  const shown = people.data?.filter((p) => p.display_name.toLowerCase().includes(wanted)) ?? []
+  const shown = friends?.filter((p) => p.display_name.toLowerCase().includes(wanted)) ?? []
   return (
     <Sheet open={open} title="Invite" onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        {friends?.length ? (
+          <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        ) : null}
         <ErrorText error={invite.error} />
-        {people.isPending ? (
+        {lists.isPending ? (
           <Loading />
-        ) : people.isError ? (
-          <ErrorState error={people.error} onRetry={() => people.refetch()} />
+        ) : !friends ? (
+          <ErrorState error={lists.error} onRetry={() => lists.refetch()} />
+        ) : friends.length === 0 ? (
+          <>
+            <p className="text-body font-medium">Goals are done together with friends, and you have none here yet.</p>
+            <Link
+              to="/friends?add"
+              className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-onyx px-5 text-action font-bold text-white transition active:scale-97"
+            >
+              Add friend
+            </Link>
+          </>
         ) : shown.length === 0 ? (
-          <p className="text-body font-medium opacity-72">
-            {wanted ? 'Nobody has this name.' : 'Nobody else has signed up yet.'}
-          </p>
+          <p className="text-body font-medium opacity-72">None of your friends has this name.</p>
         ) : (
-          <ul aria-label="People" className="flex flex-col gap-2">
+          <ul aria-label="Friends" className="flex flex-col gap-2">
             {shown.map((p) => (
               <li key={p.id} className="flex items-center gap-3 rounded-field bg-white py-2 pr-2 pl-3">
                 <Avatar name={p.display_name} url={p.avatar_url} size="size-11 text-body" />
