@@ -80,6 +80,12 @@ func TestAnOlderWebAppKeepsItsPrivacySwitch(t *testing.T) {
 	if achievement(t, bob, idOf(t, c), id) == nil {
 		t.Fatal("public at first")
 	}
+	cat := signIn(t, srv.URL, "Cat")
+	both := chatGoal(t, cat, "I want to ski")["id"].(string)
+	share(t, cat, c, both)
+	if achievement(t, bob, idOf(t, cat), both) == nil {
+		t.Fatal("the shared one is public at first")
+	}
 	for _, tc := range []struct {
 		send map[string]any
 		want string
@@ -96,6 +102,9 @@ func TestAnOlderWebAppKeepsItsPrivacySwitch(t *testing.T) {
 		// Hidden at once, and not shown again by the switch.
 		if achievement(t, bob, idOf(t, c), id) != nil {
 			t.Fatalf("after %v a stranger sees the goal", tc.send)
+		}
+		if achievement(t, bob, idOf(t, cat), both) != nil {
+			t.Fatalf("after %v a stranger sees the shared goal", tc.send)
 		}
 	}
 	if achievement(t, c, idOf(t, bob), theirs) == nil {
