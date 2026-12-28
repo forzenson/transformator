@@ -25,6 +25,7 @@ RETURNING sqlc.embed(users), (xmax = 0)::boolean AS created;
 -- name: UpdateProfile :one
 UPDATE users SET
     display_name = coalesce(sqlc.narg(display_name), display_name),
+    username     = coalesce(sqlc.narg(username), username),
     country      = coalesce(sqlc.narg(country), country),
     city         = coalesce(sqlc.narg(city), city),
     about        = coalesce(sqlc.narg(about), about),
@@ -205,7 +206,8 @@ SELECT p.photo, p.photo_type FROM proofs p
 JOIN goals g ON g.id = p.goal_id JOIN users u ON u.id = g.owner_id LEFT JOIN users o ON o.id = g.partner_id
 WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
   AND (g.owner_id = sqlc.arg(viewer) OR g.partner_id = sqlc.arg(viewer) OR
-       (u.goals_public AND coalesce(o.goals_public, true) AND g.status = 'done' AND g.points > 0));
+       (u.goals_public AND coalesce(o.goals_public, true) AND g.status = 'done' AND g.points > 0
+        AND NOT is_blocked(g.owner_id, sqlc.arg(viewer)) AND NOT is_blocked(g.partner_id, sqlc.arg(viewer))));
 
 -- A goal two people did, or are doing, is not one person's to delete; once
 -- abandoned it holds nothing for the partner.
@@ -217,9 +219,11 @@ UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 
 -- Rating: every participant with a scored goal, by points earned on done goals.
 -- Goals added by hand (0 points) stay private and do not count; a shared goal
--- counts for both, with half of its points.
+-- counts for both, with half of its points. hidden: the viewer and the
+-- participant do not see each other; they still hold their place.
 -- name: ListRating :many
 SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at, u.goals_public,
+       is_blocked(u.id, sqlc.arg(viewer))::bool AS hidden,
        coalesce(sum(m.points) FILTER (WHERE m.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE m.status = 'done')::int AS completed,
        count(*) FILTER (WHERE m.status = 'active')::int AS active
@@ -244,6 +248,7 @@ LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = m.user_id THEN g.partner_id E
 LEFT JOIN proofs p ON p.goal_id = g.id
 WHERE m.user_id = sqlc.arg(participant) AND m.status IN ('active', 'done') AND m.points > 0
   AND (o.id IS NULL OR o.goals_public OR sqlc.arg(viewer) IN (m.user_id, o.id))
+  AND (sqlc.arg(viewer) IN (m.user_id, o.id) OR NOT is_blocked(o.id, sqlc.arg(viewer)))
 ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC;
 
 -- An achievement someone else may react to: scored, in progress or done
@@ -252,7 +257,8 @@ ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC;
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id LEFT JOIN users o ON o.id = g.partner_id
 WHERE g.id = sqlc.arg(goal_id) AND g.status IN ('active', 'done') AND g.points > 0
   AND g.owner_id <> sqlc.arg(reactor) AND g.partner_id IS DISTINCT FROM sqlc.arg(reactor)
-  AND u.goals_public AND coalesce(o.goals_public, true);
+  AND u.goals_public AND coalesce(o.goals_public, true)
+  AND NOT is_blocked(g.owner_id, sqlc.arg(reactor)) AND NOT is_blocked(g.partner_id, sqlc.arg(reactor));
 
 -- name: PutReaction :exec
 INSERT INTO reactions (goal_id, user_id, kind) VALUES ($1, $2, $3)

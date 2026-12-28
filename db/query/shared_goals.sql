@@ -1,26 +1,18 @@
--- Everyone else who can sign in and see an invitation. Accounts from the dev
--- sign-in (a name, no way back in) count only while it is on.
--- name: ListPeople :many
-SELECT id, display_name, avatar_url, avatar_set_at FROM users
-WHERE id <> sqlc.arg(user_id) AND (google_sub IS NOT NULL OR password_hash IS NOT NULL OR sqlc.arg(dev_login)::bool)
-ORDER BY lower(display_name), id LIMIT 1000;
-
--- An owner's invitation. No row: they already have a request about this goal.
+-- An owner's invitation to a friend. No row: they already have a request about this goal.
 -- name: InviteToGoal :execrows
 INSERT INTO goal_requests (goal_id, user_id, kind)
 SELECT g.id, u.id, 'invite' FROM goals g, users u
 WHERE g.id = sqlc.arg(goal_id) AND g.owner_id = sqlc.arg(owner_id) AND g.status = 'active' AND g.partner_id IS NULL
-  AND u.id = sqlc.arg(invitee) AND u.id <> g.owner_id
+  AND u.id = sqlc.arg(invitee) AND are_friends(g.owner_id, u.id)
 ON CONFLICT DO NOTHING;
 
--- Someone else's goal that the user may ask to join: they can see it in the
--- Rating, it is in progress, has no partner yet and its owner can sign in to
--- answer.
+-- A friend's goal that the user may ask to join: they can see it in the
+-- Rating, it is in progress and has no partner yet.
 -- name: GetJoinable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
 WHERE g.id = sqlc.arg(goal_id) AND g.owner_id <> sqlc.arg(user_id) AND g.partner_id IS NULL
   AND g.status = 'active' AND g.points > 0 AND u.goals_public
-  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR sqlc.arg(dev_login)::bool);
+  AND are_friends(g.owner_id, sqlc.arg(user_id));
 
 -- name: AskToJoinGoal :execrows
 INSERT INTO goal_requests (goal_id, user_id, kind) VALUES ($1, $2, 'ask') ON CONFLICT DO NOTHING;
@@ -43,6 +35,7 @@ ORDER BY q.created_at DESC, q.id;
 UPDATE goals g SET partner_id = q.user_id, updated_at = now()
 FROM goal_requests q
 WHERE q.id = sqlc.arg(id) AND g.id = q.goal_id AND g.status = 'active' AND g.partner_id IS NULL
+  AND NOT is_blocked(g.owner_id, q.user_id)
   AND ((q.kind = 'invite' AND q.user_id = sqlc.arg(user_id)) OR (q.kind = 'ask' AND g.owner_id = sqlc.arg(user_id)))
 RETURNING g.id, q.user_id AS partner_id;
 

@@ -16,6 +16,7 @@ const acceptGoalRequest = `-- name: AcceptGoalRequest :one
 UPDATE goals g SET partner_id = q.user_id, updated_at = now()
 FROM goal_requests q
 WHERE q.id = $1 AND g.id = q.goal_id AND g.status = 'active' AND g.partner_id IS NULL
+  AND NOT is_blocked(g.owner_id, q.user_id)
   AND ((q.kind = 'invite' AND q.user_id = $2) OR (q.kind = 'ask' AND g.owner_id = $2))
 RETURNING g.id, q.user_id AS partner_id
 `
@@ -88,20 +89,18 @@ const getJoinable = `-- name: GetJoinable :one
 SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
 WHERE g.id = $1 AND g.owner_id <> $2 AND g.partner_id IS NULL
   AND g.status = 'active' AND g.points > 0 AND u.goals_public
-  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $3::bool)
+  AND are_friends(g.owner_id, $2)
 `
 
 type GetJoinableParams struct {
-	GoalID   uuid.UUID `json:"goal_id"`
-	UserID   uuid.UUID `json:"user_id"`
-	DevLogin bool      `json:"dev_login"`
+	GoalID uuid.UUID `json:"goal_id"`
+	UserID uuid.UUID `json:"user_id"`
 }
 
-// Someone else's goal that the user may ask to join: they can see it in the
-// Rating, it is in progress, has no partner yet and its owner can sign in to
-// answer.
+// A friend's goal that the user may ask to join: they can see it in the
+// Rating, it is in progress and has no partner yet.
 func (q *Queries) GetJoinable(ctx context.Context, arg GetJoinableParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID, arg.DevLogin)
+	row := q.db.QueryRow(ctx, getJoinable, arg.GoalID, arg.UserID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -111,7 +110,7 @@ const inviteToGoal = `-- name: InviteToGoal :execrows
 INSERT INTO goal_requests (goal_id, user_id, kind)
 SELECT g.id, u.id, 'invite' FROM goals g, users u
 WHERE g.id = $1 AND g.owner_id = $2 AND g.status = 'active' AND g.partner_id IS NULL
-  AND u.id = $3 AND u.id <> g.owner_id
+  AND u.id = $3 AND are_friends(g.owner_id, u.id)
 ON CONFLICT DO NOTHING
 `
 
@@ -121,7 +120,7 @@ type InviteToGoalParams struct {
 	Invitee uuid.UUID `json:"invitee"`
 }
 
-// An owner's invitation. No row: they already have a request about this goal.
+// An owner's invitation to a friend. No row: they already have a request about this goal.
 func (q *Queries) InviteToGoal(ctx context.Context, arg InviteToGoalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, inviteToGoal, arg.GoalID, arg.OwnerID, arg.Invitee)
 	if err != nil {
@@ -206,51 +205,6 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.OtherName,
 			&i.OtherAvatarUrl,
 			&i.OtherAvatarSetAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPeople = `-- name: ListPeople :many
-SELECT id, display_name, avatar_url, avatar_set_at FROM users
-WHERE id <> $1 AND (google_sub IS NOT NULL OR password_hash IS NOT NULL OR $2::bool)
-ORDER BY lower(display_name), id LIMIT 1000
-`
-
-type ListPeopleParams struct {
-	UserID   uuid.UUID `json:"user_id"`
-	DevLogin bool      `json:"dev_login"`
-}
-
-type ListPeopleRow struct {
-	ID          uuid.UUID  `json:"id"`
-	DisplayName string     `json:"display_name"`
-	AvatarUrl   string     `json:"avatar_url"`
-	AvatarSetAt *time.Time `json:"avatar_set_at"`
-}
-
-// Everyone else who can sign in and see an invitation. Accounts from the dev
-// sign-in (a name, no way back in) count only while it is on.
-func (q *Queries) ListPeople(ctx context.Context, arg ListPeopleParams) ([]ListPeopleRow, error) {
-	rows, err := q.db.Query(ctx, listPeople, arg.UserID, arg.DevLogin)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPeopleRow
-	for rows.Next() {
-		var i ListPeopleRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.DisplayName,
-			&i.AvatarUrl,
-			&i.AvatarSetAt,
 		); err != nil {
 			return nil, err
 		}

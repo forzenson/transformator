@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { Goal } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
-import { goal as goalFixture } from '../../test/fixtures'
+import { goal as goalFixture, friend, friendLists } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 // jsdom cannot draw pictures; the scaling itself is plain canvas code.
@@ -311,14 +311,16 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
   expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/leave'))).toBe(true)
 })
 
-it('invites someone from the list and shows that they were asked', async () => {
+it('invites a friend from the list and shows that they were asked', async () => {
   const g = goalFixture()
   const requests: unknown[] = []
   mockFetch({
     'GET /api/goals/g1': { body: g },
     'GET /api/goals': { body: { goals: [g] } },
     'GET /api/categories': { body: { categories: [] } },
-    'GET /api/people': { body: { people: [bob, { id: 'u3', display_name: 'Катя', avatar_url: '' }] } },
+    'GET /api/friends': {
+      body: friendLists({ friends: [friend(), friend({ id: 'u3', display_name: 'Катя', username: 'katya' })] }),
+    },
     'GET /api/goal-requests': () => ({ body: { requests } }),
     'POST /api/goals/g1/invite': (body) => {
       expect(body).toEqual({ user_id: 'u3' })
@@ -333,7 +335,7 @@ it('invites someone from the list and shows that they were asked', async () => {
     },
   })
   renderApp('/goals/g1', { token: 't' })
-  await userEvent.click(await screen.findByRole('button', { name: 'Invite someone' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Invite a friend' }))
   await screen.findByRole('button', { name: 'Invite Bob' })
   await userEvent.type(screen.getByLabelText('Find by name'), 'кат')
   expect(screen.queryByRole('button', { name: 'Invite Bob' })).not.toBeInTheDocument()

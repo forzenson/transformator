@@ -58,19 +58,6 @@ func (s *Server) canSignIn(u db.User) bool {
 	return u.GoogleSub != nil || u.PasswordHash != nil || s.cfg.DevLoginEnabled
 }
 
-func (s *Server) listPeople(w http.ResponseWriter, r *http.Request, u db.User) {
-	rows, err := s.q.ListPeople(r.Context(), db.ListPeopleParams{UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled})
-	if err != nil {
-		internalError(w, r, err)
-		return
-	}
-	out := make([]Person, 0, len(rows))
-	for _, p := range rows {
-		out = append(out, *toPerson(&p.ID, p.DisplayName, p.AvatarUrl, p.AvatarSetAt))
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"people": out})
-}
-
 func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.User) {
 	rows, err := s.q.ListGoalRequests(r.Context(), u.ID)
 	if err != nil {
@@ -94,7 +81,7 @@ func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.U
 	writeJSON(w, http.StatusOK, map[string]any{"requests": out})
 }
 
-// inviteToGoal: the owner proposes their goal to someone.
+// inviteToGoal: the owner proposes their goal to a friend.
 func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -124,8 +111,8 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 		writeError(w, http.StatusBadRequest, "invalid", "invite someone else")
 		return
 	}
-	if p, err := s.q.GetUser(r.Context(), in.UserID); isNotFound(err) || err == nil && !s.canSignIn(p) {
-		writeError(w, http.StatusNotFound, "not_found", "no such person")
+	if rel, err := s.q.GetRelation(r.Context(), db.GetRelationParams{Viewer: u.ID, Person: in.UserID}); err == nil && rel.Relation != "friend" {
+		writeError(w, http.StatusNotFound, "not_found", "only a friend can be invited")
 		return
 	} else if err != nil {
 		internalError(w, r, err)
@@ -135,13 +122,13 @@ func (s *Server) inviteToGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	s.requested(w, r, n, err)
 }
 
-// askToJoin: someone who sees a goal in the Rating proposes to do it together.
+// askToJoin: a friend who sees a goal in the Rating proposes to do it together.
 func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID, DevLogin: s.cfg.DevLoginEnabled}); isNotFound(err) {
+	if _, err := s.q.GetJoinable(r.Context(), db.GetJoinableParams{GoalID: id, UserID: u.ID}); isNotFound(err) {
 		writeError(w, http.StatusNotFound, "not_found", "no such goal to join")
 		return
 	} else if err != nil {

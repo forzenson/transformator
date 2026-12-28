@@ -27,12 +27,25 @@ type Avatar struct {
 	Data        []byte    `json:"data"`
 }
 
+type Block struct {
+	BlockerID uuid.UUID `json:"blocker_id"`
+	BlockedID uuid.UUID `json:"blocked_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Conversation struct {
 	ID        uuid.UUID  `json:"id"`
 	OwnerID   uuid.UUID  `json:"owner_id"`
 	Title     string     `json:"title"`
 	CreatedAt time.Time  `json:"created_at"`
 	DeletedAt *time.Time `json:"deleted_at"`
+}
+
+type Friendship struct {
+	RequesterID uuid.UUID  `json:"requester_id"`
+	AddresseeID uuid.UUID  `json:"addressee_id"`
+	CreatedAt   time.Time  `json:"created_at"`
+	AcceptedAt  *time.Time `json:"accepted_at"`
 }
 
 type Goal struct {
@@ -133,4 +146,5 @@ type User struct {
 	AppleKeySetAt       *time.Time `json:"apple_key_set_at"`
 	AppleDataAt         *time.Time `json:"apple_data_at"`
 	AppleTimeZone       string     `json:"apple_time_zone"`
+	Username            string     `json:"username"`
 }

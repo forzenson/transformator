@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { Award, createLucideIcon, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
 import { useMe } from '../../api/hooks/auth'
@@ -9,6 +10,7 @@ import type { Achievement, ParticipantCard, ReactionKind } from '../../api/types
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
+import { RelationAction } from '../friends/RelationAction'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
@@ -21,10 +23,11 @@ import { formatDate, formatDay, plural } from '../../lib/format'
 export function ParticipantScreen() {
   const { userId = '' } = useParams()
   const card = useParticipant(userId)
+  const back = (useLocation().state as { back?: string } | null)?.back ?? '/rating'
 
   return (
     <Screen tone="lime">
-      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back="/rating" written />
+      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back={back} written />
       {card.isPending ? (
         <Loading />
       ) : card.isError ? (
@@ -40,7 +43,7 @@ export function ParticipantScreen() {
   )
 }
 
-function Fact({ label, value }: { label: string; value: number }) {
+function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <dt className="text-label font-semibold opacity-72">{label}</dt>
@@ -49,17 +52,18 @@ function Fact({ label, value }: { label: string; value: number }) {
   )
 }
 
-function ParticipantView({ card: { participant: p, achievements } }: { card: ParticipantCard }) {
+function ParticipantView({ card: { participant: p, relation, achievements } }: { card: ParticipantCard }) {
   return (
     <div className="flex flex-col gap-pack">
       <Card tone="onyx" className="flex flex-col gap-6">
         <Avatar name={p.display_name} url={p.avatar_url} size="size-20 text-section" />
         <dl className="grid grid-cols-3 gap-2">
-          <Fact label="Place" value={p.rank} />
+          <Fact label="Place" value={p.rank || '–'} />
           <Fact label="Points" value={p.points} />
           <Fact label="In progress" value={p.active} />
         </dl>
         <RankProgress points={p.points} dark />
+        {relation && relation !== 'self' ? <RelationAction person={p} relation={relation} variant="secondary" /> : null}
       </Card>
       {p.goals_private && achievements.length === 0 ? (
         <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>

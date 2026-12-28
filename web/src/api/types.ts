@@ -7,6 +7,8 @@ export type Sex = '' | 'male' | 'female' | 'other'
 export type User = {
   id: string
   display_name: string
+  /** How others find them: 3–20 of a–z, 0–9 and _; made up until they choose one. */
+  username: string
   email: string
   /** The uploaded picture if there is one, else the Google photo. */
   avatar_url: string
@@ -77,6 +79,18 @@ export type Goal = {
 /** What everyone signed in may see of someone else. */
 export type Person = { id: string; display_name: string; avatar_url: string }
 
+/** Someone in the user's friend lists; the points make their rank. */
+export type Friend = Person & { username: string; points: number }
+
+/** GET /api/friends: friends, requests either way, and people the user blocked. */
+export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[]; blocked: Friend[] }
+
+/** What someone is to the user; '' when they cannot be asked (nobody can sign in to that account). */
+export type Relation = '' | 'self' | 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked'
+
+/** GET /api/users/{username} */
+export type FoundUser = { person: Person; username: string; relation: Relation }
+
 /** A proposal to do a goal together that waits for an answer. */
 export type GoalRequest = {
   id: string
@@ -103,6 +117,7 @@ export type Participant = {
   avatar_url: string
   /** The participant hides their achievements from others. */
   goals_private: boolean
+  /** 0: a friend without a scored goal yet, so not in the Rating. */
   rank: number
   points: number
   completed: number
@@ -123,7 +138,7 @@ export type Achievement = {
   proof: Proof | null
   /** Who it is shared with; the points are then this participant's half. */
   partner: Person | null
-  /** Whether the viewer may do it together with its owner ('' when not). */
+  /** Whether the viewer, a friend, may do it together with its owner ('' when not). */
   join: '' | 'open' | 'asked' | 'invited'
 }
 
@@ -131,7 +146,7 @@ export type ReactionKind = 'up' | 'poop'
 /** Counts, and the signed-in user's own reaction ('' when none). */
 export type Reactions = { up: number; poop: number; mine: ReactionKind | '' }
 
-export type ParticipantCard = { participant: Participant; achievements: Achievement[] }
+export type ParticipantCard = { participant: Participant; relation: Relation; achievements: Achievement[] }
 
 /** deleted_at: set while the chat is in Recently deleted. */
 export type Conversation = { id: string; title: string; created_at: string; deleted_at?: string }

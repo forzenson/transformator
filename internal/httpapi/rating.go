@@ -12,8 +12,8 @@ import (
 
 // listRating ranks every participant who has a scored goal by the points of
 // their done goals. Ties share a rank.
-func (s *Server) listRating(w http.ResponseWriter, r *http.Request, _ db.User) {
-	rows, err := s.q.ListRating(r.Context())
+func (s *Server) listRating(w http.ResponseWriter, r *http.Request, u db.User) {
+	rows, err := s.q.ListRating(r.Context(), u.ID)
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -21,12 +21,17 @@ func (s *Server) listRating(w http.ResponseWriter, r *http.Request, _ db.User) {
 	writeJSON(w, http.StatusOK, map[string]any{"participants": toParticipants(rows)})
 }
 
+// toParticipants leaves out people hidden from the viewer; their place stays
+// empty.
 func toParticipants(rows []db.ListRatingRow) []Participant {
 	out := make([]Participant, 0, len(rows))
+	rank := 0
 	for i, row := range rows {
-		rank := i + 1
-		if i > 0 && row.Points == rows[i-1].Points {
-			rank = out[i-1].Rank
+		if i == 0 || row.Points != rows[i-1].Points {
+			rank = i + 1
+		}
+		if row.Hidden {
+			continue
 		}
 		out = append(out, Participant{
 			ID: row.ID, DisplayName: row.DisplayName, AvatarURL: avatarURL(row.ID, row.AvatarUrl, row.AvatarSetAt),
@@ -39,13 +44,28 @@ func toParticipants(rows []db.ListRatingRow) []Participant {
 
 // getParticipant shows one participant's card: their place in the Rating and
 // their scored goals, in progress first, then done. A participant who made
-// their goals private shows none of them (except to themselves).
+// their goals private shows none of them (except to themselves). A friend has a
+// card even before their first scored goal, with rank 0.
 func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	rows, err := s.q.ListRating(r.Context())
+	person, err := s.q.GetUser(r.Context(), id)
+	if isNotFound(err) {
+		writeError(w, http.StatusNotFound, "not_found", "no such participant")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	relation, _, err := s.relation(r, u, person)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	rows, err := s.q.ListRating(r.Context(), u.ID)
 	if err != nil {
 		internalError(w, r, err)
 		return
@@ -57,18 +77,19 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 			break
 		}
 	}
+	if found == nil && relation == "friend" {
+		found = &Participant{
+			ID: id, DisplayName: person.DisplayName, AvatarURL: avatarURL(id, person.AvatarUrl, person.AvatarSetAt),
+			GoalsPrivate: !person.GoalsPublic,
+		}
+	}
 	if found == nil {
 		writeError(w, http.StatusNotFound, "not_found", "no such participant")
 		return
 	}
 	out := []Achievement{}
 	if found.GoalsPrivate && id != u.ID {
-		writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
-		return
-	}
-	person, err := s.q.GetUser(r.Context(), id)
-	if err != nil {
-		internalError(w, r, err)
+		writeJSON(w, http.StatusOK, map[string]any{"participant": found, "relation": relation, "achievements": out})
 		return
 	}
 	as, err := s.q.ListAchievements(r.Context(), db.ListAchievementsParams{Viewer: u.ID, Participant: id})
@@ -81,7 +102,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 			Partner:   toPerson(a.OtherID, a.OtherName, a.OtherAvatarUrl, a.OtherAvatarSetAt),
-			Join:      joinState(a, u.ID, s.canSignIn(person)),
+			Join:      joinState(a, u.ID, relation == "friend"),
 		})
 		if a.TargetDate != nil {
 			d := a.TargetDate.Format(dateLayout)
@@ -91,10 +112,10 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 			out[len(out)-1].Proof = &Proof{Text: a.ProofText, HasPhoto: a.ProofPhoto}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"participant": found, "achievements": out})
+	writeJSON(w, http.StatusOK, map[string]any{"participant": found, "relation": relation, "achievements": out})
 }
 
-func joinState(a db.ListAchievementsRow, viewer uuid.UUID, ownerCanAnswer bool) string {
+func joinState(a db.ListAchievementsRow, viewer uuid.UUID, friend bool) string {
 	switch {
 	case a.Status != "active" || a.OtherID != nil || a.OwnerID == viewer:
 		return ""
@@ -102,7 +123,7 @@ func joinState(a db.ListAchievementsRow, viewer uuid.UUID, ownerCanAnswer bool) 
 		return "asked"
 	case a.Request == "invite":
 		return "invited"
-	case !ownerCanAnswer:
+	case !friend:
 		return ""
 	default:
 		return "open"

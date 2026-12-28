@@ -10,7 +10,7 @@ const W = 390, H = 844
 const now = '2027-01-10T09:00:00Z'
 
 const me = {
-  id: 'u-me', display_name: 'Alex', email: 'alex@example.com', avatar_url: '', custom_avatar: false,
+  id: 'u-me', display_name: 'Alex', username: 'alex', email: 'alex@example.com', avatar_url: '', custom_avatar: false,
   country: 'Ukraine', city: 'Kyiv', about: 'Runs a little, wants to run more.', height_cm: 180, weight_kg: 82,
   age: 31, sex: 'male', goals_public: true, garmin: { connected: true, last4: '7Q2x', set_at: now, rejected: false },
   apple: { connected: false, set_at: null, last_data_at: null },
@@ -32,7 +32,7 @@ const others = [
   { id: 'u-maria', display_name: 'Maria', avatar_url: '', goals_private: false, rank: 1, points: 230, completed: 4, active: 2 },
   { id: 'u-oleh', display_name: 'Oleh', avatar_url: '', goals_private: false, rank: 3, points: 45, completed: 1, active: 1 },
 ]
-const mariaCard = { participant: others[0], achievements: [
+const mariaCard = { participant: others[0], relation: 'friend', achievements: [
   { id: 'a1', title: 'Swim 1 km without stopping by February 1', category: 'Sport', points: 50, partner: null, join: 'open', status: 'active', target_date: '2027-02-01', completed_at: null, reactions: { up: 2, poop: 0, mine: '' }, proof: null },
   { id: 'a2', title: 'Run a half marathon', category: 'Sport', points: 80, partner: null, join: '', status: 'done', target_date: '2026-12-20', completed_at: '2026-12-19T10:00:00Z', reactions: { up: 5, poop: 1, mine: '' }, proof: { text: 'Finished in 2:05 at the city race.', has_photo: false } },
 ] }
@@ -68,7 +68,7 @@ async function api(route) {
     return json(route, { messages: [u, a], created_goals: created })
   }
   if (p === '/api/goal-requests') return json(route, { requests: [] })
-  if (p === '/api/people') return json(route, { people: [] })
+  if (p === '/api/friends') return json(route, { friends: [], incoming: [], outgoing: [], blocked: [] })
   if (p === '/api/me/apple') return json(route, { days: [] })
   if (p === '/api/goals/a1/join') { mariaCard.achievements[0].join = 'asked'; return route.fulfill({ status: 204 }) }
   if (p === '/api/goals' && m === 'GET') return json(route, { goals })

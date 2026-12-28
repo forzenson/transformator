@@ -58,7 +58,19 @@ export function useGoogleLogin() {
 }
 
 export type ProfilePatch = Partial<
-  Pick<User, 'display_name' | 'country' | 'city' | 'about' | 'height_cm' | 'weight_kg' | 'age' | 'sex' | 'goals_public'>
+  Pick<
+    User,
+    | 'display_name'
+    | 'username'
+    | 'country'
+    | 'city'
+    | 'about'
+    | 'height_cm'
+    | 'weight_kg'
+    | 'age'
+    | 'sex'
+    | 'goals_public'
+  >
 >
 
 function useMeMutation<V>(fn: (v: V) => Promise<User>, garminKey = false) {

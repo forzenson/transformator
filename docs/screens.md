@@ -124,7 +124,7 @@ secondary, below. A done or abandoned goal is read only: its steps with their
 ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
 Delete (confirm).
 
-`TogetherCard` shows the partner, or lets the owner invite someone (`Invite`
+`TogetherCard` shows the partner, or lets the owner invite a friend (`Invite`
 sheet: find by name) and see who was asked. A partner edits steps, may finish
 the goal and may leave it; the rest is read only for them, and a goal of two
 cannot be deleted unless abandoned.
@@ -148,8 +148,10 @@ then an In progress section (scored goals not yet done) and the
 achievements (with proof; the photo loads on a tap). Both are hidden from
 others when the participant made their goals private. Each goal has big up
 and poop counts; on someone else's a tap gives, switches or takes back your
-reaction (`ReactionBar`, `useReact`). A goal in progress without a partner has
-Do it together, which asks its owner.
+reaction (`ReactionBar`, `useReact`). A friend's goal in progress without a partner has
+Do it together, which asks its owner. `RelationAction` on the card adds the person
+as a friend or says where that stands. A friend has a card even before a scored goal.
+People who blocked each other are missing from each other's Rating; places do not move.
 
 - API: `GET /api/rating` (`useRating`), `GET /api/rating/{id}`
   (`useParticipant`), `GET /api/goals/{id}/proof/photo` (`useProofPhoto`).
@@ -172,7 +174,7 @@ Record it again when the screens change.
 
 `screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
 resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
-Google photo) and email (from Google); an optional form: name, country, city,
+Google photo) and email (from Google); an optional form: name, username, country, city,
 about, height, weight, age, gender (`sex` in the API), and whether achievements are public or
 private in the Rating; the Garmin personal API key (password field; once saved
 only "key ending in …1234", Replace and Remove), then "The coach sees" (a
@@ -188,6 +190,20 @@ Under the photo: my points and rank with a bar to the next rank (from
   Also: `GET/PATCH /api/me`, `PUT/DELETE /api/me/avatar`, `PUT/DELETE /api/me/garmin`,
   `GET /api/me/garmin/activity`, `GET/PUT/DELETE /api/me/apple` (`hooks/auth.ts`).
 - TODO: delete account.
+
+## Friends — `/friends?tab=requests|blocked` and `/add/:username`
+
+`screens/friends/`. `FriendsBlock` on the Profile shows how many, a few faces and
+the number of new requests (also a dot on the Profile tab), and opens
+`FriendsScreen`: Add friend, then Friends (search by name or username; a tap
+opens the person's card, ⋯ has Remove friend and Block, both ask first),
+Requests (Accept / Decline / Block, or Take back one's own) and Blocked
+(Unblock). `AddFriendSheet` (also opened by `?add`) finds a person by username or pasted link and
+shares the user's own link, `/add/<username>` (`AddFriendScreen`); someone who
+is not signed in comes back to it after signing in.
+
+- API: `hooks/friends.ts`. Every change refreshes friends, the Rating, goals and
+  goal requests.
 
 ## Where to add things
 

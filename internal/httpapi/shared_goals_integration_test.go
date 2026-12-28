@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/forzenson/transformator/internal/config"
 	"github.com/forzenson/transformator/internal/store"
 )
 
@@ -34,9 +33,20 @@ func requests(t *testing.T, c client, goalID any) []map[string]any {
 	return out
 }
 
-// share makes bob the partner of ann's goal by her invitation.
+// befriend makes friends of ann and each of the others.
+func befriend(t *testing.T, ann client, others ...client) {
+	t.Helper()
+	for _, c := range others {
+		ann.do("POST", "/api/friends", map[string]string{"user_id": idOf(t, c)}, 204)
+		c.do("POST", "/api/friends/"+idOf(t, ann)+"/accept", nil, 204)
+	}
+}
+
+// share makes bob, a friend by then, the partner of ann's goal by her invitation.
 func share(t *testing.T, ann, bob client, goalID string) map[string]any {
 	t.Helper()
+	status(t, ann, "POST", "/api/friends", `{"user_id":"`+idOf(t, bob)+`"}`)
+	status(t, bob, "POST", "/api/friends/"+idOf(t, ann)+"/accept", "")
 	ann.do("POST", "/api/goals/"+goalID+"/invite", map[string]string{"user_id": idOf(t, bob)}, 204)
 	return bob.do("POST", "/api/goal-requests/"+requests(t, bob, goalID)[0]["id"].(string)+"/accept", nil, 200)
 }
@@ -63,18 +73,12 @@ func TestInvitingSomeoneToAGoal(t *testing.T) {
 		t.Fatalf("a goal of one's own: %v", g)
 	}
 
-	// Everyone but the user can be invited.
-	names := map[any]bool{}
-	for _, p := range ann.do("GET", "/api/people", nil, 200)["people"].([]any) {
-		p := p.(map[string]any)
-		names[p["id"]] = true
-		if len(p) != 3 {
-			t.Fatalf("a person shows more than id, name and picture: %v", p)
-		}
-	}
-	if names[annID] {
-		t.Fatal("Ann can invite herself")
-	}
+	// Only a friend can be invited, and a request to be one is not enough.
+	ann.do("POST", path+"/invite", map[string]string{"user_id": bobID}, 404)
+	ann.do("POST", "/api/friends", map[string]string{"user_id": bobID}, 204)
+	ann.do("POST", path+"/invite", map[string]string{"user_id": bobID}, 404)
+	bob.do("POST", "/api/friends/"+annID+"/accept", nil, 204)
+	befriend(t, ann, cat)
 
 	ann.do("POST", path+"/invite", map[string]string{"user_id": annID}, 400)
 	ann.do("POST", path+"/invite", map[string]string{"user_id": id}, 404)
@@ -130,6 +134,11 @@ func TestAskingToJoinAGoal(t *testing.T) {
 
 	bob.do("POST", "/api/goals/"+hand["id"].(string)+"/join", nil, 404) // not in the Rating
 	ann.do("POST", "/api/goals/"+id+"/join", nil, 404)                  // her own
+	if a := achievement(t, bob, annID, id); a["join"] != "" {
+		t.Fatalf("a stranger may join: %v", a)
+	}
+	bob.do("POST", "/api/goals/"+id+"/join", nil, 404)
+	befriend(t, ann, bob)
 	if a := achievement(t, bob, annID, id); a["join"] != "open" {
 		t.Fatalf("before asking: %v", a)
 	}
@@ -340,6 +349,7 @@ func TestTwoAcceptsMakeOnePartner(t *testing.T) {
 	srv := newServer(t)
 	ann, bob, cat := signIn(t, srv.URL, "Ann "+rand.Text()), signIn(t, srv.URL, "Bob "+rand.Text()), signIn(t, srv.URL, "Cat "+rand.Text())
 	id := chatGoal(t, ann, "I want to run a marathon")["id"].(string)
+	befriend(t, ann, bob, cat)
 	paths := make([]string, 2)
 	for i, c := range []client{bob, cat} {
 		ann.do("POST", "/api/goals/"+id+"/invite", map[string]string{"user_id": idOf(t, c)}, 204)
@@ -408,42 +418,5 @@ func setPoints(t *testing.T, goalID string, points int) {
 	defer pool.Close()
 	if _, err := pool.Exec(context.Background(), "UPDATE goals SET points = $2 WHERE id = $1", goalID, points); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// An account from the dev sign-in has no way back in once that is off: nobody
-// would see a request made to it.
-func TestOnlyPeopleWhoCanSignInAreAskedToShareAGoal(t *testing.T) {
-	dev := newServer(t)
-	srv := newServerWith(t, config.Config{GoogleClientID: "test-client"})
-	ghost := signIn(t, dev.URL, "Ghost")
-	ghostID := idOf(t, ghost)
-	ghostGoal := chatGoal(t, ghost, "I want to run a marathon")["id"].(string)
-	ann, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":ann@example.com:Ann")
-	_, gail := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":gail@example.com:Gail")
-	paul := client{t: t, base: srv.URL}.do("POST", "/api/auth/register",
-		map[string]string{"email": strings.ToLower(rand.Text()) + "@example.com", "password": "1", "display_name": "Paul"}, 200)["user"].(map[string]any)
-
-	listed := map[any]bool{}
-	for _, p := range ann.do("GET", "/api/people", nil, 200)["people"].([]any) {
-		listed[p.(map[string]any)["id"]] = true
-	}
-	if !listed[gail["id"]] || !listed[paul["id"]] || listed[ghostID] {
-		t.Fatalf("Gail %v, Paul %v, ghost %v", listed[gail["id"]], listed[paul["id"]], listed[ghostID])
-	}
-	mine := "/api/goals/" + chatGoal(t, ann, "I want to run a marathon")["id"].(string) + "/invite"
-	ann.do("POST", mine, map[string]any{"user_id": ghostID}, 404)
-	ann.do("POST", mine, map[string]any{"user_id": paul["id"]}, 204)
-
-	ann.do("POST", "/api/goals/"+ghostGoal+"/join", nil, 404)
-	join := func(c client) any {
-		return c.do("GET", "/api/rating/"+ghostID, nil, 200)["achievements"].([]any)[0].(map[string]any)["join"]
-	}
-	if got := join(ann); got != "" {
-		t.Fatalf("join a goal nobody answers for: %v", got)
-	}
-	// While the dev sign-in is on, such accounts are like any other.
-	if got := join(signIn(t, dev.URL, "Dee")); got != "open" {
-		t.Fatalf("join with dev sign-in: %v", got)
 	}
 }

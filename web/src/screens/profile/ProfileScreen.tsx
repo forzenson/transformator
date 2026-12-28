@@ -21,9 +21,11 @@ import { Card } from '../../components/Card'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
+import { FriendsBlock } from '../friends/FriendsBlock'
 import { AppleWatchSection } from './AppleWatchSection'
 import { squareJpeg } from '../../lib/avatar'
 import { formatDate, LOCALE, plural } from '../../lib/format'
+import { cleanUsername, isUsername } from '../../lib/username'
 
 /** My rank from my points in the Rating (none there yet: 0 points). */
 function MyRank({ id }: { id: string }) {
@@ -68,6 +70,7 @@ export function ProfileScreen() {
           <>
             <AvatarPicker user={me.data} />
             <MyRank id={me.data.id} />
+            <FriendsBlock />
             <ProfileForm key={me.data.id} user={me.data} />
             <GarminSection user={me.data} />
             <AppleWatchSection user={me.data} />
@@ -91,6 +94,7 @@ function ProfileForm({ user }: { user: User }) {
   const update = useUpdateMe()
   const [f, setF] = useState({
     display_name: user.display_name,
+    username: user.username,
     country: user.country,
     city: user.city,
     about: user.about,
@@ -103,6 +107,7 @@ function ProfileForm({ user }: { user: User }) {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((old) => ({ ...old, [k]: v }))
   const patch: ProfilePatch = {
     display_name: f.display_name.trim(),
+    username: cleanUsername(f.username),
     country: f.country.trim(),
     city: f.city.trim(),
     about: f.about.trim(),
@@ -131,6 +136,17 @@ function ProfileForm({ user }: { user: User }) {
         value={f.display_name}
         onChange={(e) => set('display_name', e.target.value)}
       />
+      <Input
+        label="Username"
+        name="username"
+        maxLength={20}
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+        value={f.username}
+        onChange={(e) => set('username', e.target.value)}
+      />
+      <p className="-mt-2 text-label font-medium opacity-72">Friends find you by it. 3–20 letters a–z, digits or _.</p>
       <div className="grid grid-cols-2 gap-2">
         <Input
           label="Country"
@@ -225,7 +241,12 @@ function ProfileForm({ user }: { user: User }) {
       {badNumber ? (
         <p className="text-body font-semibold text-crimson">Height, weight and age take whole numbers.</p>
       ) : null}
-      <Button type="submit" block loading={update.isPending} disabled={!changed || !patch.display_name || badNumber}>
+      <Button
+        type="submit"
+        block
+        loading={update.isPending}
+        disabled={!changed || !patch.display_name || badNumber || !isUsername(patch.username ?? '')}
+      >
         Save
       </Button>
       {update.isSuccess && !changed ? <p className="text-body font-bold">Saved.</p> : null}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/forzenson/transformator/internal/db"
 )
@@ -24,6 +25,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u db.User) {
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
 		DisplayName *string         `json:"display_name"`
+		Username    *string         `json:"username"`
 		Country     *string         `json:"country"`
 		City        *string         `json:"city"`
 		About       *string         `json:"about"`
@@ -44,6 +46,14 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 			return
 		}
 		p.DisplayName = &n
+	}
+	if in.Username != nil {
+		n, ok := cleanUsername(*in.Username)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid", "username must be 3–20 letters a–z, digits or _")
+			return
+		}
+		p.Username = &n
 	}
 	for _, f := range []struct {
 		name string
@@ -96,6 +106,10 @@ func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 		*f.out = &v
 	}
 	user, err := s.q.UpdateProfile(r.Context(), p)
+	if e := (*pgconn.PgError)(nil); errors.As(err, &e) && e.ConstraintName == "users_username_idx" {
+		writeError(w, http.StatusConflict, "username_taken", "someone else has this username")
+		return
+	}
 	if err != nil {
 		internalError(w, r, err)
 		return

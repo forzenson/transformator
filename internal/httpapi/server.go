@@ -116,7 +116,14 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/goal-requests", auth(s.listGoalRequests))
 	mux.Handle("POST /api/goal-requests/{id}/accept", auth(s.acceptGoalRequest))
 	mux.Handle("DELETE /api/goal-requests/{id}", auth(s.deleteGoalRequest))
-	mux.Handle("GET /api/people", auth(s.listPeople))
+
+	mux.Handle("GET /api/friends", auth(s.listFriends))
+	mux.Handle("POST /api/friends", auth(s.askFriend))
+	mux.Handle("POST /api/friends/{id}/accept", auth(s.acceptFriend))
+	mux.Handle("DELETE /api/friends/{id}", auth(s.removeFriend))
+	mux.Handle("PUT /api/blocks/{id}", auth(s.blockUser))
+	mux.Handle("DELETE /api/blocks/{id}", auth(s.unblockUser))
+	mux.Handle("GET /api/users/{username}", auth(s.findUser))
 
 	mux.Handle("GET /api/categories", auth(s.listCategories))
 

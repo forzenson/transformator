@@ -3,6 +3,8 @@ import { RequireAuth } from '../auth/RequireAuth'
 import { ConversationRoute } from '../screens/chat/ConversationScreen'
 import { ConversationsScreen } from '../screens/chat/ConversationsScreen'
 import { RecentlyDeletedScreen } from '../screens/chat/RecentlyDeletedScreen'
+import { AddFriendScreen } from '../screens/friends/AddFriendScreen'
+import { FriendsScreen } from '../screens/friends/FriendsScreen'
 import { GoalDetailScreen } from '../screens/goals/GoalDetailScreen'
 import { GoalsScreen } from '../screens/goals/GoalsScreen'
 import { HowItWorksScreen } from '../screens/help/HowItWorksScreen'
@@ -37,6 +39,8 @@ export const routes: RouteObject[] = [
               { path: 'rating', element: <RatingScreen /> },
               { path: 'rating/:userId', element: <ParticipantScreen /> },
               { path: 'profile', element: <ProfileScreen /> },
+              { path: 'friends', element: <FriendsScreen /> },
+              { path: 'add/:username', element: <AddFriendScreen /> },
               { path: 'how-it-works', element: <HowItWorksScreen /> },
             ],
           },

@@ -1,0 +1,28 @@
+import { isApiError } from '../../api/client'
+import { useFoundUser } from '../../api/hooks/friends'
+import { Avatar } from '../../components/Avatar'
+import { Card } from '../../components/Card'
+import { EmptyState, ErrorState, Loading } from '../../components/States'
+import { RelationAction } from './RelationAction'
+
+/** Whoever has this username, with a button to add them. */
+export function FoundPerson({ username }: { username: string }) {
+  const found = useFoundUser(username)
+  if (found.isPending) return <Loading />
+  if (isApiError(found.error, 404))
+    return <EmptyState title="Nobody found">Nobody has the username @{username}. Check the spelling.</EmptyState>
+  if (!found.data) return <ErrorState error={found.error} onRetry={() => found.refetch()} />
+  const { person, relation } = found.data
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex items-center gap-4">
+        <Avatar name={person.display_name} url={person.avatar_url} size="size-16 text-goal" />
+        <div className="min-w-0 flex-1">
+          <p className="text-goal-sm font-extrabold wrap-break-word">{person.display_name}</p>
+          <p className="truncate text-body font-medium opacity-72">@{found.data.username}</p>
+        </div>
+      </div>
+      <RelationAction person={person} relation={relation} />
+    </Card>
+  )
+}

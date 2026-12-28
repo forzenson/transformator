@@ -17,6 +17,8 @@ import (
 type User struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
+	// Username finds them among friends; made up until they choose one.
+	Username string `json:"username"`
 	Email       string    `json:"email"`
 	// AvatarURL is the uploaded picture if there is one, else the Google photo.
 	AvatarURL    string `json:"avatar_url"`
@@ -105,7 +107,7 @@ type Achievement struct {
 	Reactions   Reactions  `json:"reactions"`
 	Proof       *Proof     `json:"proof"`   // null for goals finished before proofs
 	Partner     *Person    `json:"partner"` // who it is shared with; points are then halved
-	// Join: whether the viewer may do it together with its owner: '' (no),
+	// Join: whether the viewer, a friend, may do it together with its owner: '' (no),
 	// open, asked (they did, waiting) or invited (the owner proposed it).
 	Join string `json:"join"`
 }
@@ -138,7 +140,7 @@ const dateLayout = "2006-01-02"
 
 func toUser(u db.User) User {
 	return User{
-		ID: u.ID, DisplayName: u.DisplayName, Email: u.Email,
+		ID: u.ID, DisplayName: u.DisplayName, Username: u.Username, Email: u.Email,
 		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
 		Country: u.Country, City: u.City, About: u.About,
 		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,

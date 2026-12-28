@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useDropRequest, useGoalRequests, useInvite, useLeaveGoal, usePeople } from '../../api/hooks/sharedGoals'
+import { Link, useNavigate } from 'react-router'
+import { useFriends } from '../../api/hooks/friends'
+import { useDropRequest, useGoalRequests, useInvite, useLeaveGoal } from '../../api/hooks/sharedGoals'
 import { keys } from '../../api/keys'
 import type { Goal } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
@@ -24,11 +25,11 @@ export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
       ) : (
         <>
           <p className="text-body font-medium">
-            Do it with someone: you share the steps, and each of you gets half of the points.
+            Do it with a friend: you share the steps, and each of you gets half of the points.
           </p>
           <Invited goalId={goal.id} />
           <Button variant="secondary" className="self-start" onClick={() => setInviting(true)}>
-            Invite someone
+            Invite a friend
           </Button>
           <InviteSheet goalId={goal.id} open={inviting} onClose={() => setInviting(false)} />
         </>
@@ -116,28 +117,39 @@ function Invited({ goalId }: { goalId: string }) {
 }
 
 function InviteSheet({ goalId, open, onClose }: { goalId: string; open: boolean; onClose: () => void }) {
-  const people = usePeople(open)
+  const lists = useFriends()
+  const friends = lists.data?.friends
   const requests = useGoalRequests()
   const invite = useInvite(goalId)
   const [find, setFind] = useState('')
   const asked = new Set(requests.data?.filter((q) => q.goal.id === goalId).map((q) => q.person.id))
   const wanted = find.trim().toLowerCase()
-  const shown = people.data?.filter((p) => p.display_name.toLowerCase().includes(wanted)) ?? []
+  const shown = friends?.filter((p) => p.display_name.toLowerCase().includes(wanted)) ?? []
   return (
     <Sheet open={open} title="Invite" onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        {friends?.length ? (
+          <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        ) : null}
         <ErrorText error={invite.error} />
-        {people.isPending ? (
+        {lists.isPending ? (
           <Loading />
-        ) : people.isError ? (
-          <ErrorState error={people.error} onRetry={() => people.refetch()} />
+        ) : !friends ? (
+          <ErrorState error={lists.error} onRetry={() => lists.refetch()} />
+        ) : friends.length === 0 ? (
+          <>
+            <p className="text-body font-medium">Goals are done together with friends, and you have none here yet.</p>
+            <Link
+              to="/friends?add"
+              className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-onyx px-5 text-action font-bold text-white transition active:scale-97"
+            >
+              Add friend
+            </Link>
+          </>
         ) : shown.length === 0 ? (
-          <p className="text-body font-medium opacity-72">
-            {wanted ? 'Nobody has this name.' : 'Nobody else has signed up yet.'}
-          </p>
+          <p className="text-body font-medium opacity-72">None of your friends has this name.</p>
         ) : (
-          <ul aria-label="People" className="flex flex-col gap-2">
+          <ul aria-label="Friends" className="flex flex-col gap-2">
             {shown.map((p) => (
               <li key={p.id} className="flex items-center gap-3 rounded-field bg-white py-2 pr-2 pl-3">
                 <Avatar name={p.display_name} url={p.avatar_url} size="size-11 text-body" />

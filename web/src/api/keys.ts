@@ -15,7 +15,9 @@ export const keys = {
   goal: (id: string) => ['goals', id] as const,
   categories: ['categories'] as const,
   goalRequests: ['goal-requests'] as const,
-  people: ['people'] as const,
+  friends: ['friends'] as const,
+  foundUsers: ['users'] as const,
+  foundUser: (username: string) => ['users', username] as const,
   rating: ['rating'] as const,
   participant: (id: string) => ['rating', id] as const,
 }
