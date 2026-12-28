@@ -25,11 +25,15 @@ type User = {
   country: string; city: string; about: string
   height_cm: number | null; weight_kg: number | null; age: number | null
   sex: '' | 'male' | 'female' | 'other'
-  goals_public: boolean       // true: others see scored goals in progress and done, with proof; false: only points and rank
+  goal_visibility: Visibility // what new goals start with
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }  // rejected: Garmin refused the key
   apple: { connected: boolean; set_at: string | null; last_data_at: string | null }  // the Apple Watch key
 }
+// Who else sees a goal with its proof: everyone, its owner's friends, or nobody.
+// The points count in the Rating either way.
+type Visibility = 'everyone' | 'friends' | 'me'
 type Goal = {
+  visibility: Visibility
   id: string; category: string  // '' when none
   title: string; description: string
   status: 'active' | 'done' | 'abandoned'; target_date: string | null  // one way: active → done or abandoned, then fixed
@@ -54,17 +58,17 @@ type GoalRequest = {          // a proposal to do a goal together, waiting for a
   id: string; kind: 'invite' | 'ask'  // from the goal's owner, or from the other person to them
   incoming: boolean           // made to the user, who accepts or declines it
   person: Person              // the other side
-  goal: { id: string; title: string; category: string; points: number; points_each: number; target_date: string | null }
+  goal: { id: string; title: string; category: string; visibility: Visibility; points: number; points_each: number; target_date: string | null }
   created_at: string
 }
 type Participant = {          // a row of the Rating; ties share a rank
   id: string; display_name: string; rank: number
   avatar_url: string          // as in User
-  goals_private: boolean      // goals and proofs hidden from others
   points: number              // sum of points of done goals
   completed: number; active: number  // scored goals only
 }
 type Achievement = {
+  visibility: Visibility
   id: string; title: string; category: string; points: number
   status: 'active' | 'done'   // in progress or reached; abandoned goals leave the card
   target_date: string | null; completed_at: string | null
@@ -88,7 +92,7 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/auth/login` | `{email, password}` | `{token, user, new_user}`; 401 "wrong email or password" for either mistake |
 | POST | `/api/auth/dev-login` | `{display_name}` | `{token, user, new_user}` — only with `DEV_LOGIN_ENABLED=true`; creates a new user each time |
 | GET | `/api/me` | | `User` |
-| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goals_public` | `User`; a field left out is kept, `null` clears a number |
+| PATCH | `/api/me` | any of `display_name` (1–80), `username` (3–20 of a–z, 0–9, `_`; saved in lower case; 409 `username_taken`), `country` (≤80), `city` (≤80), `about` (≤500), `height_cm` (50–260), `weight_kg` (20–400), `age` (5–120), `sex`, `goal_visibility` | `User`; a field left out is kept, `null` clears a number |
 | PUT | `/api/me/avatar` | the picture's bytes (JPEG, PNG or WebP by content, ≤512 KB) | `User`; the web app uploads a 256×256 JPEG |
 | DELETE | `/api/me/avatar` | | `User`; back to the Google photo |
 | GET | `/api/avatars/{user_id}/{version}` | | the picture; no token (loaded by `<img>`), cached for good since the version changes with each upload |
@@ -106,12 +110,13 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/conversations/{id}/restore` | | `Conversation`, back in the list with its messages; 404 if not in your Recently deleted (or deleted over 30 days ago) |
 | DELETE | `/api/conversations/{id}/forever` | | 204; deletes a chat in Recently deleted with its messages for good, the goals created in it stay (`from_chat` stays true); 404 otherwise |
 | GET | `/api/conversations/{id}/messages` | | `{messages: Message[]}` oldest first |
-| POST | `/api/conversations/{id}/messages` | `{content}` | `{messages: [user, assistant], created_goals: Goal[]}` |
+| POST | `/api/conversations/{id}/messages` | `{content, visibility?}` (of the goals this message creates; else the user's `goal_visibility`) | `{messages: [user, assistant], created_goals: Goal[]}` |
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
-| POST | `/api/goals` | `{title, description?, target_date?, category?}` | `Goal` (201), 0 points |
+| POST | `/api/goals` | `{title, description?, target_date?, category?, visibility?}` | `Goal` (201), 0 points |
 | GET | `/api/goals/{id}` | | `Goal` |
 | PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date` and leaves the other fields as they are; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters (the coach's are fitted to these limits when created), new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `base: {steps, steps_done}`, the steps an edit started from, makes it 409 `steps_changed` when they are no longer the stored ones; `tick: {step, text, done}`, sent alone, ticks one step (from 1) that still has this text, else 409 `steps_changed`; a partner may send only steps and ticks (403 `owner_only`); `status` is refused (400); 409 `not_active` for a done or abandoned goal |
 | POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo; either person of a shared goal may finish it |
+| PUT | `/api/goals/{id}/visibility` | `{visibility}` | `Goal`; who sees it, at any time; points stay; its owner only (403 `owner_only`) |
 | POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points; its owner only (403 `owner_only`), and it ends for the partner too |
 | GET | `/api/goals/{id}/proof/photo` | | the photo; for the goal's owner and partner, or for anyone signed in when the achievement shows in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
 | DELETE | `/api/goals/{id}` | | 204; 409 `shared` while it has a partner, unless abandoned |
@@ -130,8 +135,8 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | DELETE | `/api/blocks/{id}` | | 204; they see each other again, and are not friends |
 | GET | `/api/categories` | | `{categories: string[]}` the user's non-empty categories, A–Z |
 | GET | `/api/rating` | | `{participants: Participant[]}` every user with a scored goal (points > 0), by points; people the user blocked, or who blocked them, are left out and their place stays empty; goals added by hand are not counted |
-| GET | `/api/rating/{user_id}` | | `{participant, relation: Relation, achievements: Achievement[]}` scored goals in progress, then done ones newest first (none for others when `goals_private`); 404 for a user with no scored goals, unless a friend (then `rank` is 0), and when either blocked the other |
-| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own (either person of a shared goal), a private participant's, an abandoned one or one added by hand (taking back always works) |
+| GET | `/api/rating/{user_id}` | | `{participant, relation: Relation, achievements: Achievement[]}` scored goals in progress, then done ones newest first (only those the user may see, `can_see_goal`); 404 for a user with no scored goals, unless a friend (then `rank` is 0), and when either blocked the other |
+| PUT | `/api/achievements/{goal_id}/reaction` | `{kind}`: `up`, `poop`, or `''` to take it back | `{up, poop, mine}`; one per person; 404 for your own (either person of a shared goal), one the user may not see, an abandoned one or one added by hand (taking back always works) |
 | GET | `/healthz` | | `ok` when the database answers |
 
 ## Shared goals

@@ -65,6 +65,7 @@ type Goal struct {
 	Steps           []string   `json:"steps"`
 	StepsDone       []bool     `json:"steps_done"`
 	PartnerID       *uuid.UUID `json:"partner_id"`
+	Visibility      string     `json:"visibility"`
 }
 
 type GoalMember struct {
@@ -147,4 +148,5 @@ type User struct {
 	AppleDataAt         *time.Time `json:"apple_data_at"`
 	AppleTimeZone       string     `json:"apple_time_zone"`
 	Username            string     `json:"username"`
+	GoalVisibility      string     `json:"goal_visibility"`
 }

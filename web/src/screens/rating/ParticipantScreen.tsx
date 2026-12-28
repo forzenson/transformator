@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Award, createLucideIcon, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
+import { Award, createLucideIcon, Eye, Hourglass, ThumbsUp, Users, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 import { RankProgress } from '../../components/Rank'
 import { isApiError } from '../../api/client'
@@ -18,6 +18,7 @@ import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { formatDate, formatDay, plural } from '../../lib/format'
+import { visibilityOf } from '../../lib/visibility'
 
 /** One participant's card: place, points, scored goals in progress and achievements. */
 export function ParticipantScreen() {
@@ -65,8 +66,10 @@ function ParticipantView({ card: { participant: p, relation, achievements } }: {
         <RankProgress points={p.points} dark />
         {relation && relation !== 'self' ? <RelationAction person={p} relation={relation} variant="secondary" /> : null}
       </Card>
-      {p.goals_private && achievements.length === 0 ? (
-        <EmptyState title="Achievements are private">{p.display_name} shows only points and place.</EmptyState>
+      {achievements.length === 0 && p.active + p.completed > 0 ? (
+        <EmptyState title="Goals are hidden">
+          You see {p.display_name}’s points and place, but not the goals.
+        </EmptyState>
       ) : (
         <>
           <Section title="In progress" items={achievements.filter((a) => a.status === 'active')} ownerId={p.id} />
@@ -129,6 +132,12 @@ function Section({
                 <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
                   <Users aria-hidden="true" size={16} className="shrink-0" />
                   <span className="min-w-0 wrap-break-word">Together with {a.partner.display_name}</span>
+                </p>
+              ) : null}
+              {a.visibility !== 'everyone' ? (
+                <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
+                  <Eye aria-hidden="true" size={16} className="shrink-0" />
+                  Visible to: {visibilityOf(a.visibility).label}
                 </p>
               ) : null}
               {a.proof ? (

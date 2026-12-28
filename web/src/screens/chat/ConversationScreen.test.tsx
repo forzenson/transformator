@@ -1,9 +1,9 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Message } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
-import { goal } from '../../test/fixtures'
+import { goal, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 const conversations = { body: { conversations: [{ id: 'c1', title: '', created_at: '2026-12-16T10:00:00Z' }] } }
@@ -174,6 +174,37 @@ it('offers Yes / No under the latest proposal only, and sends the answer', async
   expect(await screen.findByText('Done.')).toBeInTheDocument()
   expect(sent).toEqual([{ content: 'Yes, create goal' }])
   expect(screen.queryByRole('listitem', { name: 'Quick answers' })).not.toBeInTheDocument()
+})
+
+it('creates the goal for those chosen under the proposal, typed answers and retries included', async () => {
+  const sent: unknown[] = []
+  let down = true
+  mockFetch({
+    'GET /api/me': { body: userFixture({ goal_visibility: 'friends' }) },
+    'GET /api/conversations': conversations,
+    'GET /api/conversations/c1/messages': { body: { messages: [msg('m2', 'assistant', 'Shall I create it?', true)] } },
+    'POST /api/conversations/c1/messages': (body) => {
+      sent.push(body)
+      if (down) return { status: 503, body: { error: { code: 'unavailable', message: 'busy' } } }
+      return { body: { messages: [msg('m3', 'user', 'ok'), msg('m4', 'assistant', 'Done.')], created_goals: [] } }
+    },
+  })
+  renderApp('/chat/c1', { token: 't' })
+  const who = await screen.findByRole('group', { name: 'Who sees this goal' })
+  expect(within(who).getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(who).getByRole('button', { name: 'Only me' }))
+  await userEvent.type(screen.getByLabelText('Message'), 'ok{Enter}')
+  down = false
+  await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+  await screen.findByText('Done.')
+  // Without a proposal there is no goal to choose for.
+  await userEvent.type(screen.getByLabelText('Message'), 'thanks{Enter}')
+  await waitFor(() => expect(sent).toHaveLength(3))
+  expect(sent).toEqual([
+    { content: 'ok', visibility: 'me' },
+    { content: 'ok', visibility: 'me' },
+    { content: 'thanks' },
+  ])
 })
 
 it('offers Yes / No under a proposal that just arrived', async () => {

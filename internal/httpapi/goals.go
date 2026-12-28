@@ -69,8 +69,9 @@ func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		Description string  `json:"description"`
 		TargetDate  *string `json:"target_date"`
 		Category    string  `json:"category"`
+		Visibility  *string `json:"visibility"`
 	}
-	if !decode(w, r, &in) {
+	if !decode(w, r, &in) || !validVisibility(w, in.Visibility) {
 		return
 	}
 	in.Title = strings.TrimSpace(in.Title)
@@ -92,6 +93,7 @@ func (s *Server) createGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	// checks that the goal is realistic first.
 	g, err := s.q.CreateGoal(r.Context(), db.CreateGoalParams{
 		OwnerID: u.ID, Category: category, Title: in.Title, Description: in.Description, TargetDate: date,
+		Visibility: in.Visibility,
 	})
 	if err != nil {
 		internalError(w, r, err)
@@ -241,6 +243,42 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		details := p.Title != nil || p.Description != nil || p.Category != nil || p.SetTargetDate
 		s.refusedChange(w, r, id, u, details)
 		return
+	}
+	s.writeGoal(w, r, id, u)
+}
+
+// validVisibility answers 400 for anything but the three choices; nil, none
+// made, is fine.
+func validVisibility(w http.ResponseWriter, v *string) bool {
+	if v == nil || *v == "everyone" || *v == "friends" || *v == "me" {
+		return true
+	}
+	writeError(w, http.StatusBadRequest, "invalid", "visibility must be everyone, friends or me")
+	return false
+}
+
+// setVisibility changes who sees a goal, a finished one too. Points stay.
+func (s *Server) setVisibility(w http.ResponseWriter, r *http.Request, u db.User) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Visibility string `json:"visibility"`
+	}
+	if !decode(w, r, &in) || !validVisibility(w, &in.Visibility) {
+		return
+	}
+	n, err := s.q.SetGoalVisibility(r.Context(), db.SetGoalVisibilityParams{ID: id, OwnerID: u.ID, Visibility: in.Visibility})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		if _, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID}); err == nil {
+			writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
+			return
+		}
 	}
 	s.writeGoal(w, r, id, u)
 }

@@ -108,6 +108,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/goals/{id}", auth(s.deleteGoal))
 	mux.Handle("POST /api/goals/{id}/complete", auth(s.completeGoal))
 	mux.Handle("POST /api/goals/{id}/abandon", auth(s.abandonGoal))
+	mux.Handle("PUT /api/goals/{id}/visibility", auth(s.setVisibility))
 	mux.Handle("GET /api/goals/{id}/proof/photo", auth(s.proofPhoto))
 
 	mux.Handle("POST /api/goals/{id}/invite", auth(s.inviteToGoal))

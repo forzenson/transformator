@@ -30,7 +30,7 @@ UPDATE users SET
     city         = coalesce(sqlc.narg(city), city),
     about        = coalesce(sqlc.narg(about), about),
     sex          = coalesce(sqlc.narg(sex), sex),
-    goals_public = coalesce(sqlc.narg(goals_public), goals_public),
+    goal_visibility = coalesce(sqlc.narg(goal_visibility), goal_visibility),
     height_cm    = CASE WHEN sqlc.arg(set_height)::bool THEN sqlc.narg(height_cm)::smallint ELSE height_cm END,
     weight_kg    = CASE WHEN sqlc.arg(set_weight)::bool THEN sqlc.narg(weight_kg)::smallint ELSE weight_kg END,
     age          = CASE WHEN sqlc.arg(set_age)::bool THEN sqlc.narg(age)::smallint ELSE age END
@@ -113,9 +113,15 @@ INSERT INTO messages (conversation_id, role, content, proposal) VALUES ($1, $2, 
 -- name: ListMessages :many
 SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at;
 
+-- Without a visibility it gets what the owner chose for new goals.
 -- name: CreateGoal :one
-INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce(sqlc.narg(steps)::text[], '{}')) RETURNING *;
+INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps, visibility)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce(sqlc.narg(steps)::text[], '{}'),
+        coalesce(sqlc.narg(visibility)::text, (SELECT u.goal_visibility FROM users u WHERE u.id = $1))) RETURNING *;
+
+-- The owner may change who sees a goal at any time, a finished one too.
+-- name: SetGoalVisibility :execrows
+UPDATE goals SET visibility = sqlc.arg(visibility) WHERE id = sqlc.arg(id) AND owner_id = sqlc.arg(owner_id);
 
 -- The user's goals, their own and those they do with an owner, each with the
 -- other person of a shared one.
@@ -200,14 +206,13 @@ SELECT p.text, (p.photo IS NOT NULL)::bool AS has_photo FROM proofs p JOIN goals
 WHERE p.goal_id = sqlc.arg(goal_id) AND (g.owner_id = sqlc.arg(user_id) OR g.partner_id = sqlc.arg(user_id));
 
 -- A proof photo, for the people who did the goal or, when it shows in the
--- Rating, anyone.
+-- Rating, those who may see the goal.
 -- name: GetProofPhoto :one
 SELECT p.photo, p.photo_type FROM proofs p
-JOIN goals g ON g.id = p.goal_id JOIN users u ON u.id = g.owner_id LEFT JOIN users o ON o.id = g.partner_id
+JOIN goals g ON g.id = p.goal_id
 WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
   AND (g.owner_id = sqlc.arg(viewer) OR g.partner_id = sqlc.arg(viewer) OR
-       (u.goals_public AND coalesce(o.goals_public, true) AND g.status = 'done' AND g.points > 0
-        AND NOT is_blocked(g.owner_id, sqlc.arg(viewer)) AND NOT is_blocked(g.partner_id, sqlc.arg(viewer))));
+       (g.status = 'done' AND g.points > 0 AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(viewer))));
 
 -- A goal two people did, or are doing, is not one person's to delete; once
 -- abandoned it holds nothing for the partner.
@@ -222,20 +227,20 @@ UPDATE conversations SET title = $2 WHERE id = $1 AND title = '';
 -- counts for both, with half of its points. hidden: the viewer and the
 -- participant do not see each other; they still hold their place.
 -- name: ListRating :many
-SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at, u.goals_public,
+SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at,
        is_blocked(u.id, sqlc.arg(viewer))::bool AS hidden,
        coalesce(sum(m.points) FILTER (WHERE m.status = 'done'), 0)::int AS points,
        count(*) FILTER (WHERE m.status = 'done')::int AS completed,
        count(*) FILTER (WHERE m.status = 'active')::int AS active
 FROM users u JOIN goal_members m ON m.user_id = u.id AND m.points > 0
-GROUP BY u.id, u.display_name, u.avatar_url, u.avatar_set_at, u.goals_public
+GROUP BY u.id, u.display_name, u.avatar_url, u.avatar_set_at
 ORDER BY points DESC, completed DESC, u.display_name, u.id;
 
 -- A participant's achievements, each with its reaction counts, the viewer's own
 -- reaction, the person it is shared with and the viewer's request to share it.
--- A shared one shows only while both people show their goals (or to them).
+-- Only the goals the viewer may see.
 -- name: ListAchievements :many
-SELECT g.id, g.title, g.category, m.points, g.status, g.target_date, g.completed_at, g.owner_id,
+SELECT g.id, g.title, g.category, m.points, g.status, g.target_date, g.completed_at, g.owner_id, g.visibility,
        coalesce(p.text, '')::text AS proof_text, coalesce(p.photo IS NOT NULL, false)::bool AS proof_photo,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'up')::int   AS ups,
        (SELECT count(*) FROM reactions r WHERE r.goal_id = g.id AND r.kind = 'poop')::int AS poops,
@@ -247,18 +252,16 @@ FROM goal_members m JOIN goals g ON g.id = m.goal_id
 LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = m.user_id THEN g.partner_id ELSE g.owner_id END
 LEFT JOIN proofs p ON p.goal_id = g.id
 WHERE m.user_id = sqlc.arg(participant) AND m.status IN ('active', 'done') AND m.points > 0
-  AND (o.id IS NULL OR o.goals_public OR sqlc.arg(viewer) IN (m.user_id, o.id))
-  AND (sqlc.arg(viewer) IN (m.user_id, o.id) OR NOT is_blocked(o.id, sqlc.arg(viewer)))
+  AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(viewer))
 ORDER BY g.status = 'done', g.completed_at DESC NULLS LAST, g.created_at DESC;
 
 -- An achievement someone else may react to: scored, in progress or done
--- (not abandoned), not the reactor's own, and its people show their goals.
+-- (not abandoned), not the reactor's own, and visible to them.
 -- name: GetReactable :one
-SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id LEFT JOIN users o ON o.id = g.partner_id
+SELECT g.id FROM goals g
 WHERE g.id = sqlc.arg(goal_id) AND g.status IN ('active', 'done') AND g.points > 0
   AND g.owner_id <> sqlc.arg(reactor) AND g.partner_id IS DISTINCT FROM sqlc.arg(reactor)
-  AND u.goals_public AND coalesce(o.goals_public, true)
-  AND NOT is_blocked(g.owner_id, sqlc.arg(reactor)) AND NOT is_blocked(g.partner_id, sqlc.arg(reactor));
+  AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(reactor));
 
 -- name: PutReaction :exec
 INSERT INTO reactions (goal_id, user_id, kind) VALUES ($1, $2, $3)

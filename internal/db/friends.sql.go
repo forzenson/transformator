@@ -149,7 +149,7 @@ func (q *Queries) GetRelation(ctx context.Context, arg GetRelationParams) (GetRe
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone, username FROM users WHERE username = lower($1::text)
+SELECT id, display_name, created_at, google_sub, email, avatar_url, city, about, garmin_key_enc, garmin_key_last4, garmin_key_set_at, country, height_cm, weight_kg, age, sex, goals_public, avatar_set_at, garmin_key_rejected_at, password_hash, apple_key_hash, apple_key_set_at, apple_data_at, apple_time_zone, username, goal_visibility FROM users WHERE username = lower($1::text)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -181,6 +181,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.AppleDataAt,
 		&i.AppleTimeZone,
 		&i.Username,
+		&i.GoalVisibility,
 	)
 	return i, err
 }

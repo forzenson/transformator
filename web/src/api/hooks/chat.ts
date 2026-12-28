@@ -1,7 +1,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isApiError, request } from '../client'
 import { keys } from '../keys'
-import type { Conversation, Goal, Message, SendMessageResponse } from '../types'
+import type { Conversation, Goal, Message, SendMessageResponse, Visibility } from '../types'
 
 export function useConversations() {
   return useQuery({
@@ -107,13 +107,16 @@ export function useCreatedGoals(conversationId: string) {
   })
 }
 
+/** `visibility`: who sees the goals this message creates. */
+export type OutgoingMessage = { content: string; visibility?: Visibility }
+
 export function useSendMessage(conversationId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (content: string) =>
+    mutationFn: (message: OutgoingMessage) =>
       request<SendMessageResponse>(`/api/conversations/${conversationId}/messages`, {
         method: 'POST',
-        body: { content },
+        body: message,
       }),
     onSuccess: ({ messages, created_goals }) => {
       qc.setQueryData<Message[]>(keys.messages(conversationId), (old = []) => [...old, ...messages])

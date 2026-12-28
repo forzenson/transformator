@@ -24,21 +24,24 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, u db.User) {
 // the Google photo come from Google. Numbers take null to clear them.
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request, u db.User) {
 	var in struct {
-		DisplayName *string         `json:"display_name"`
-		Username    *string         `json:"username"`
-		Country     *string         `json:"country"`
-		City        *string         `json:"city"`
-		About       *string         `json:"about"`
-		Sex         *string         `json:"sex"`
-		GoalsPublic *bool           `json:"goals_public"`
-		HeightCM    json.RawMessage `json:"height_cm"`
-		WeightKG    json.RawMessage `json:"weight_kg"`
-		Age         json.RawMessage `json:"age"`
+		DisplayName    *string         `json:"display_name"`
+		Username       *string         `json:"username"`
+		Country        *string         `json:"country"`
+		City           *string         `json:"city"`
+		About          *string         `json:"about"`
+		Sex            *string         `json:"sex"`
+		GoalVisibility *string         `json:"goal_visibility"`
+		HeightCM       json.RawMessage `json:"height_cm"`
+		WeightKG       json.RawMessage `json:"weight_kg"`
+		Age            json.RawMessage `json:"age"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	p := db.UpdateProfileParams{ID: u.ID, GoalsPublic: in.GoalsPublic}
+	p := db.UpdateProfileParams{ID: u.ID, GoalVisibility: in.GoalVisibility}
+	if !validVisibility(w, in.GoalVisibility) {
+		return
+	}
 	if in.DisplayName != nil {
 		n := strings.TrimSpace(*in.DisplayName)
 		if n == "" || len([]rune(n)) > 80 {

@@ -21,7 +21,8 @@ export type User = {
   age: number | null
   sex: Sex
   /** false: others see points and place, but no achievements. */
-  goals_public: boolean
+  /** What new goals start with. */
+  goal_visibility: Visibility
   /** rejected: Garmin refused the key (expired or deleted). */
   garmin: { connected: boolean; last4: string; set_at: string | null; rejected: boolean }
   /** The Apple Watch key; it comes back only once, when it is made. */
@@ -48,6 +49,7 @@ export type Proof = { text: string; has_photo: boolean }
 
 export type Goal = {
   id: string
+  visibility: Visibility
   /** A theme such as Health or Career; '' when none. */
   category: string
   title: string
@@ -85,6 +87,9 @@ export type Friend = Person & { username: string; points: number }
 /** GET /api/friends: friends, requests either way, and people the user blocked. */
 export type FriendLists = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[]; blocked: Friend[] }
 
+/** Who else sees a goal: everyone, its owner's friends, or nobody (me). */
+export type Visibility = 'everyone' | 'friends' | 'me'
+
 /** What someone is to the user; '' when they cannot be asked (nobody can sign in to that account). */
 export type Relation = '' | 'self' | 'none' | 'friend' | 'incoming' | 'outgoing' | 'blocked'
 
@@ -103,6 +108,7 @@ export type GoalRequest = {
     id: string
     title: string
     category: string
+    visibility: Visibility
     points: number
     points_each: number
     target_date: string | null
@@ -115,8 +121,6 @@ export type Participant = {
   id: string
   display_name: string
   avatar_url: string
-  /** The participant hides their achievements from others. */
-  goals_private: boolean
   /** 0: a friend without a scored goal yet, so not in the Rating. */
   rank: number
   points: number
@@ -126,6 +130,7 @@ export type Participant = {
 
 export type Achievement = {
   id: string
+  visibility: Visibility
   title: string
   category: string
   points: number

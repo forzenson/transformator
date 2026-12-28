@@ -56,7 +56,9 @@ the thread with the error, Retry and Edit (back into the composer); the server
 forgets a message the coach failed to answer, so Retry then makes no copy. Send is off
 while a message is in flight or failed (Retry or Edit it first), and a double
 tap sends once. `ConversationRoute` gives each chat a fresh screen. Under the latest message, when it is a proposal (`proposal: true`), two
-buttons send "Yes, create goal" or "No, I want to change something". When the
+buttons send "Yes, create goal" or "No, I want to change something", and `VisibilityPicker`
+(Everyone, Friends, Only me) sets who sees the goal, starting from the choice in the Profile;
+a typed answer carries it too. When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
 
@@ -122,7 +124,8 @@ edited is saved at once, in order; while one is being saved the steps can only b
 required, photo optional, resized to 1280 px JPEG) and Abandon (confirm) are
 secondary, below. A done or abandoned goal is read only: its steps with their
 ticks (`components/GoalSteps.tsx`) and its proof (`components/ProofView.tsx`).
-Delete (confirm).
+Delete (confirm). Who sees this goal (`VisibilityPicker`, owner only, scored goals): a tap saves at once,
+also on a done goal.
 
 `TogetherCard` shows the partner, or lets the owner invite a friend (`Invite`
 sheet: find by name) and see who was asked. A partner edits steps, may finish
@@ -131,7 +134,7 @@ cannot be deleted unless abandoned.
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
-  `POST /api/goals/{id}/abandon` (`useAbandonGoal`).
+  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `PUT /api/goals/{id}/visibility` (`useSetVisibility`).
   Together: `api/hooks/sharedGoals.ts`. Every goal change refreshes the goal list, categories and the Rating.
 - TODO: a nicer confirm than `window.confirm`; the chat message that created
   the goal.
@@ -145,8 +148,8 @@ signed-in user marked "(you)"), each with a rank badge. Ranks come from points
 `components/Rank.tsx`). `screens/rating/ParticipantScreen.tsx`: a
 participant's card with the rank and a bar to the next one, place, points and the number of goals in progress,
 then an In progress section (scored goals not yet done) and the
-achievements (with proof; the photo loads on a tap). Both are hidden from
-others when the participant made their goals private. Each goal has big up
+achievements (with proof; the photo loads on a tap). Only the goals the viewer
+may see are there; when none is, the card says so. Each goal has big up
 and poop counts; on someone else's a tap gives, switches or takes back your
 reaction (`ReactionBar`, `useReact`). A friend's goal in progress without a partner has
 Do it together, which asks its owner. `RelationAction` on the card adds the person
@@ -175,8 +178,8 @@ Record it again when the screens change.
 `screens/profile/ProfileScreen.tsx`. Photo (upload: cropped to a square and
 resized to 256×256 JPEG in the page by `lib/avatar.ts`; Remove goes back to the
 Google photo) and email (from Google); an optional form: name, username, country, city,
-about, height, weight, age, gender (`sex` in the API), and whether achievements are public or
-private in the Rating; the Garmin personal API key (password field; once saved
+about, height, weight, age, gender (`sex` in the API), and who sees new
+goals; the Garmin personal API key (password field; once saved
 only "key ending in …1234", Replace and Remove), then "The coach sees" (a
 summary of the activities and steps the coach gets, `GarminActivity`) or an
 alert that Garmin refused the key; Apple Watch (`AppleWatchSection`: make a key, shown once, the steps to

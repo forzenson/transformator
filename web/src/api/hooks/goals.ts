@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { isApiError, request, requestBlob } from '../client'
 import { keys } from '../keys'
-import type { Goal, UpdateGoalInput } from '../types'
+import type { Goal, UpdateGoalInput, Visibility } from '../types'
 
 export function useGoals() {
   return useQuery({
@@ -88,6 +88,21 @@ export function useCompleteGoal(id: string) {
       refreshLists(qc)
     },
     onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** Changes who sees the goal, shown at once; the last choice wins. */
+export function useSetVisibility(id: string) {
+  const qc = useQueryClient()
+  const key = { queryKey: keys.goal(id), exact: true }
+  return useMutation({
+    scope: { id: `visibility-${id}` },
+    mutationFn: (visibility: Visibility) =>
+      request<Goal>(`/api/goals/${id}/visibility`, { method: 'PUT', body: { visibility } }),
+    onSettled: () => {
+      refreshLists(qc)
+      return qc.invalidateQueries(key)
+    },
   })
 }
 

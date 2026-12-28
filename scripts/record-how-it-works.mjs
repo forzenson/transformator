@@ -12,7 +12,7 @@ const now = '2027-01-10T09:00:00Z'
 const me = {
   id: 'u-me', display_name: 'Alex', username: 'alex', email: 'alex@example.com', avatar_url: '', custom_avatar: false,
   country: 'Ukraine', city: 'Kyiv', about: 'Runs a little, wants to run more.', height_cm: 180, weight_kg: 82,
-  age: 31, sex: 'male', goals_public: true, garmin: { connected: true, last4: '7Q2x', set_at: now, rejected: false },
+  age: 31, sex: 'male', goal_visibility: 'everyone', garmin: { connected: true, last4: '7Q2x', set_at: now, rejected: false },
   apple: { connected: false, set_at: null, last_data_at: null },
 }
 const steps = ['Run 3 km easy, three times this week.', 'Add 1 km to the long run every weekend.', 'Do a 10 km test run in the last week.']
@@ -22,19 +22,19 @@ let goals = [
   goal('g-water', 'Drink 2 L of water a day for 2 weeks', 'Health', 15, [], 'done', 'A simple habit to feel better.'),
 ]
 function goal(id, title, category, points, st, status, description) {
-  return { id, title, category, points, steps: st, status, description, target_date: '2027-03-01', completed_at: status === 'done' ? now : null,
+  return { id, title, category, points, visibility: 'everyone', steps: st, status, description, target_date: '2027-03-01', completed_at: status === 'done' ? now : null,
     steps_done: st.map(() => false), points_each: points, owner: true, partner: null,
     from_chat: true, created_at: now, updated_at: now, ...(status === 'done' ? { proof: { text: 'Tracked it in my notes every day.', has_photo: false } } : {}) }
 }
 let convs = []
 let msgs = {}
 const others = [
-  { id: 'u-maria', display_name: 'Maria', avatar_url: '', goals_private: false, rank: 1, points: 230, completed: 4, active: 2 },
-  { id: 'u-oleh', display_name: 'Oleh', avatar_url: '', goals_private: false, rank: 3, points: 45, completed: 1, active: 1 },
+  { id: 'u-maria', display_name: 'Maria', avatar_url: '', rank: 1, points: 230, completed: 4, active: 2 },
+  { id: 'u-oleh', display_name: 'Oleh', avatar_url: '', rank: 3, points: 45, completed: 1, active: 1 },
 ]
 const mariaCard = { participant: others[0], relation: 'friend', achievements: [
-  { id: 'a1', title: 'Swim 1 km without stopping by February 1', category: 'Sport', points: 50, partner: null, join: 'open', status: 'active', target_date: '2027-02-01', completed_at: null, reactions: { up: 2, poop: 0, mine: '' }, proof: null },
-  { id: 'a2', title: 'Run a half marathon', category: 'Sport', points: 80, partner: null, join: '', status: 'done', target_date: '2026-12-20', completed_at: '2026-12-19T10:00:00Z', reactions: { up: 5, poop: 1, mine: '' }, proof: { text: 'Finished in 2:05 at the city race.', has_photo: false } },
+  { id: 'a1', title: 'Swim 1 km without stopping by February 1', category: 'Sport', points: 50, visibility: 'everyone', partner: null, join: 'open', status: 'active', target_date: '2027-02-01', completed_at: null, reactions: { up: 2, poop: 0, mine: '' }, proof: null },
+  { id: 'a2', title: 'Run a half marathon', category: 'Sport', points: 80, visibility: 'everyone', partner: null, join: '', status: 'done', target_date: '2026-12-20', completed_at: '2026-12-19T10:00:00Z', reactions: { up: 5, poop: 1, mine: '' }, proof: { text: 'Finished in 2:05 at the city race.', has_photo: false } },
 ] }
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const myPoints = () => goals.filter((g) => g.status === 'done').reduce((s, g) => s + g.points, 0)
@@ -85,7 +85,7 @@ async function api(route) {
   }
   if (gm && (m === 'GET' || m === 'PATCH')) return json(route, goals.find((g) => g.id === gm[1]))
   if (p === '/api/rating') {
-    const mine = { id: me.id, display_name: me.display_name, avatar_url: '', goals_private: false, rank: 2, points: myPoints(), completed: goals.filter((g) => g.status === 'done').length, active: goals.filter((g) => g.status === 'active').length }
+    const mine = { id: me.id, display_name: me.display_name, avatar_url: '', rank: 2, points: myPoints(), completed: goals.filter((g) => g.status === 'done').length, active: goals.filter((g) => g.status === 'active').length }
     return json(route, { participants: [others[0], mine, others[1]].sort((a, b) => b.points - a.points).map((x, i) => ({ ...x, rank: i + 1 })) })
   }
   if (p === '/api/rating/u-maria') return json(route, mariaCard)

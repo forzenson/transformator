@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router'
 import { isApiError, request } from '../../api/client'
-import { useAbandonGoal, useDeleteGoal, useGoal, useUpdateGoal } from '../../api/hooks/goals'
+import { useAbandonGoal, useDeleteGoal, useGoal, useSetVisibility, useUpdateGoal } from '../../api/hooks/goals'
 import { keys } from '../../api/keys'
 import type { Goal, UpdateGoalInput } from '../../api/types'
 import { Button } from '../../components/Button'
@@ -17,6 +17,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { GoalSteps, StepsProgress } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
+import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { StatusBadge } from '../../components/StatusBadge'
 import { cn } from '../../lib/cn'
 import { fitHeight } from '../../lib/fitHeight'
@@ -77,8 +78,8 @@ function GoalEditor({ goal }: { goal: Goal }) {
             ? 'Abandoned: no points. A finished goal can no longer change.'
             : goal.points > 0
               ? goal.status === 'done'
-                ? `Done: ${goal.points_each} points earned. It shows on your Rating card.`
-                : `Worth ${goal.points_each} points ${goal.partner ? 'to each of you ' : ''}once it is done. It shows on your Rating card now, as in progress.`
+                ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
+                : `Worth ${goal.points_each} points ${goal.partner ? 'to each of you ' : ''}once it is done.`
               : goal.status === 'done'
                 ? 'Done. Added by hand, so it earns no points.'
                 : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
@@ -86,6 +87,8 @@ function GoalEditor({ goal }: { goal: Goal }) {
       </Card>
       <TogetherCard goal={goal} tone={blockTone(goal)} />
       {goal.status === 'active' ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
+      {/* Others only ever see goals with points, and not abandoned ones. */}
+      {goal.owner && goal.points > 0 && goal.status !== 'abandoned' ? <WhoSees goal={goal} /> : null}
 
       {/* A goal of two is not one person's to delete, unless abandoned. */}
       {goal.owner && (!goal.partner || goal.status === 'abandoned') ? (
@@ -97,6 +100,21 @@ function GoalEditor({ goal }: { goal: Goal }) {
         </Card>
       ) : null}
     </div>
+  )
+}
+
+/** Who sees the goal; a tap saves at once. */
+function WhoSees({ goal }: { goal: Goal }) {
+  const set = useSetVisibility(goal.id)
+  return (
+    <Card tone={blockTone(goal)} className="flex flex-col gap-2">
+      <VisibilityPicker
+        label="Who sees this goal"
+        value={set.isPending ? set.variables : goal.visibility}
+        onChange={(v) => set.mutate(v)}
+      />
+      <ErrorText error={set.error} />
+    </Card>
   )
 }
 

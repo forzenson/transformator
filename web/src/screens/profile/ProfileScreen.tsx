@@ -24,6 +24,7 @@ import { ErrorState, ErrorText, Loading } from '../../components/States'
 import { FriendsBlock } from '../friends/FriendsBlock'
 import { AppleWatchSection } from './AppleWatchSection'
 import { squareJpeg } from '../../lib/avatar'
+import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { formatDate, LOCALE, plural } from '../../lib/format'
 import { cleanUsername, isUsername } from '../../lib/username'
 
@@ -102,7 +103,7 @@ function ProfileForm({ user }: { user: User }) {
     weight_kg: numText(user.weight_kg),
     age: numText(user.age),
     sex: user.sex,
-    goals_public: user.goals_public,
+    goal_visibility: user.goal_visibility,
   })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((old) => ({ ...old, [k]: v }))
   const patch: ProfilePatch = {
@@ -115,7 +116,7 @@ function ProfileForm({ user }: { user: User }) {
     weight_kg: numValue(f.weight_kg),
     age: numValue(f.age),
     sex: f.sex,
-    goals_public: f.goals_public,
+    goal_visibility: f.goal_visibility,
   }
   const badNumber = [patch.height_cm, patch.weight_kg, patch.age].some((n) => Number.isNaN(n))
   const changed = (Object.keys(patch) as (keyof ProfilePatch)[]).some((k) => patch[k] !== user[k])
@@ -203,37 +204,12 @@ function ProfileForm({ user }: { user: User }) {
         <option value="male">Male</option>
         <option value="other">Other</option>
       </Select>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-body font-semibold">Your goals in the Rating</legend>
-        <label className="flex min-h-11 items-start gap-3 text-body">
-          <input
-            type="radio"
-            name="goals_public"
-            className="mt-0.5 size-5 shrink-0 accent-onyx"
-            checked={f.goals_public}
-            onChange={() => set('goals_public', true)}
-          />
-          <span>
-            <span className="font-bold">Public</span>
-            <span className="block font-medium opacity-72">
-              Everyone sees your goals from the coach, in progress and done, with your proof.
-            </span>
-          </span>
-        </label>
-        <label className="flex min-h-11 items-start gap-3 text-body">
-          <input
-            type="radio"
-            name="goals_public"
-            className="mt-0.5 size-5 shrink-0 accent-onyx"
-            checked={!f.goals_public}
-            onChange={() => set('goals_public', false)}
-          />
-          <span>
-            <span className="font-bold">Private</span>
-            <span className="block font-medium opacity-72">Others see only your points and place.</span>
-          </span>
-        </label>
-      </fieldset>
+      <VisibilityPicker
+        label="Who sees your new goals"
+        value={f.goal_visibility}
+        onChange={(v) => set('goal_visibility', v)}
+      />
+      <p className="-mt-2 text-body font-medium opacity-72">You can choose for each goal, also later.</p>
       <p className="text-body font-medium opacity-72">
         All fields are optional. Your name and picture show in the Rating; the rest stays private and helps the coach
         set goals that fit you.

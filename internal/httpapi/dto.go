@@ -19,7 +19,7 @@ type User struct {
 	DisplayName string    `json:"display_name"`
 	// Username finds them among friends; made up until they choose one.
 	Username string `json:"username"`
-	Email       string    `json:"email"`
+	Email    string `json:"email"`
 	// AvatarURL is the uploaded picture if there is one, else the Google photo.
 	AvatarURL    string `json:"avatar_url"`
 	CustomAvatar bool   `json:"custom_avatar"`
@@ -30,9 +30,10 @@ type User struct {
 	WeightKG     *int16 `json:"weight_kg"`
 	Age          *int16 `json:"age"`
 	Sex          string `json:"sex"` // '' | male | female | other
-	GoalsPublic  bool   `json:"goals_public"`
-	Garmin       Garmin `json:"garmin"`
-	Apple        Apple  `json:"apple"`
+	// GoalVisibility is what new goals start with.
+	GoalVisibility string `json:"goal_visibility"`
+	Garmin         Garmin `json:"garmin"`
+	Apple          Apple  `json:"apple"`
 }
 
 // avatarURL is where a participant's picture is: our own copy of an upload
@@ -60,7 +61,9 @@ type Goal struct {
 	Description string    `json:"description"`
 	Status      string    `json:"status"`
 	TargetDate  *string   `json:"target_date"` // YYYY-MM-DD
-	Points      int32     `json:"points"`
+	// Visibility: who else sees it: everyone, the owner's friends, or me (nobody else).
+	Visibility string `json:"visibility"`
+	Points     int32  `json:"points"`
 	// PointsEach is what each person gets: all of them, or half of a shared goal.
 	PointsEach int32 `json:"points_each"`
 	// Owner: the user made this goal; false when they are its partner.
@@ -88,12 +91,10 @@ type Participant struct {
 	ID          uuid.UUID `json:"id"`
 	DisplayName string    `json:"display_name"`
 	AvatarURL   string    `json:"avatar_url"`
-	// GoalsPrivate: the participant hides their achievements from others.
-	GoalsPrivate bool  `json:"goals_private"`
-	Rank         int   `json:"rank"`
-	Points       int32 `json:"points"`
-	Completed    int32 `json:"completed"`
-	Active       int32 `json:"active"`
+	Rank        int       `json:"rank"`
+	Points      int32     `json:"points"`
+	Completed   int32     `json:"completed"`
+	Active      int32     `json:"active"`
 }
 
 type Achievement struct {
@@ -101,6 +102,7 @@ type Achievement struct {
 	Title       string     `json:"title"`
 	Category    string     `json:"category"`
 	Points      int32      `json:"points"`
+	Visibility  string     `json:"visibility"`
 	Status      string     `json:"status"`      // active (in progress) or done
 	TargetDate  *string    `json:"target_date"` // YYYY-MM-DD
 	CompletedAt *time.Time `json:"completed_at"`
@@ -143,7 +145,7 @@ func toUser(u db.User) User {
 		ID: u.ID, DisplayName: u.DisplayName, Username: u.Username, Email: u.Email,
 		AvatarURL: avatarURL(u.ID, u.AvatarUrl, u.AvatarSetAt), CustomAvatar: u.AvatarSetAt != nil,
 		Country: u.Country, City: u.City, About: u.About,
-		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalsPublic: u.GoalsPublic,
+		HeightCM: u.HeightCm, WeightKG: u.WeightKg, Age: u.Age, Sex: u.Sex, GoalVisibility: u.GoalVisibility,
 		Garmin: Garmin{Connected: u.GarminKeyEnc != nil, Last4: u.GarminKeyLast4, SetAt: u.GarminKeySetAt, Rejected: u.GarminKeyRejectedAt != nil},
 		Apple:  Apple{Connected: u.AppleKeyHash != nil, SetAt: u.AppleKeySetAt, LastDataAt: u.AppleDataAt},
 	}
@@ -154,7 +156,7 @@ func toGoal(g db.Goal) Goal {
 	out := Goal{
 		Owner: true, PointsEach: g.Points,
 		ID: g.ID, Category: g.Category, Title: g.Title, Description: g.Description,
-		Status: g.Status, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Status: g.Status, Visibility: g.Visibility, Points: g.Points, CompletedAt: g.CompletedAt, FromChat: g.FromChat, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 		Steps: g.Steps,
 	}
 	if out.Steps == nil {

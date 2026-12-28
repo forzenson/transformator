@@ -170,14 +170,15 @@ func TestAskingToJoinAGoal(t *testing.T) {
 	}
 	bob.do("PUT", "/api/achievements/"+id+"/reaction", map[string]string{"kind": "up"}, 404)
 
-	// A private participant's goals cannot be asked for.
+	// A goal only for herself cannot be asked for.
 	other := chatGoal(t, ann, "I want to swim")
 	bob.do("POST", "/api/goals/"+other["id"].(string)+"/join", nil, 204)
-	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	show(t, ann, other["id"], "me")
 	if n := len(requests(t, bob, other["id"])); n != 0 {
 		t.Fatal("Bob's request still shows a goal Ann hid")
 	}
 	third := chatGoal(t, ann, "I want to swim 5 km")
+	show(t, ann, third["id"], "me")
 	bob.do("POST", "/api/goals/"+third["id"].(string)+"/join", nil, 404)
 }
 
@@ -263,10 +264,11 @@ func TestTwoPeopleShareStepsAndHalveThePoints(t *testing.T) {
 	ann.do("DELETE", path, nil, 409)
 	bob.do("POST", path+"/leave", nil, 409)
 
-	// One of them hides their goals: the shared one hides on both cards.
-	bob.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	// Its owner hides it: it is gone from both cards.
+	bob.do("PUT", path+"/visibility", map[string]string{"visibility": "me"}, 403)
+	show(t, ann, id, "me")
 	if a := achievement(t, cat, annID, id); a != nil {
-		t.Fatalf("Bob is private, but Ann's card shows him: %v", a)
+		t.Fatalf("it is private, but Ann's card shows him: %v", a)
 	}
 	if a := achievement(t, bob, annID, id); a == nil {
 		t.Fatal("Bob does not see his own goal on Ann's card")
@@ -333,15 +335,11 @@ func TestAPartnersViewReachesPhotosCategoriesAndTheCoach(t *testing.T) {
 		return out
 	}
 	if got := photos(); got != [3]int{200, 200, 200} {
-		t.Fatalf("both public: %v", got)
+		t.Fatalf("public: %v", got)
 	}
-	// Either of the two going private hides it from everyone else.
-	for _, c := range []client{bob, ann} {
-		c.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
-		if got := photos(); got != [3]int{200, 200, 404} {
-			t.Fatalf("one private: %v", got)
-		}
-		c.do("PATCH", "/api/me", map[string]any{"goals_public": true}, 200)
+	show(t, ann, id, "me")
+	if got := photos(); got != [3]int{200, 200, 404} {
+		t.Fatalf("private: %v", got)
 	}
 }
 

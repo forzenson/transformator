@@ -1,18 +1,27 @@
 import { ArrowUp, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { useConversations, useCreatedGoals, useMessages, useSendMessage } from '../../api/hooks/chat'
+import { useMe } from '../../api/hooks/auth'
+import {
+  useConversations,
+  useCreatedGoals,
+  useMessages,
+  useSendMessage,
+  type OutgoingMessage,
+} from '../../api/hooks/chat'
 import { GoalSteps } from '../../components/GoalSteps'
 import { useTrashChat } from '../../lib/trashChat'
-import type { Goal, Message } from '../../api/types'
+import type { Goal, Message, Visibility } from '../../api/types'
 import { Button } from '../../components/Button'
 import { IconButton } from '../../components/IconButton'
 import { Screen } from '../../components/Screen'
 import { BackLink } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
+import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { cn } from '../../lib/cn'
 import { formatDate } from '../../lib/format'
 import { categoryTone, tones } from '../../lib/tones'
+import { visibilityOf } from '../../lib/visibility'
 
 /** A fresh thread per chat: a pending or failed send never shows in another. */
 export function ConversationRoute() {
@@ -37,15 +46,22 @@ export function ConversationScreen() {
     bottom.current?.scrollIntoView?.({ block: 'end' })
   }, [count, send.isPending, send.isError])
 
+  const busy = send.isPending || send.isError
+  const last = messages.data?.[count - 1]
+  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
+  // Until chosen here, the one from the Profile.
+  const usual = useMe().data?.goal_visibility
+  const [chosen, setVisibility] = useState<Visibility | null>(null)
+  const visibility = chosen ?? usual
+
   // The text leaves the composer at once and shows in the thread; a failed
   // send keeps it there with Retry (the server forgets an unanswered message).
   // A second tap in the same frame sees the old render; the ref does not.
   const inFlight = useRef(false)
-  const busy = send.isPending || send.isError
-  function post(content: string) {
+  function post(message: OutgoingMessage) {
     if (inFlight.current) return
     inFlight.current = true
-    send.mutate(content, {
+    send.mutate(message, {
       onSettled: () => {
         inFlight.current = false
       },
@@ -54,7 +70,8 @@ export function ConversationScreen() {
   function sendText(text: string): boolean {
     const content = text.trim()
     if (!content || busy || inFlight.current) return false
-    post(content)
+    // Typed or tapped, a yes to the proposal creates the goal as chosen here.
+    post(offerAnswers && visibility ? { content, visibility } : { content })
     return true
   }
 
@@ -62,9 +79,6 @@ export function ConversationScreen() {
     e.preventDefault()
     if (sendText(draft)) setDraft('')
   }
-
-  const last = messages.data?.[count - 1]
-  const offerAnswers = !!last && last.role === 'assistant' && last.proposal && !busy
 
   return (
     <Screen tone="aqua" fill>
@@ -97,16 +111,21 @@ export function ConversationScreen() {
               </li>
             ))}
             {offerAnswers ? (
-              <li className="flex flex-wrap gap-2 py-1" aria-label="Quick answers">
-                <Button onClick={() => sendText(YES)}>{YES}</Button>
-                <Button variant="secondary" onClick={() => sendText(NO)}>
-                  {NO}
-                </Button>
+              <li className="flex flex-col gap-3 py-1" aria-label="Quick answers">
+                {visibility ? (
+                  <VisibilityPicker label="Who sees this goal" value={visibility} onChange={setVisibility} />
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => sendText(YES)}>{YES}</Button>
+                  <Button variant="secondary" onClick={() => sendText(NO)}>
+                    {NO}
+                  </Button>
+                </div>
               </li>
             ) : null}
             {send.isPending || send.isError ? (
               <li className="flex flex-col gap-2">
-                <Bubble message={{ role: 'user', content: send.variables ?? '' }} failed={send.isError} />
+                <Bubble message={{ role: 'user', content: send.variables?.content ?? '' }} failed={send.isError} />
                 {send.isPending ? (
                   <span className="flex items-center gap-2 px-1 py-2 text-body font-semibold" role="status">
                     <span className="flex gap-1" aria-hidden="true">
@@ -123,13 +142,13 @@ export function ConversationScreen() {
                       <Button
                         variant="ghost"
                         onClick={() => {
-                          setDraft(send.variables ?? '')
+                          setDraft(send.variables?.content ?? '')
                           send.reset()
                         }}
                       >
                         Edit
                       </Button>
-                      <Button variant="secondary" onClick={() => post(send.variables ?? '')}>
+                      <Button variant="secondary" onClick={() => send.variables && post(send.variables)}>
                         Retry
                       </Button>
                     </div>
@@ -218,6 +237,9 @@ function CreatedGoalCard({ goal }: { goal: Goal }) {
           Target {formatDate(goal.target_date)}
         </span>
       ) : null}
+      <span className={cn('text-body font-medium', dark ? 'opacity-85' : 'opacity-72')}>
+        Visible to: {visibilityOf(goal.visibility).label}
+      </span>
       <GoalSteps steps={goal.steps} />
       <Link
         to={`/goals/${goal.id}`}

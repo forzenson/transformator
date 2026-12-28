@@ -40,12 +40,14 @@ type GoalRequest struct {
 }
 
 type GoalRequestSubject struct {
-	ID         uuid.UUID `json:"id"`
-	Title      string    `json:"title"`
-	Category   string    `json:"category"`
-	Points     int32     `json:"points"`      // of the whole goal
-	PointsEach int32     `json:"points_each"` // for each of the two
-	TargetDate *string   `json:"target_date"`
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	Category string    `json:"category"`
+	// Visibility: the partner's card shows it as widely as the owner chose.
+	Visibility string  `json:"visibility"`
+	Points     int32   `json:"points"`      // of the whole goal
+	PointsEach int32   `json:"points_each"` // for each of the two
+	TargetDate *string `json:"target_date"`
 }
 
 // half is what each of two people gets for a goal; the goal_members view
@@ -69,7 +71,7 @@ func (s *Server) listGoalRequests(w http.ResponseWriter, r *http.Request, u db.U
 		gr := GoalRequest{
 			ID: q.ID, Kind: q.Kind, Incoming: (q.OwnerID == u.ID) == (q.Kind == "ask"),
 			Person:    *toPerson(&q.OtherID, q.OtherName, q.OtherAvatarUrl, q.OtherAvatarSetAt),
-			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, PointsEach: half(q.Points)},
+			Goal:      GoalRequestSubject{ID: q.GoalID, Title: q.Title, Category: q.Category, Points: q.Points, Visibility: q.Visibility, PointsEach: half(q.Points)},
 			CreatedAt: q.CreatedAt,
 		}
 		if q.TargetDate != nil {

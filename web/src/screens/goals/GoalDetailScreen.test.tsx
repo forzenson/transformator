@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { Goal } from '../../api/types'
 import { mockFetch } from '../../test/fetch'
-import { goal as goalFixture, friend, friendLists } from '../../test/fixtures'
+import { friend, friendLists, goal as goalFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 // jsdom cannot draw pictures; the scaling itself is plain canvas code.
@@ -309,6 +309,24 @@ it('lets a partner change the steps and leave, but not the goal itself', async (
   await userEvent.click(screen.getByRole('button', { name: 'Leave this goal' }))
   expect(await screen.findByRole('heading', { name: 'My Goals' })).toBeInTheDocument()
   expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/leave'))).toBe(true)
+})
+
+it('changes who sees a done goal at once', async () => {
+  let g = goalFixture({ status: 'done', proof: { text: 'Ran it', has_photo: false } })
+  mockFetch({
+    'GET /api/goals/g1': () => ({ body: g }),
+    'GET /api/goals': () => ({ body: { goals: [g] } }),
+    'PUT /api/goals/g1/visibility': (body) => {
+      g = { ...g, ...(body as Partial<Goal>) }
+      return { body: g }
+    },
+  })
+  renderApp('/goals/g1', { token: 't' })
+  const who = await screen.findByRole('group', { name: 'Who sees this goal' })
+  expect(within(who).getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(who).getByRole('button', { name: 'Friends' }))
+  await waitFor(() => expect(g.visibility).toBe('friends'))
+  expect(within(who).getByRole('button', { name: 'Friends' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 it('invites a friend from the list and shows that they were asked', async () => {

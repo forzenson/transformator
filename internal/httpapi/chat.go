@@ -165,8 +165,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 	}
 	var in struct {
 		Content string `json:"content"`
+		// Visibility of the goals this message creates; the user's usual one without it.
+		Visibility *string `json:"visibility"`
 	}
-	if !decode(w, r, &in) {
+	if !decode(w, r, &in) || !validVisibility(w, in.Visibility) {
 		return
 	}
 	content := strings.TrimSpace(in.Content)
@@ -255,7 +257,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		category, _ = cleanCategory(category)
 		g, err := q.CreateGoal(ctx, db.CreateGoalParams{
 			OwnerID: u.ID, Category: category, Points: clampPoints(d.Points), Title: d.Title, Description: d.Description,
-			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID, Steps: coachSteps(d.Steps),
+			TargetDate: d.TargetDate, SourceMessageID: &userMsg.ID, Steps: coachSteps(d.Steps), Visibility: in.Visibility,
 		})
 		if err != nil {
 			internalError(w, r, err)

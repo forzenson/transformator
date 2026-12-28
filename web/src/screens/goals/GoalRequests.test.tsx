@@ -7,7 +7,15 @@ import { goal, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
 
 const bob = { id: 'u2', display_name: 'Bob', avatar_url: '' }
-const subject = { id: 'g1', title: 'Run a 10k', category: 'Sport', points: 25, points_each: 13, target_date: null }
+const subject = {
+  id: 'g1',
+  title: 'Run a 10k',
+  category: 'Sport',
+  visibility: 'everyone',
+  points: 25,
+  points_each: 13,
+  target_date: null,
+}
 
 it('answers a request to do a goal together', async () => {
   let requests: unknown[] = [
@@ -43,7 +51,7 @@ it('answers a request to do a goal together', async () => {
 it('asks to join someone’s goal from the Rating', async () => {
   let join = 'open'
   const card = () => ({
-    participant: { ...bob, goals_private: false, rank: 1, points: 0, completed: 0, active: 1 },
+    participant: { ...bob, rank: 1, points: 0, completed: 0, active: 1 },
     achievements: [
       {
         ...subject,

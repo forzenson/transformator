@@ -35,17 +35,15 @@ func toParticipants(rows []db.ListRatingRow) []Participant {
 		}
 		out = append(out, Participant{
 			ID: row.ID, DisplayName: row.DisplayName, AvatarURL: avatarURL(row.ID, row.AvatarUrl, row.AvatarSetAt),
-			GoalsPrivate: !row.GoalsPublic, Rank: rank,
-			Points: row.Points, Completed: row.Completed, Active: row.Active,
+			Rank: rank, Points: row.Points, Completed: row.Completed, Active: row.Active,
 		})
 	}
 	return out
 }
 
 // getParticipant shows one participant's card: their place in the Rating and
-// their scored goals, in progress first, then done. A participant who made
-// their goals private shows none of them (except to themselves). A friend has a
-// card even before their first scored goal, with rank 0.
+// those of their scored goals the viewer may see, in progress first, then done.
+// A friend has a card even before their first scored goal, with rank 0.
 func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -78,20 +76,13 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 		}
 	}
 	if found == nil && relation == "friend" {
-		found = &Participant{
-			ID: id, DisplayName: person.DisplayName, AvatarURL: avatarURL(id, person.AvatarUrl, person.AvatarSetAt),
-			GoalsPrivate: !person.GoalsPublic,
-		}
+		found = &Participant{ID: id, DisplayName: person.DisplayName, AvatarURL: avatarURL(id, person.AvatarUrl, person.AvatarSetAt)}
 	}
 	if found == nil {
 		writeError(w, http.StatusNotFound, "not_found", "no such participant")
 		return
 	}
 	out := []Achievement{}
-	if found.GoalsPrivate && id != u.ID {
-		writeJSON(w, http.StatusOK, map[string]any{"participant": found, "relation": relation, "achievements": out})
-		return
-	}
 	as, err := s.q.ListAchievements(r.Context(), db.ListAchievementsParams{Viewer: u.ID, Participant: id})
 	if err != nil {
 		internalError(w, r, err)
@@ -99,7 +90,7 @@ func (s *Server) getParticipant(w http.ResponseWriter, r *http.Request, u db.Use
 	}
 	for _, a := range as {
 		out = append(out, Achievement{
-			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Status: a.Status, CompletedAt: a.CompletedAt,
+			ID: a.ID, Title: a.Title, Category: a.Category, Points: a.Points, Visibility: a.Visibility, Status: a.Status, CompletedAt: a.CompletedAt,
 			Reactions: Reactions{Up: a.Ups, Poop: a.Poops, Mine: a.Mine},
 			Partner:   toPerson(a.OtherID, a.OtherName, a.OtherAvatarUrl, a.OtherAvatarSetAt),
 			Join:      joinState(a, u.ID, relation == "friend"),

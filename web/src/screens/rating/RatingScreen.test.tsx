@@ -17,7 +17,6 @@ it('ranks participants and opens a card with their achievements', async () => {
             id: 'u1',
             display_name: 'Ann',
             avatar_url: '',
-            goals_private: false,
             rank: 1,
             points: 80,
             completed: 2,
@@ -27,7 +26,6 @@ it('ranks participants and opens a card with their achievements', async () => {
             id: 'u2',
             display_name: 'Bob',
             avatar_url: '',
-            goals_private: false,
             rank: 2,
             points: 30,
             completed: 1,
@@ -42,7 +40,6 @@ it('ranks participants and opens a card with their achievements', async () => {
           id: 'u1',
           display_name: 'Ann',
           avatar_url: '',
-          goals_private: false,
           rank: 1,
           points: 80,
           completed: 2,
@@ -53,6 +50,7 @@ it('ranks participants and opens a card with their achievements', async () => {
             id: 'g1',
             title: 'Read 3 books',
             category: 'Learning',
+            visibility: 'everyone',
             points: 30,
             status: 'done',
             target_date: null,
@@ -64,6 +62,7 @@ it('ranks participants and opens a card with their achievements', async () => {
             id: 'g2',
             title: 'Run a 10k',
             category: 'Health',
+            visibility: 'everyone',
             points: 50,
             status: 'active',
             target_date: '2027-03-01',
@@ -96,12 +95,11 @@ it('ranks participants and opens a card with their achievements', async () => {
   expect(screen.getByRole('navigation', { name: 'Main' })).not.toHaveTextContent('Folders')
 })
 
-it('shows no achievements of a participant whose goals are private', async () => {
+it('says so when a participant hides all their goals', async () => {
   const ann = {
     id: 'u1',
     display_name: 'Ann',
     avatar_url: '',
-    goals_private: true,
     rank: 1,
     points: 80,
     completed: 2,
@@ -113,7 +111,7 @@ it('shows no achievements of a participant whose goals are private', async () =>
   })
 
   renderApp('/rating/u1', { token: 't' })
-  expect(await screen.findByText('Achievements are private')).toBeInTheDocument()
+  expect(await screen.findByText('Goals are hidden')).toBeInTheDocument()
   expect(screen.getByText('80')).toBeInTheDocument()
 })
 
@@ -122,7 +120,6 @@ it("gives, switches and takes back a reaction on someone else's achievement", as
     id: 'u1',
     display_name: 'Ann',
     avatar_url: '',
-    goals_private: false,
     rank: 1,
     points: 30,
     completed: 1,
@@ -140,6 +137,7 @@ it("gives, switches and takes back a reaction on someone else's achievement", as
             id: 'g1',
             title: 'Read 3 books',
             category: '',
+            visibility: 'everyone',
             points: 30,
             status: 'active',
             target_date: null,
@@ -174,7 +172,6 @@ it('shows reaction counts on your own achievements without buttons', async () =>
     id: 'u1',
     display_name: 'Ann',
     avatar_url: '',
-    goals_private: false,
     rank: 1,
     points: 30,
     completed: 1,
@@ -190,6 +187,7 @@ it('shows reaction counts on your own achievements without buttons', async () =>
             id: 'g1',
             title: 'Read',
             category: '',
+            visibility: 'everyone',
             points: 30,
             status: 'done',
             target_date: null,

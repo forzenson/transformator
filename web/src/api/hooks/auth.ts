@@ -69,7 +69,7 @@ export type ProfilePatch = Partial<
     | 'weight_kg'
     | 'age'
     | 'sex'
-    | 'goals_public'
+    | 'goal_visibility'
   >
 >
 

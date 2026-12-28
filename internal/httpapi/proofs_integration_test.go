@@ -109,7 +109,7 @@ func TestStatusesMoveOneWayAndDoneNeedsProof(t *testing.T) {
 		t.Fatalf("Bob gets the photo of a goal added by hand: %d", code)
 	}
 	// Private: only Ann sees her photo.
-	ann.do("PATCH", "/api/me", map[string]any{"goals_public": false}, 200)
+	show(t, ann, id, "me")
 	if code, _ := photoOf(t, bob, id); code != 404 {
 		t.Fatalf("Bob gets a private photo: %d", code)
 	}

@@ -86,10 +86,10 @@ func (q *Queries) DeleteGoalRequests(ctx context.Context, goalID uuid.UUID) erro
 }
 
 const getJoinable = `-- name: GetJoinable :one
-SELECT g.id FROM goals g JOIN users u ON u.id = g.owner_id
+SELECT g.id FROM goals g
 WHERE g.id = $1 AND g.owner_id <> $2 AND g.partner_id IS NULL
-  AND g.status = 'active' AND g.points > 0 AND u.goals_public
-  AND are_friends(g.owner_id, $2)
+  AND g.status = 'active' AND g.points > 0
+  AND are_friends(g.owner_id, $2) AND can_see_goal(g.owner_id, g.partner_id, g.visibility, $2)
 `
 
 type GetJoinableParams struct {
@@ -154,13 +154,14 @@ func (q *Queries) LeaveGoal(ctx context.Context, arg LeaveGoalParams) (int64, er
 }
 
 const listGoalRequests = `-- name: ListGoalRequests :many
-SELECT q.id, q.kind, q.created_at, g.id AS goal_id, g.owner_id, g.title, g.category, g.points, g.target_date,
+SELECT q.id, q.kind, q.created_at, g.id AS goal_id, g.owner_id, g.title, g.category, g.points, g.target_date, g.visibility,
        o.id AS other_id, o.display_name AS other_name, o.avatar_url AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goal_requests q JOIN goals g ON g.id = q.goal_id
 JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN q.user_id ELSE g.owner_id END
 WHERE (q.user_id = $1 OR g.owner_id = $1)
   AND g.status = 'active' AND g.partner_id IS NULL
-  AND (g.owner_id = $1 OR q.kind = 'invite' OR (o.goals_public AND g.points > 0))
+  AND (g.owner_id = $1 OR q.kind = 'invite'
+       OR (g.points > 0 AND can_see_goal(g.owner_id, g.partner_id, g.visibility, $1)))
 ORDER BY q.created_at DESC, q.id
 `
 
@@ -174,6 +175,7 @@ type ListGoalRequestsRow struct {
 	Category         string     `json:"category"`
 	Points           int32      `json:"points"`
 	TargetDate       *time.Time `json:"target_date"`
+	Visibility       string     `json:"visibility"`
 	OtherID          uuid.UUID  `json:"other_id"`
 	OtherName        string     `json:"other_name"`
 	OtherAvatarUrl   string     `json:"other_avatar_url"`
@@ -181,7 +183,7 @@ type ListGoalRequestsRow struct {
 }
 
 // Requests to and from the user about goals still open to a partner. One the
-// user sent leaves their list when the owner hides their goals.
+// user sent leaves their list when the owner hides the goal.
 func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]ListGoalRequestsRow, error) {
 	rows, err := q.db.Query(ctx, listGoalRequests, userID)
 	if err != nil {
@@ -201,6 +203,7 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.Category,
 			&i.Points,
 			&i.TargetDate,
+			&i.Visibility,
 			&i.OtherID,
 			&i.OtherName,
 			&i.OtherAvatarUrl,
