@@ -50,11 +50,13 @@ function People() {
       {people.data.length > 0 ? (
         <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
       ) : null}
-      {/* Here and not in a toast, which would be behind the sheet. */}
-      <p role="status" className="text-body font-semibold empty:sr-only">
-        {said}
-      </p>
-      <ErrorText error={failed} />
+      {/* Here and not in a toast, which would be behind the sheet. Stays in view above a long list. */}
+      <div className={said || failed ? 'sticky top-0 z-10 bg-aqua py-2' : 'sr-only'}>
+        <p role="status" className="text-body font-semibold empty:sr-only">
+          {said}
+        </p>
+        <ErrorText error={failed} />
+      </div>
       {people.data.length === 0 ? (
         <p className="text-body font-medium">There is nobody to add right now.</p>
       ) : shown.length === 0 ? (

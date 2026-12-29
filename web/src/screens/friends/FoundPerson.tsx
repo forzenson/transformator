@@ -13,7 +13,11 @@ export function FoundPerson({ username }: { username: string }) {
     return <EmptyState title="Nobody found">This is not a username. Check the link.</EmptyState>
   if (found.isPending) return <Loading />
   if (isApiError(found.error, 404))
-    return <EmptyState title="Nobody found">Nobody has the username @{username}. Check the spelling.</EmptyState>
+    return (
+      <EmptyState title="Nobody found">
+        Nobody has the username @{username}. The link may be out of date: pick them under Friends, Add friend.
+      </EmptyState>
+    )
   if (!found.data) return <ErrorState error={found.error} onRetry={() => found.refetch()} />
   const { person, relation } = found.data
   return (
