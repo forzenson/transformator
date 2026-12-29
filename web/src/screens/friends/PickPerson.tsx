@@ -7,9 +7,9 @@ import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 
-/** A drop-down of the participants who are not friends yet. */
+/** A drop-down of the participants who are not friends yet; open at first, being all there is to do. */
 export function PickPerson() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const id = useId()
   return (
     <div className="flex flex-col gap-3">
@@ -50,29 +50,36 @@ function People() {
       {people.data.length > 0 ? (
         <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
       ) : null}
-      {/* Here and not in a toast, which would be behind the sheet. */}
-      <p role="status" className="text-body font-semibold empty:sr-only">
-        {said}
-      </p>
-      <ErrorText error={failed} />
+      {/* Here and not in a toast, which would be behind the sheet. Stays in view above a long list. */}
+      <div className={said || failed ? 'sticky top-0 z-10 bg-aqua py-2' : 'sr-only'}>
+        <p role="status" className="text-body font-semibold empty:sr-only">
+          {said}
+        </p>
+        <ErrorText error={failed} />
+      </div>
       {people.data.length === 0 ? (
-        <p className="text-body font-medium">There is nobody to add right now. Send your link to someone.</p>
+        <p className="text-body font-medium">There is nobody to add right now.</p>
       ) : shown.length === 0 ? (
         <p className="text-body font-medium opacity-72">No participant has this name.</p>
       ) : (
-        <ul aria-label="Participants" className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+        <ul aria-label="Participants" className="flex flex-col gap-2">
           {shown.map((p) => (
             <Row
               key={p.person.id}
               {...p}
               onStart={() => {
-                setSaid('')
-                setFailed(null)
                 // The button is about to go, maybe with its row: keep the focus inside the sheet.
                 box.current?.focus({ preventScroll: true })
               }}
-              onDone={setSaid}
-              onFail={setFailed}
+              // The line changes only with the result: clearing it first would move the rows under the finger.
+              onDone={(text) => {
+                setSaid(text)
+                setFailed(null)
+              }}
+              onFail={(error) => {
+                setSaid('')
+                setFailed(error)
+              }}
             />
           ))}
         </ul>

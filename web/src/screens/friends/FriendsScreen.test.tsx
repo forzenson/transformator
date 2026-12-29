@@ -107,10 +107,10 @@ it('blocks someone who asks, and unblocks them', async () => {
   await waitFor(() => expect(screen.queryByText('Bob')).not.toBeInTheDocument())
 })
 
-it('adds a friend by a pasted link', async () => {
+it('adds a friend by a link sent earlier', async () => {
   let relation: Relation = 'none'
   const asked = vi.fn()
-  open('/friends', friendLists(), {
+  open('/add/Cat_77', friendLists(), {
     'GET /api/users/cat_77': () => ({ body: { person: cat, username: 'cat_77', relation } }),
     'POST /api/friends': (body) => {
       asked(body)
@@ -118,18 +118,8 @@ it('adds a friend by a pasted link', async () => {
       return { status: 204 }
     },
   })
-  // With no friends the screen says what they are for and offers to add one.
-  const [first] = await screen.findAllByRole('button', { name: 'Add friend' })
-  await userEvent.click(first!)
-  const sheet = screen.getByRole('dialog', { name: 'Add friend' })
-  expect(await within(sheet).findByText(/\/add\/ann$/)).toBeInTheDocument()
-  await userEvent.type(
-    within(sheet).getByLabelText('Or a username or friend link'),
-    'https://transformator.live/add/Cat_77',
-  )
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Find' }))
-  await userEvent.click(await within(sheet).findByRole('button', { name: 'Add friend' }))
-  await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Add friend' })).not.toBeInTheDocument())
+  await userEvent.click(await screen.findByRole('button', { name: 'Add friend' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Add friend' })).not.toBeInTheDocument())
   expect(asked).toHaveBeenCalledWith({ user_id: 'u3' })
 })
 
@@ -140,7 +130,7 @@ it('adds a friend picked from the participants', async () => {
     { person: dan, relation: 'incoming' },
   ]
   const asked = vi.fn()
-  open('/friends?add', friendLists(), {
+  open('/friends', friendLists(), {
     'GET /api/people': () => ({ body: { people } }),
     'POST /api/friends': (body) => {
       asked(body)
@@ -152,8 +142,10 @@ it('adds a friend picked from the participants', async () => {
       return { status: 204 }
     },
   })
+  // With no friends the screen says what they are for and offers to add one.
+  const [first] = await screen.findAllByRole('button', { name: 'Add friend' })
+  await userEvent.click(first!)
   const sheet = await screen.findByRole('dialog', { name: 'Add friend' })
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a participant' }))
   const list = await within(sheet).findByRole('list', { name: 'Participants' })
   expect(within(list).getByRole('button', { name: 'Accept Dan' })).toBeInTheDocument()
   await userEvent.type(within(sheet).getByLabelText('Find by name'), 'ca')
@@ -183,7 +175,6 @@ it('says why a person who can no longer be added left the list', async () => {
     },
   })
   const sheet = await screen.findByRole('dialog', { name: 'Add friend' })
-  await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a participant' }))
   await userEvent.click(await within(sheet).findByRole('button', { name: 'Accept Dan' }))
   expect(await within(sheet).findByRole('alert')).toBeInTheDocument()
   expect(within(sheet).queryByRole('list')).not.toBeInTheDocument()
