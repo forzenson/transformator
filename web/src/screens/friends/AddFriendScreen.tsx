@@ -4,7 +4,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { cleanUsername } from '../../lib/username'
 import { FoundPerson } from './FoundPerson'
 
-/** Where a friend link leads. */
+/** Where a friend link leads. The app no longer hands them out; the ones sent earlier still work. */
 export function AddFriendScreen() {
   const { username = '' } = useParams()
   return (

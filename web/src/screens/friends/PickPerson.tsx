@@ -7,9 +7,9 @@ import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 
-/** A drop-down of the participants who are not friends yet. */
+/** A drop-down of the participants who are not friends yet; open at first, being all there is to do. */
 export function PickPerson() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const id = useId()
   return (
     <div className="flex flex-col gap-3">
@@ -56,11 +56,11 @@ function People() {
       </p>
       <ErrorText error={failed} />
       {people.data.length === 0 ? (
-        <p className="text-body font-medium">There is nobody to add right now. Send your link to someone.</p>
+        <p className="text-body font-medium">There is nobody to add right now.</p>
       ) : shown.length === 0 ? (
         <p className="text-body font-medium opacity-72">No participant has this name.</p>
       ) : (
-        <ul aria-label="Participants" className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+        <ul aria-label="Participants" className="flex flex-col gap-2">
           {shown.map((p) => (
             <Row
               key={p.person.id}
