@@ -129,6 +129,12 @@ body {
   z-index: 1;
 }
 
+.swiped::view-transition-group(*),
+.swiped::view-transition-old(*),
+.swiped::view-transition-new(*) {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

@@ -41,7 +41,8 @@ export function ConversationScreen() {
   const title = useConversations().data?.find((c) => c.id === conversationId)?.title || 'New chat'
   const remove = useTrashChat()
   const navigate = useNavigate()
-  const onDelete = () => remove.trash({ id: conversationId }, () => navigate('/', { replace: true }))
+  const onDelete = () =>
+    remove.trash({ id: conversationId }, () => navigate('/', { replace: true, viewTransition: true }))
   const [draft, setDraft] = useState('')
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -281,6 +282,7 @@ function CreatedGoalCard({ goal: created, rises }: { goal: Goal; rises: boolean 
       <GoalSteps steps={goal.steps} />
       <Link
         to={`/goals/${goal.id}`}
+        viewTransition
         className="mt-1 inline-flex min-h-[46px] items-center self-start rounded-full border-[1.5px] border-current px-5 text-body font-bold transition active:scale-97"
       >
         Open goal

@@ -36,8 +36,9 @@ SELECT g.owner_id, q.user_id FROM goal_requests q JOIN goals g ON g.id = q.goal_
 
 -- Accepts a request made to the user. No row lock on the request: the goal's
 -- row decides between two accepts, and the first then deletes both requests.
+-- The wait for an answer past the target date starts anew for two.
 -- name: AcceptGoalRequest :one
-UPDATE goals g SET partner_id = q.user_id, updated_at = now()
+UPDATE goals g SET partner_id = q.user_id, check_in_at = NULL, updated_at = now()
 FROM goal_requests q
 WHERE q.id = sqlc.arg(id) AND g.id = q.goal_id AND g.status = 'active' AND g.partner_id IS NULL
   AND NOT g.parted AND are_friends(g.owner_id, q.user_id)

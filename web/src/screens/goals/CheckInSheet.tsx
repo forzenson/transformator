@@ -5,7 +5,7 @@ import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
 import { ErrorText } from '../../components/States'
-import { canExtend, halved, localDay } from '../../lib/checkIn'
+import { canExtend, localDay, pointsAfterExtending } from '../../lib/checkIn'
 import { formatDate } from '../../lib/format'
 import { CompleteForm } from './CompleteGoalSheet'
 
@@ -14,8 +14,9 @@ export type CheckInStep = 'ask' | 'done' | 'extend'
 type Props = {
   /** Null: closed. */
   goal: Goal | null
-  /** Where it opens. */
-  step?: CheckInStep
+  step: CheckInStep
+  /** Lets the user move between the question and its forms; without it only the form opened is there. */
+  onStep?: (step: CheckInStep) => void
   onClose: () => void
   onAnswered: () => void
 }
@@ -27,30 +28,30 @@ const titles: Record<CheckInStep, string> = {
 }
 
 /** Asks about a goal past its target date, and takes the answer. */
-export function CheckInSheet({ goal, step = 'ask', onClose, onAnswered }: Props) {
-  const [at, setAt] = useState({ id: goal?.id, step })
-  // Another goal, or opened again: from the start.
-  if (at.id !== goal?.id) setAt({ id: goal?.id, step })
+export function CheckInSheet({ goal, step, onStep, onClose, onAnswered }: Props) {
   return (
-    <Sheet open={!!goal} title={titles[at.step]} onClose={onClose}>
-      {!goal ? null : at.step === 'ask' ? (
-        <Ask key={goal.id} goal={goal} onPick={(s) => setAt({ id: goal.id, step: s })} onAnswered={onAnswered} />
-      ) : at.step === 'done' ? (
-        <CompleteForm goal={goal} onDone={onAnswered} />
+    <Sheet open={!!goal} title={titles[step]} page={`${goal?.id} ${step}`} onClose={onClose}>
+      {!goal ? null : step === 'ask' ? (
+        <div key={goal.id} className="flex flex-col gap-4">
+          <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>
+          <CheckInNote goal={goal} />
+          <CheckInAnswers goal={goal} onPick={(s) => onStep?.(s)} onAnswered={onAnswered} />
+        </div>
       ) : (
-        <ExtendForm goal={goal} onDone={onAnswered} />
+        <div className="flex flex-col gap-2">
+          {step === 'done' ? (
+            <CompleteForm goal={goal} onDone={onAnswered} />
+          ) : (
+            <ExtendForm goal={goal} onDone={onAnswered} />
+          )}
+          {onStep ? (
+            <Button variant="ghost" onClick={() => onStep('ask')}>
+              Back
+            </Button>
+          ) : null}
+        </div>
       )}
     </Sheet>
-  )
-}
-
-function Ask({ goal, onPick, onAnswered }: { goal: Goal; onPick: (s: CheckInStep) => void; onAnswered: () => void }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>
-      <CheckInNote goal={goal} />
-      <CheckInAnswers goal={goal} onPick={onPick} onAnswered={onAnswered} />
-    </div>
   )
 }
 
@@ -79,11 +80,11 @@ export function CheckInAnswers({ goal, onPick, onAnswered }: AnswersProps) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <Button block variant="answer" onClick={() => onPick('done')}>
+      <Button block variant="answer" disabled={abandon.isPending} onClick={() => onPick('done')}>
         I did it
       </Button>
       {canExtend(goal) ? (
-        <Button block variant="answer" onClick={() => onPick('extend')}>
+        <Button block variant="answer" disabled={abandon.isPending} onClick={() => onPick('extend')}>
           Need more time
         </Button>
       ) : null}
@@ -118,7 +119,8 @@ function ExtendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>
       {goal.points > 0 ? (
         <p className="text-body font-medium">
-          A new date halves the points: {goal.points} becomes {halved(goal.points)}.
+          A new date halves the points: {goal.points_each} becomes {pointsAfterExtending(goal)}
+          {goal.bonus ? ' for each of you' : ''}.
         </p>
       ) : null}
       <Input

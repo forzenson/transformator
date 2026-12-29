@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useGoals } from '../api/hooks/goals'
+import type { Goal } from '../api/types'
 import { askedToday, checkingIn, noteAsked } from '../lib/checkIn'
-import { CheckInSheet } from '../screens/goals/CheckInSheet'
+import { topSheet } from '../lib/openSheets'
+import { CheckInSheet, type CheckInStep } from '../screens/goals/CheckInSheet'
+
+const overdue = (goals: Goal[]) => goals.filter(checkingIn)
 
 /**
  * When the user comes in, asks about their goals past the target date, one
@@ -9,33 +13,55 @@ import { CheckInSheet } from '../screens/goals/CheckInSheet'
  * question on their own screens.
  */
 export function CheckIns() {
-  const goals = useGoals().data
-  // The goals to ask about in this visit; null until known.
-  const [queue, setQueue] = useState<string[] | null>(null)
-  if (goals && !queue) {
+  const { data: goals, isFetching } = useGoals()
+  // Still to look for a goal to ask about: at the start of a visit, or after an answer.
+  const [looking, setLooking] = useState<'visit' | 'next' | null>('visit')
+  // The goal asked about stays, whatever the list says, until it is answered
+  // or closed: something may be half typed.
+  const [shown, setShown] = useState<{ goal: Goal; step: CheckInStep } | null>(null)
+  const now = shown && (goals?.find((g) => g.id === shown.goal.id) ?? shown.goal)
+
+  // Never over another sheet, which may be half filled in; the next visit asks.
+  if (looking === 'visit' && topSheet()) setLooking(null)
+  else if (looking && goals && !isFetching) {
     const asked = askedToday()
-    setQueue(goals.filter((g) => checkingIn(g) && !asked.includes(g.id)).map((g) => g.id))
+    const goal = overdue(goals).find((g) => !asked.includes(g.id))
+    setLooking(null)
+    if (goal) setShown({ goal, step: 'ask' })
   }
-  // An installed app stays open for days: coming back to it is a new visit.
-  useEffect(() => {
-    const back = () => document.visibilityState === 'visible' && setQueue((q) => (q?.length ? q : null))
-    document.addEventListener('visibilitychange', back)
-    return () => document.removeEventListener('visibilitychange', back)
-  }, [])
-  // One answered elsewhere meanwhile is passed over.
-  const goal = queue?.map((id) => goals?.find((g) => g.id === id)).find((g) => g && checkingIn(g)) ?? null
-  const id = goal?.id
+  const id = shown?.goal.id
   useEffect(() => {
     if (id) noteAsked([id])
   }, [id])
+
+  const next = () => {
+    setShown(null)
+    setLooking('next')
+  }
+
+  // Answered elsewhere before anything was picked here: on to the next one.
+  const over = shown?.step === 'ask' && !!goals && !overdue(goals).some((g) => g.id === shown.goal.id)
+  if (over) next()
+
+  // An installed app stays open for days: coming back to it is a new visit.
+  const idle = !shown
+  useEffect(() => {
+    if (!idle) return
+    const back = () => document.visibilityState === 'visible' && setLooking('visit')
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [idle])
+
   return (
     <CheckInSheet
-      goal={goal}
+      goal={now}
+      step={shown?.step ?? 'ask'}
+      onStep={(step) => setShown((s) => s && { ...s, step })}
       onClose={() => {
-        noteAsked(queue ?? [])
-        setQueue([])
+        noteAsked(overdue(goals ?? []).map((g) => g.id))
+        setShown(null)
       }}
-      onAnswered={() => setQueue((q) => q?.filter((k) => k !== id) ?? null)}
+      onAnswered={next}
     />
   )
 }

@@ -244,7 +244,7 @@ WHERE p.goal_id = sqlc.arg(goal_id) AND p.photo IS NOT NULL
        (g.status = 'done' AND g.points > 0 AND can_see_goal(g.owner_id, g.partner_id, g.visibility, sqlc.arg(viewer))));
 
 -- A goal two people did, or are doing, is not one person's to delete; once
--- abandoned it holds nothing for the partner.
+-- abandoned, also unanswered, its owner may.
 -- name: DeleteGoal :execrows
 DELETE FROM goals WHERE id = $1 AND owner_id = $2 AND (partner_id IS NULL OR status = 'abandoned');
 
@@ -306,11 +306,11 @@ SELECT count(*) FILTER (WHERE kind = 'up')::int   AS ups,
 FROM reactions WHERE goal_id = sqlc.arg(goal_id);
 
 -- The participant's scored goals in progress, for the coach, with the points
--- they would get. A goal added or retitled by hand has 0 points and is left
+-- they would get, and those that expired unanswered: they can still be done. A goal added or retitled by hand has 0 points and is left
 -- out, so the coach may still create a scored version of it.
 -- name: ListOpenGoals :many
-SELECT g.title, m.points, g.target_date FROM goal_members m JOIN goals g ON g.id = m.goal_id
-WHERE m.user_id = sqlc.arg(user_id) AND m.status = 'active' AND m.done_at IS NULL AND m.points > 0
+SELECT g.title, m.points, g.target_date, (g.expired_at IS NOT NULL)::bool AS expired FROM goal_members m JOIN goals g ON g.id = m.goal_id
+WHERE m.user_id = sqlc.arg(user_id) AND (m.status = 'active' OR g.expired_at IS NOT NULL) AND m.done_at IS NULL AND m.points > 0
 ORDER BY g.created_at DESC, g.id
 LIMIT 50;
 

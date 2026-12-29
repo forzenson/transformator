@@ -33,7 +33,8 @@ export function GoalsScreen() {
   // Goals are set with the coach, who makes them concrete and scores them.
   const chat = useCreateConversation()
   const navigate = useNavigate()
-  const addGoal = () => chat.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
+  const addGoal = () =>
+    chat.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`, { viewTransition: true }) })
   // Filters live in the URL so back/forward and reload keep them.
   const filters = readFilters(params)
   const applied = appliedFilters(filters)

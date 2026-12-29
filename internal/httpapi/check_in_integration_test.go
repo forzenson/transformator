@@ -195,11 +195,15 @@ func TestSharedGoalsCheckIn(t *testing.T) {
 	if g := bob.do("GET", "/api/goals/"+id, nil, 200); g["status"] != "abandoned" || g["expired"] != true || g["id"] == id {
 		t.Fatalf("Bob's: %v", g)
 	}
+	// His open screen still knows it by the old id.
+	if g := completeOn(t, bob, id, dayFromNow(-1), 200); g["status"] != "done" || g["points_each"] != float64(40) {
+		t.Fatalf("Bob's, done after all: %v", g)
+	}
 
 	// Neither answered; one of them did it after all: the other is asked anew.
 	id = shared()
 	expireNow(t, id)
-	bob.do("POST", "/api/goals/"+id+"/extend", map[string]string{"target_date": dayFromNow(9)}, 409) // the owner's to do
+	bob.do("POST", "/api/goals/"+id+"/extend", map[string]string{"target_date": dayFromNow(9)}, 403) // the owner's to do
 	if g := completeOn(t, bob, id, dayFromNow(-4), 200); g["status"] != "active" || g["me_done"] != true || g["expired"] != false {
 		t.Fatalf("done by one: %v", g)
 	}
@@ -215,4 +219,30 @@ func TestSharedGoalsCheckIn(t *testing.T) {
 		t.Fatalf("after a block: %v", g)
 	}
 	bob.do("GET", "/api/goals/"+id, nil, 404)
+}
+
+// A stamp left behind by a date moved without clearing it does not count.
+func TestAGoalThatIsNotDueNeverExpires(t *testing.T) {
+	ann := signIn(t, newServer(t).URL, "Ann")
+	id := chatGoal(t, ann, "I want to run")["id"].(string)
+	setGoal(t, id, "target_date = current_date + 30, check_in_at = now() - interval '15 days'")
+	checkIn(t)
+	if g := ann.do("GET", "/api/goals/"+id, nil, 200); g["status"] != "active" || g["check_in_until"] != nil {
+		t.Fatalf("not due: %v", g)
+	}
+}
+
+func TestJoiningAnOverdueGoalStartsTheWaitAnew(t *testing.T) {
+	srv := newServer(t)
+	ann, bob := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob")
+	id := chatGoal(t, ann, "I want to run")["id"].(string)
+	overdue(t, id, 40)
+	checkIn(t)
+	setGoal(t, id, "check_in_at = now() - interval '15 days'")
+	befriend(t, ann, bob)
+	share(t, ann, bob, id)
+	checkIn(t)
+	if g := bob.do("GET", "/api/goals/"+id, nil, 200); g["status"] != "active" {
+		t.Fatalf("expired right after joining: %v", g)
+	}
 }

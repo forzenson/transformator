@@ -2,11 +2,14 @@ import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LEAVE, leave } from '../lib/leave'
+import { noteSheet, topSheet } from '../lib/openSheets'
 import { IconButton } from './IconButton'
 
 type Props = {
   open: boolean
   title: string
+  /** What the sheet shows, when that changes while it is open: a new page starts at its top. */
+  page?: string
   onClose: () => void
   children: ReactNode
 }
@@ -39,18 +42,24 @@ function SlideAway({ children }: { children: ReactNode }) {
 }
 
 /** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
-export function Sheet({ open, title, onClose, children }: Props) {
+export function Sheet({ open, title, page, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   // Noted before the content mounts: a field in it may take the focus at once.
   const [was, setWas] = useState<{ open: boolean; opener: Element | null }>({ open: false, opener: null })
   if (was.open !== open) setWas({ open, opener: open ? document.activeElement : null })
 
+  const [me] = useState(() => ({}))
   useEffect(() => {
     if (!open) return
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
+    return noteSheet(me)
+  }, [open, me])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && topSheet() === me && onClose()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, me, onClose])
 
   // Focus moves in (unless a field took it) and goes back to the opener after.
   useEffect(() => {
@@ -61,6 +70,14 @@ export function Sheet({ open, title, onClose, children }: Props) {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
   }, [open, was])
+
+  // The button that led to the new page is gone, and the focus with it.
+  useEffect(() => {
+    const el = panel.current
+    if (!el) return
+    el.scrollTop = 0
+    if (!el.contains(document.activeElement)) el.focus()
+  }, [page])
 
   function keepFocus(e: KeyboardEvent) {
     if (e.key !== 'Tab') return

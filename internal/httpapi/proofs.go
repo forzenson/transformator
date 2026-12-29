@@ -44,6 +44,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 		writeError(w, http.StatusBadRequest, "invalid", "describe how you did it (1–1000 characters)")
 		return
 	}
+	id = s.goalNow(r, id, u)
 	doneAt, ok := s.finishedAt(w, r, id, u)
 	if !ok {
 		return

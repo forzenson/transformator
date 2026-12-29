@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type Rea
 import { useQueryClient } from '@tanstack/react-query'
 import { keys } from '../api/keys'
 import type { User } from '../api/types'
+import { forgetAsked } from '../lib/checkIn'
 import { AuthContext, type AuthValue } from './context'
 import { clearToken, getToken, setToken, subscribe } from './token'
-
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
@@ -14,7 +14,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Only on the change, not on first render, so public pages keep their queries.
   const previous = useRef(token)
   useEffect(() => {
-    if (previous.current !== null && token === null) qc.clear()
+    if (previous.current !== null && token === null) {
+      qc.clear()
+      forgetAsked()
+    }
     previous.current = token
   }, [token, qc])
 

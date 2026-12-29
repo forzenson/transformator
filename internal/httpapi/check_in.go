@@ -58,6 +58,15 @@ func (s *Server) finishedAt(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	return now, true
 }
 
+// goalNow is the id the user's goal goes by: once a shared goal has parted,
+// also by itself in the job below, the partner's goes on under a new one.
+func (s *Server) goalNow(r *http.Request, id uuid.UUID, u db.User) uuid.UUID {
+	if copied, err := s.q.GetPartedCopy(r.Context(), db.GetPartedCopyParams{ID: id, UserID: u.ID}); err == nil {
+		return copied
+	}
+	return id
+}
+
 // extendGoal gives a goal past its target date a new one, for half its points.
 func (s *Server) extendGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
@@ -79,6 +88,7 @@ func (s *Server) extendGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 		writeError(w, http.StatusBadRequest, "invalid", "target_date must not be in the past")
 		return
 	}
+	id = s.goalNow(r, id, u)
 	n, err := s.q.ExtendGoal(r.Context(), db.ExtendGoalParams{ID: id, OwnerID: u.ID, TargetDate: pgDate(date), Today: pgDate(lastToday())})
 	if err != nil {
 		internalError(w, r, err)
@@ -86,6 +96,10 @@ func (s *Server) extendGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	}
 	if n == 0 {
 		g, err := s.q.GetGoal(r.Context(), db.GetGoalParams{ID: id, UserID: u.ID})
+		if err == nil && g.Goal.OwnerID != u.ID && g.Goal.ExpiredAt != nil {
+			writeError(w, http.StatusForbidden, "owner_only", "only the person who made this goal can do that")
+			return
+		}
 		if err == nil && g.Goal.OwnerID == u.ID && g.Goal.Status == "active" && g.Goal.OwnerDoneAt == nil && g.Goal.PartnerDoneAt == nil {
 			writeError(w, http.StatusConflict, "not_due", "this goal is not past its target date")
 			return
@@ -115,6 +129,9 @@ func RunCheckIns(ctx context.Context, pool *pgxpool.Pool) {
 // not hold up the others.
 func CheckIn(ctx context.Context, pool *pgxpool.Pool) error {
 	q := db.New(pool)
+	if err := q.ClearCheckIns(ctx); err != nil {
+		return err
+	}
 	if err := q.StartCheckIns(ctx); err != nil {
 		return err
 	}

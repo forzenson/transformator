@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { keys } from '../../api/keys'
 import type { Goal } from '../../api/types'
 import { localDay } from '../../lib/checkIn'
 import { mockFetch } from '../../test/fetch'
@@ -136,4 +137,52 @@ it('slides one marker between the tabs', async () => {
   await userEvent.click(screen.getByRole('link', { name: /Profile/ }))
   await waitFor(() => expect(marker).toHaveStyle({ transform: 'translateX(300%)' }))
   expect(screen.getByTestId('tab-marker')).toBe(marker)
+})
+
+it('keeps a half-typed answer when the goal leaves the list, and asks about the next one after', async () => {
+  serve([late(), late({ id: 'g2', title: 'Swim' })])
+  const { queryClient } = renderApp('/goals', { token: 't' })
+  await userEvent.click(within(await question()).getByRole('button', { name: 'I did it' }))
+  await userEvent.type(screen.getByLabelText('How did you do it?'), 'Ran it')
+  act(() => void queryClient.setQueryData(keys.goals, [late({ id: 'g2', title: 'Swim' })]))
+  expect(screen.getByLabelText('How did you do it?')).toHaveValue('Ran it')
+})
+
+it('moves on from a goal answered elsewhere, and still asks on later visits', async () => {
+  serve([late()])
+  const { queryClient } = renderApp('/goals', { token: 't' })
+  await question()
+  act(() => void queryClient.setQueryData(keys.goals, []))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  act(() => void queryClient.setQueryData(keys.goals, [late({ id: 'g2', title: 'Swim' })]))
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  expect(await question()).toHaveTextContent('Swim')
+})
+
+it('never opens over another sheet', async () => {
+  serve([goal()])
+  const { queryClient } = renderApp('/goals', { token: 't' })
+  await screen.findByRole('link', { name: 'Run a 10k' })
+  await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+  act(() => void queryClient.setQueryData(keys.goals, [late()]))
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+})
+
+it('keeps the focus in the sheet from step to step, with a way back', async () => {
+  serve([late()])
+  renderApp('/goals', { token: 't' })
+  await userEvent.click(within(await question()).getByRole('button', { name: 'Need more time' }))
+  expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  expect(await question()).toContainElement(document.activeElement as HTMLElement)
+})
+
+it('says what each of two keeps after a new date', async () => {
+  const bob = { id: 'u2', display_name: 'Bob', avatar_url: '' }
+  serve([late({ partner: bob, bonus: true, points: 25, points_each: 38 })])
+  renderApp('/goals', { token: 't' })
+  await userEvent.click(within(await question()).getByRole('button', { name: 'Need more time' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('38 becomes 20 for each of you')
 })

@@ -112,7 +112,8 @@ A goal past its target date (`checkingIn` in `lib/checkIn.ts`) stays active, com
 and carries the badge Checking In. When the user comes in, on any tab, `app/CheckIns.tsx`
 opens `CheckInSheet` for each such goal in turn: "How did it go?" with I did it (the proof
 form with the day it was done), Need more time (a new date, half the points) and Let it go
-(confirm). Closing puts the question off until the next day. The server moves a goal with no answer for
+(confirm). It keeps the goal until answered or closed, and never opens over another sheet
+(`lib/openSheets.ts`). Closing puts the question off until the next day. The server moves a goal with no answer for
 14 days to Abandoned (`internal/httpapi/check_in.go`, hourly).
 
 Proposals to do a goal together (`GoalRequests`) are at the top: those to

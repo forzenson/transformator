@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearCheckIns = `-- name: ClearCheckIns :exec
+UPDATE goals SET check_in_at = NULL
+WHERE status = 'active' AND check_in_at IS NOT NULL
+  AND (target_date IS NULL OR target_date >= (now() AT TIME ZONE 'Etc/GMT+12')::date)
+`
+
+// A goal that is not past its date waits for nothing, whatever moved the date.
+func (q *Queries) ClearCheckIns(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearCheckIns)
+	return err
+}
+
 const expireGoal = `-- name: ExpireGoal :exec
 UPDATE goals SET status = 'abandoned', expired_at = now(), updated_at = now() WHERE id = $1 AND status = 'active'
 `
@@ -113,12 +125,14 @@ func (q *Queries) LockUnanswered(ctx context.Context, id uuid.UUID) (Goal, error
 }
 
 const startCheckIns = `-- name: StartCheckIns :exec
-UPDATE goals SET check_in_at = now()
-WHERE status = 'active' AND check_in_at IS NULL AND target_date < (now() AT TIME ZONE 'Etc/GMT+12')::date
+UPDATE goals SET check_in_at = now() WHERE id IN (
+    SELECT id FROM goals WHERE status = 'active' AND check_in_at IS NULL AND target_date < (now() AT TIME ZONE 'Etc/GMT+12')::date
+    FOR UPDATE SKIP LOCKED)
 `
 
 // Active goals whose target date is over everywhere on Earth start waiting for
-// an answer.
+// an answer. One in use right now is left for the next run: many rows locked in
+// no agreed order could deadlock with a block.
 func (q *Queries) StartCheckIns(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, startCheckIns)
 	return err

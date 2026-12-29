@@ -14,8 +14,8 @@ export const checkingIn = (g: Goal) =>
 /** A new date is the owner's to set, and not once the other person has finished. */
 export const canExtend = (g: Goal) => g.owner && !g.partner_done
 
-/** What a new date leaves of the points. */
-export const halved = (points: number) => Math.ceil(points / 2)
+/** What a new date leaves of the points each person gets. */
+export const pointsAfterExtending = (g: Goal) => Math.ceil(Math.ceil(g.points / 2) * (g.bonus ? 1.5 : 1))
 
 const KEY = 'transformator.checked-in'
 
@@ -29,5 +29,19 @@ export function askedToday(): string[] {
   }
 }
 
-export const noteAsked = (ids: string[]) =>
-  localStorage.setItem(KEY, JSON.stringify({ day: localDay(), ids: [...new Set([...askedToday(), ...ids])] }))
+export function noteAsked(ids: string[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ day: localDay(), ids: [...new Set([...askedToday(), ...ids])] }))
+  } catch {
+    // Full or blocked storage: the question just comes again.
+  }
+}
+
+/** Another user may sign in on this device: a shared goal waits for their answer too. */
+export function forgetAsked() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // Nothing was kept then.
+  }
+}
