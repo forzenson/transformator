@@ -30,11 +30,13 @@ import { GoalSteps, StepsProgress } from '../../components/GoalSteps'
 import { ProofView } from '../../components/ProofView'
 import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { StatusBadge } from '../../components/StatusBadge'
+import { checkingIn } from '../../lib/checkIn'
 import { cn } from '../../lib/cn'
 import { fitHeight } from '../../lib/fitHeight'
 import { formatDate, formatDay } from '../../lib/format'
 import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones, type Tone } from '../../lib/tones'
+import { CheckInAnswers, CheckInNote, CheckInSheet, type CheckInStep } from './CheckInSheet'
 import { TogetherCard } from './TogetherCard'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
 
@@ -104,14 +106,14 @@ function GoalEditor({ goal }: { goal: Goal }) {
 
   function onDelete() {
     if (!window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return
-    remove.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true }) })
+    remove.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true, viewTransition: true }) })
   }
 
   return (
     <div className="flex flex-col gap-pack">
       <div className="mb-3 flex flex-wrap items-center gap-1.5 px-1">
         <CategoryPill category={goal.category} dark={tones[categoryTone(goal.category)].dark} />
-        <StatusBadge status={goal.status} />
+        <StatusBadge goal={goal} />
       </div>
       {celebrates ? <Celebration /> : null}
       <div ref={points}>
@@ -124,7 +126,9 @@ function GoalEditor({ goal }: { goal: Goal }) {
           ) : null}
           <p className="text-body font-medium">
             {goal.status === 'abandoned'
-              ? 'Abandoned: no points. A finished goal can no longer change.'
+              ? goal.expired
+                ? 'Abandoned: no points while it is here.'
+                : 'Abandoned: no points. A finished goal can no longer change.'
               : goal.points > 0
                 ? goal.status === 'done'
                   ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
@@ -137,6 +141,7 @@ function GoalEditor({ goal }: { goal: Goal }) {
           </p>
         </Card>
       </div>
+      {checkingIn(goal) || goal.expired ? <CheckInCard goal={goal} /> : null}
       <TogetherCard goal={goal} tone={blockTone(goal)} />
       {/* Finished by the user, a shared goal is theirs to change no more. */}
       {goal.status === 'active' && !goal.me_done ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
@@ -156,6 +161,20 @@ function GoalEditor({ goal }: { goal: Goal }) {
   )
 }
 
+/** The question about a goal past its target date, or what can still be done with an expired one. */
+function CheckInCard({ goal }: { goal: Goal }) {
+  const [step, setStep] = useState<CheckInStep | null>(null)
+  const close = () => setStep(null)
+  return (
+    <Card tone={blockTone(goal)} className="flex flex-col gap-4">
+      <h2 className="font-display text-section">{goal.expired ? 'Not over yet?' : 'How did it go?'}</h2>
+      <CheckInNote goal={goal} />
+      <CheckInAnswers goal={goal} onPick={setStep} />
+      <CheckInSheet goal={step ? goal : null} step={step ?? 'ask'} onClose={close} onAnswered={close} />
+    </Card>
+  )
+}
+
 /** Who sees the goal; a tap saves at once. */
 function WhoSees({ goal }: { goal: Goal }) {
   const set = useSetVisibility(goal.id)
@@ -163,7 +182,6 @@ function WhoSees({ goal }: { goal: Goal }) {
     <Card tone={blockTone(goal)} className="flex flex-col gap-2">
       <VisibilityPicker
         label="Who sees this goal"
-        partner={goal.partner?.display_name}
         value={set.isPending ? set.variables : goal.visibility}
         onChange={(v) => set.mutate(v)}
       />
@@ -347,7 +365,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
     // Enter in a step gets here even while the Save button is disabled.
     if (!canSave) return
     if (!dirty) {
-      navigate('/goals')
+      navigate('/goals', { viewTransition: true })
       return
     }
     if (
@@ -373,7 +391,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       patch.base = { steps: base.steps, steps_done: base.steps_done }
     }
     update.mutate(patch, {
-      onSuccess: () => navigate('/goals'),
+      onSuccess: () => navigate('/goals', { viewTransition: true }),
       onError: async (e) => {
         if (!isApiError(e, 409)) return
         // The other person changed the steps: a second Save keeps the ones here.
@@ -481,12 +499,15 @@ function ActiveGoal({ goal }: { goal: Goal }) {
             <>
               <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
               <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-              <Input
-                label="Target date"
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-              />
+              {/* Past its date, the question above moves it, for half the points and not all. */}
+              {checkingIn(goal) ? null : (
+                <Input
+                  label="Target date"
+                  type="date"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                />
+              )}
               <CategoryInput value={category} onChange={setCategory} />
             </>
           ) : null}
@@ -503,16 +524,19 @@ function ActiveGoal({ goal }: { goal: Goal }) {
         </Card>
       </form>
 
-      <Card tone={blockTone(goal)} className="flex gap-2 *:flex-1">
-        <Button variant="secondary" onClick={() => setCompleting(true)}>
-          Mark as done
-        </Button>
-        {goal.owner ? (
-          <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
-            Abandon
+      {/* Past its date, the question above has these. */}
+      {checkingIn(goal) ? null : (
+        <Card tone={blockTone(goal)} className="flex gap-2 *:flex-1">
+          <Button variant="secondary" onClick={() => setCompleting(true)}>
+            Mark as done
           </Button>
-        ) : null}
-      </Card>
+          {goal.owner ? (
+            <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
+              Abandon
+            </Button>
+          ) : null}
+        </Card>
+      )}
       <ErrorText error={refusal(abandon.error)} />
       <Proofs goal={goal} />
       <CompleteGoalSheet goal={goal} open={completing} onClose={() => setCompleting(false)} />

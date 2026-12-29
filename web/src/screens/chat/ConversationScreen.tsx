@@ -136,8 +136,10 @@ export function ConversationScreen() {
                   <VisibilityPicker label="Who sees this goal" value={visibility} onChange={setVisibility} />
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => sendText(YES)}>{YES}</Button>
-                  <Button variant="secondary" onClick={() => sendText(NO)}>
+                  <Button variant="answer" onClick={() => sendText(YES)}>
+                    {YES}
+                  </Button>
+                  <Button variant="answer" onClick={() => sendText(NO)}>
                     {NO}
                   </Button>
                 </div>

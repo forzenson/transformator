@@ -301,6 +301,7 @@ function Row({
             {opens ? (
               <Link
                 to={`/rating/${p.id}`}
+                viewTransition
                 state={{ back: '/friends' }}
                 className="after:absolute after:inset-0 after:rounded-card"
               >

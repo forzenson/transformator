@@ -18,6 +18,8 @@ export function goal(overrides: Partial<Goal> = {}): Goal {
     owner: true,
     partner: null,
     completed_at: null,
+    check_in_until: null,
+    expired: false,
     from_chat: true,
     steps: [],
     steps_done: [],

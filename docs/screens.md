@@ -24,7 +24,9 @@ user to `/sign-in?from=<where they were>`.
 Canvas colours: Coach aqua, My Goals onyx, a goal its category's colour, Rating
 green yellow, Profile and How it works teal. A tapped goal card grows into its
 screen (view transitions, off with reduced motion). What arrives moves in with
-`animate-rise` (chat messages, created goals), a `Sheet` slides in and away, and a goal
+`animate-rise` (chat messages, created goals), a `Sheet` slides in and away, a toast
+fades in and out (`lib/leave.ts` plays the way out of what React has removed), one lime
+marker slides between the tabs, links and Back between a list and its screens are view transitions, and a goal
 that becomes done while open gets a `Celebration`. Keep motion to 150–250 ms and
 check `lessMotion()` where CSS cannot.
 
@@ -59,8 +61,8 @@ the thread with the error, Retry and Edit (back into the composer); the server
 forgets a message the coach failed to answer, so Retry then makes no copy. Send is off
 while a message is in flight or failed (Retry or Edit it first), and a double
 tap sends once. `ConversationRoute` gives each chat a fresh screen. Under the latest message, when it is a proposal (`proposal: true`), two
-buttons send "Yes, create goal" or "No, I want to change something", and `VisibilityPicker`
-(Everyone, Friends, Only me) sets who sees the goal, starting from the choice in the Profile;
+equal buttons (`answer`: black is only for what is selected) send "Yes, create goal" or "No, I want to change something", and `VisibilityPicker`
+(Everyone, Friends, Only me, without explanations) sets who sees the goal, starting from the choice in the Profile;
 a typed answer carries it too. When the
 reply created goals, an "Achievement created · N pts" card per goal, with its
 first steps and an Open goal button, sits under the reply.
@@ -106,6 +108,13 @@ counted on the icon and listed above the goals, each removable. When nothing
 matches, a card offers Reset filters. Add goal starts a new chat with the
 Coach, who forms the goal and scores it; there is no form to add one by hand.
 
+A goal past its target date (`checkingIn` in `lib/checkIn.ts`) stays active, comes first
+and carries the badge Checking In. When the user comes in, on any tab, `app/CheckIns.tsx`
+opens `CheckInSheet` for each such goal in turn: "How did it go?" with I did it (the proof
+form with the day it was done), Need more time (a new date, half the points) and Let it go
+(confirm). Closing puts the question off until the next day. The server moves a goal with no answer for
+14 days to Abandoned (`internal/httpapi/check_in.go`, hourly).
+
 Proposals to do a goal together (`GoalRequests`) are at the top: those to
 answer (Do it together / Decline) first, then the user's own (Take back). The My
 Goals tab carries a dot while one waits for an answer.
@@ -133,6 +142,10 @@ more for doing it together.
 Delete (confirm). Who sees this goal (`VisibilityPicker`, owner only, scored goals): a tap saves at once,
 also on a done goal.
 
+Past its target date the goal asks "How did it go?" here too, in place of the date field, Mark
+as done and Abandon; one that moved to Abandoned unanswered (`expired`) offers I did it and
+Need more time. In a shared goal only the owner can move the date or let go.
+
 `TogetherCard` shows the partner, or lets the owner invite a friend (`Invite`
 sheet: find by name) and see who was asked. A partner edits steps, may finish
 the goal and may leave it; the rest is read only for them, and a goal of two
@@ -140,7 +153,7 @@ cannot be deleted unless abandoned.
 
 - API: `GET/PATCH/DELETE /api/goals/{id}` (`useGoal`, `useUpdateGoal`,
   `useDeleteGoal`), `POST /api/goals/{id}/complete` (`useCompleteGoal`),
-  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `PUT /api/goals/{id}/visibility` (`useSetVisibility`).
+  `POST /api/goals/{id}/abandon` (`useAbandonGoal`), `POST /api/goals/{id}/extend` (`useExtendGoal`), `PUT /api/goals/{id}/visibility` (`useSetVisibility`).
   Together: `api/hooks/sharedGoals.ts`. Every goal change refreshes the goal list, categories and the Rating.
 - TODO: a nicer confirm than `window.confirm`; the chat message that created
   the goal.

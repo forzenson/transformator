@@ -175,6 +175,8 @@ UPDATE goals SET
     target_date  = CASE WHEN sqlc.arg(set_target_date)::bool THEN sqlc.narg(target_date)::date ELSE target_date END,
     steps        = coalesce(sqlc.narg(steps)::text[], steps),
     steps_done   = coalesce(sqlc.narg(steps_done)::boolean[], CASE WHEN sqlc.narg(steps)::text[] IS NULL THEN steps_done ELSE '{}' END),
+    check_in_at  = CASE WHEN sqlc.arg(set_target_date)::bool AND sqlc.narg(target_date)::date IS DISTINCT FROM target_date
+                        THEN NULL ELSE check_in_at END,
     updated_at   = now()
 WHERE id = sqlc.arg(id) AND status = 'active'
   AND (owner_id = sqlc.arg(user_id) OR partner_id = sqlc.arg(user_id) AND
@@ -199,16 +201,21 @@ UPDATE goals SET
 WHERE id = sqlc.arg(id) AND (owner_id = sqlc.arg(user_id) OR partner_id = sqlc.arg(user_id)) AND status = 'active'
   AND steps[sqlc.arg(step)::int] = sqlc.arg(text)::text;
 
--- Statuses move one way: active to done or to abandoned, and then stay.
--- The user has finished the goal. A shared one is done once both have.
+-- Statuses move one way: active to done or to abandoned, and then stay. Only
+-- a goal that moved to abandoned unanswered (expired_at) can still be finished.
+-- The user has finished the goal. A shared one is done once both have; until
+-- then the other person is asked anew.
 -- name: CompleteGoal :execrows
 UPDATE goals SET
-    owner_done_at   = CASE WHEN owner_id = sqlc.arg(user_id) THEN now() ELSE owner_done_at END,
-    partner_done_at = CASE WHEN partner_id = sqlc.arg(user_id) THEN now() ELSE partner_done_at END,
-    status          = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN 'done' ELSE status END,
-    completed_at    = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN now() END,
+    owner_done_at   = CASE WHEN owner_id = sqlc.arg(user_id) THEN sqlc.arg(done_at)::timestamptz ELSE owner_done_at END,
+    partner_done_at = CASE WHEN partner_id = sqlc.arg(user_id) THEN sqlc.arg(done_at)::timestamptz ELSE partner_done_at END,
+    status          = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN 'done' ELSE 'active' END,
+    completed_at    = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL
+                           THEN greatest(sqlc.arg(done_at)::timestamptz, owner_done_at, partner_done_at) END,
+    check_in_at     = NULL,
+    expired_at      = NULL,
     updated_at      = now()
-WHERE id = sqlc.arg(id) AND status = 'active'
+WHERE id = sqlc.arg(id) AND (status = 'active' OR expired_at IS NOT NULL)
   AND ((owner_id = sqlc.arg(user_id) AND owner_done_at IS NULL) OR (partner_id = sqlc.arg(user_id) AND partner_done_at IS NULL));
 
 -- Only the owner may abandon a goal, and not one they have finished.

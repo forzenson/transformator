@@ -5,6 +5,7 @@ import { useFriends } from '../api/hooks/friends'
 import { useGoalRequests } from '../api/hooks/sharedGoals'
 import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
+import { CheckIns } from './CheckIns'
 import { useToast } from '../lib/toast'
 
 type Tab = {
@@ -25,6 +26,9 @@ const tabs: Tab[] = [
  * The signed-in layout: the screen fills the window and scrolls inside <main>,
  * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
+const lights = (t: Tab, pathname: string) =>
+  (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || !!t.also?.some((p) => pathname.startsWith(p))
+
 export function AppShell() {
   const { pathname, key } = useLocation()
   const back = useNavigationType() === 'POP'
@@ -41,6 +45,7 @@ export function AppShell() {
     // The same screen under a new address (a filter): it stays where it is.
     else places.current.set(key, main.current.scrollTop)
   }, [pathname, key, back])
+  const lit = tabs.findIndex((t) => lights(t, pathname))
   // What waits for an answer, by tab.
   const waiting: Record<string, number> = {
     '/goals': useGoalRequests().data?.filter((q) => q.incoming).length ?? 0,
@@ -56,6 +61,7 @@ export function AppShell() {
       >
         <Outlet />
       </main>
+      <CheckIns />
       <div
         style={{ viewTransitionName: 'tab-bar' }}
         className="pointer-events-none absolute inset-x-0 bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-gutter *:pointer-events-auto"
@@ -63,21 +69,26 @@ export function AppShell() {
         <Toaster />
         <nav
           aria-label="Main"
-          className="grid h-nav grid-cols-4 rounded-full bg-onyx p-1.5 outline-1 -outline-offset-1 outline-white/32"
+          className="relative grid h-nav grid-cols-4 rounded-full bg-onyx p-1.5 outline-1 -outline-offset-1 outline-white/32"
         >
-          {tabs.map((t) => (
+          {/* One marker for all tabs: it slides to the new one. */}
+          {lit >= 0 ? (
+            <span
+              aria-hidden="true"
+              data-testid="tab-marker"
+              style={{ transform: `translateX(${lit * 100}%)` }}
+              className="absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full bg-lime transition-transform duration-250 ease-out"
+            />
+          ) : null}
+          {tabs.map((t, i) => (
             <NavLink
               key={t.to}
               to={t.to}
               end={t.to === '/'}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-col items-center justify-center gap-1 rounded-full text-label transition',
-                  isActive || t.also?.some((p) => pathname.startsWith(p))
-                    ? 'bg-lime font-extrabold text-onyx'
-                    : 'font-semibold text-white',
-                )
-              }
+              className={cn(
+                'relative flex flex-col items-center justify-center gap-1 rounded-full text-label transition',
+                i === lit ? 'font-extrabold text-onyx' : 'font-semibold text-white',
+              )}
             >
               <span className="relative">
                 <t.icon aria-hidden="true" size={20} />

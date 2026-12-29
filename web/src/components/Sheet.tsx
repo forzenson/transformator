@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { lessMotion } from '../lib/motion'
+import { LEAVE, leave } from '../lib/leave'
 import { IconButton } from './IconButton'
 
 type Props = {
@@ -15,30 +15,19 @@ type Props = {
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled, [type=file]), select:not(:disabled), textarea:not(:disabled)'
 
-/**
- * Lets the sheet slide away after React has removed it, however that came
- * about: closed, or gone with the screen part that held it. What slides is the
- * removed node itself, out of reach of taps, focus and screen readers.
- */
+/** Slides the sheet away once it is removed: closed, or gone with the screen part that held it. */
 function SlideAway({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = root.current
     return () => {
       const [backdrop, panel] = (el?.children ?? []) as unknown as HTMLElement[]
-      if (!el || !backdrop || !panel?.animate || lessMotion()) return
-      const scrolled = panel.scrollTop
-      queueMicrotask(() => {
-        if (el.isConnected) return // not removed after all
-        el.inert = true
-        el.ariaHidden = 'true'
-        backdrop.style.animation = panel.style.animation = 'none'
-        document.body.append(el)
-        panel.scrollTop = scrolled
-        const how: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
-        backdrop.animate({ opacity: [1, 0] }, how)
-        const gone = panel.animate({ transform: ['none', 'translateY(100%)'] }, how)
-        gone.onfinish = gone.oncancel = () => el.remove()
+      const scrolled = panel?.scrollTop ?? 0
+      leave(el, () => {
+        backdrop!.style.animation = panel!.style.animation = 'none'
+        panel!.scrollTop = scrolled
+        backdrop!.animate({ opacity: [1, 0] }, LEAVE)
+        return panel!.animate({ transform: ['none', 'translateY(100%)'] }, LEAVE)
       })
     }
   }, [])

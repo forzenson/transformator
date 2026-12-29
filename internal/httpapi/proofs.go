@@ -18,10 +18,11 @@ const (
 	maxProofPhoto = 1 << 20
 )
 
-// completeGoal finishes an active goal for the user with their proof (a shared
+// completeGoal finishes an active goal, or one that expired unanswered, for the user with their proof (a shared
 // one is done once the other person has finished it too): multipart form
 // fields "text" (required) and "photo" (optional JPEG, PNG or WebP; the web
-// app sends a resized JPEG). There is no way back.
+// app sends a resized JPEG), "done_on" (optional: the day it was done, if
+// earlier). There is no way back.
 func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -41,6 +42,10 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	text := strings.TrimSpace(r.FormValue("text"))
 	if text == "" || len([]rune(text)) > maxProofText || !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
 		writeError(w, http.StatusBadRequest, "invalid", "describe how you did it (1–1000 characters)")
+		return
+	}
+	doneAt, ok := s.finishedAt(w, r, id, u)
+	if !ok {
 		return
 	}
 	var photo []byte
@@ -69,7 +74,7 @@ func (s *Server) completeGoal(w http.ResponseWriter, r *http.Request, u db.User)
 	}
 	defer tx.Rollback(r.Context())
 	q := s.q.WithTx(tx)
-	n, err := q.CompleteGoal(r.Context(), db.CompleteGoalParams{ID: id, UserID: u.ID})
+	n, err := q.CompleteGoal(r.Context(), db.CompleteGoalParams{ID: id, UserID: u.ID, DoneAt: doneAt})
 	if err != nil {
 		internalError(w, r, err)
 		return

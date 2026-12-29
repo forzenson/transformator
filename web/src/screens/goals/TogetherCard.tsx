@@ -56,7 +56,7 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
   function onLeave() {
     const then = goal.partner_done ? `It is done for ${name}` : `${name} goes on alone`
     if (!window.confirm(`Leave “${goal.title}”? ${then}, and you get no points for it.`)) return
-    leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true }) })
+    leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true, viewTransition: true }) })
   }
   function onAlone() {
     const points = goal.points > 0 ? ` You get ${goal.points} points, not ${goal.points_each}.` : ''

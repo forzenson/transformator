@@ -90,5 +90,5 @@ UPDATE proofs SET goal_id = sqlc.arg(new_goal) WHERE goal_id = sqlc.arg(goal_id)
 -- name: EndPartnership :exec
 UPDATE goals SET partner_id = NULL, partner_done_at = NULL, updated_at = now(), completed_at = owner_done_at,
     parted = parted OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL,
-    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+    status = CASE WHEN owner_done_at IS NULL THEN status ELSE 'done' END
 WHERE id = $1;

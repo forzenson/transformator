@@ -1,10 +1,20 @@
-import type { GoalStatus } from '../api/types'
+import type { Goal } from '../api/types'
+import { checkingIn } from '../lib/checkIn'
+import { cn } from '../lib/cn'
 import { statusLabel } from '../lib/format'
 
-export function StatusBadge({ status }: { status: GoalStatus }) {
+/** The goal's status; Checking In once its date has passed without an answer. */
+export function StatusBadge({ goal, small }: { goal: Goal; small?: boolean }) {
+  const late = checkingIn(goal)
   return (
-    <span className="inline-flex min-h-8 shrink-0 items-center rounded-full border-[1.5px] border-current px-3 text-body font-semibold">
-      {statusLabel[status]}
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-full border-[1.5px] font-semibold whitespace-nowrap',
+        small ? 'min-h-7 px-2.5 text-label' : 'min-h-8 px-3 text-body',
+        late ? 'border-onyx bg-onyx text-white' : 'border-current',
+      )}
+    >
+      {late ? 'Checking In' : statusLabel[goal.status]}
     </span>
   )
 }

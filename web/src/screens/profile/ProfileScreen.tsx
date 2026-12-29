@@ -56,6 +56,7 @@ export function ProfileScreen() {
         actions={
           <Link
             to="/how-it-works"
+            viewTransition
             className="inline-flex min-h-[46px] shrink-0 items-center rounded-full border-[1.5px] border-current px-4 text-body font-bold transition active:scale-97"
           >
             How it works

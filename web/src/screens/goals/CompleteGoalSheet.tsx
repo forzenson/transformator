@@ -2,11 +2,12 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { refusal, useCompleteGoal } from '../../api/hooks/goals'
 import type { Goal } from '../../api/types'
 import { Button } from '../../components/Button'
-import { TextArea } from '../../components/Input'
+import { Input, TextArea } from '../../components/Input'
 import { BlobImage } from '../../components/BlobImage'
 import { Sheet } from '../../components/Sheet'
 import { ErrorText } from '../../components/States'
 import { scaledJpeg } from '../../lib/avatar'
+import { checkingIn, localDay } from '../../lib/checkIn'
 
 type Props = { goal: Goal; open: boolean; onClose: () => void }
 
@@ -27,9 +28,12 @@ function seenBy({ points, visibility, owner, partner }: Goal) {
   return `${owner || !partner ? 'Your friends' : `Friends of ${partner.display_name}`} see the proof.`
 }
 
-function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
+export function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
   const complete = useCompleteGoal(goal.id)
   const [text, setText] = useState('')
+  // After its date a goal may have been done days ago.
+  const late = checkingIn(goal) || goal.expired
+  const [doneOn, setDoneOn] = useState(() => localDay())
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [processing, setProcessing] = useState(false)
   const [photoError, setPhotoError] = useState<Error | null>(null)
@@ -52,7 +56,10 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    complete.mutate({ text: text.trim(), photo }, { onSuccess: onDone })
+    complete.mutate(
+      { text: text.trim(), photo, doneOn: late && doneOn !== localDay() ? doneOn : undefined },
+      { onSuccess: onDone },
+    )
   }
 
   return (
@@ -72,6 +79,17 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         onChange={(e) => setText(e.target.value)}
         placeholder="e.g. 10.2 km in 58 minutes on Sunday"
       />
+      {late ? (
+        <Input
+          label="When was it done?"
+          type="date"
+          required
+          min={localDay(0, new Date(goal.created_at))}
+          max={localDay()}
+          value={doneOn}
+          onChange={(e) => setDoneOn(e.target.value)}
+        />
+      ) : null}
       {photo ? (
         <BlobImage blob={photo} alt="Proof photo" className="max-h-60 w-full rounded-field object-contain" />
       ) : null}
@@ -87,7 +105,7 @@ function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       </div>
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Proof photo" onChange={onPick} />
       <ErrorText error={photoError} />
-      <Button type="submit" block disabled={!text.trim() || processing} loading={complete.isPending}>
+      <Button type="submit" block disabled={!text.trim() || processing || !doneOn} loading={complete.isPending}>
         Mark as done
       </Button>
       <ErrorText error={refusal(complete.error)} />

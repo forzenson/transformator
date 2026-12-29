@@ -121,7 +121,7 @@ body {
   }
 }
 
-/* A goal's card grows into its screen; the tab bar stays above. */
+/* A goal's card grows into its screen, and back; the tab bar stays above. */
 ::view-transition-group(*) {
   animation-duration: 220ms;
 }

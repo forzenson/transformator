@@ -1,10 +1,12 @@
 import type { ComponentProps } from 'react'
 import { cn } from '../lib/cn'
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost'
+type Variant = 'primary' | 'answer' | 'secondary' | 'danger' | 'ghost'
 
 const variants: Record<Variant, string> = {
   primary: 'bg-onyx text-white',
+  // One of several equal answers: none looks chosen.
+  answer: 'border-[1.5px] border-onyx bg-lime text-onyx',
   secondary: 'border-[1.5px] border-current',
   danger: 'border-[1.5px] border-crimson text-crimson',
   ghost: 'underline underline-offset-4',

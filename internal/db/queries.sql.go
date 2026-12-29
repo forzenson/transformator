@@ -72,24 +72,30 @@ func (q *Queries) ClearGarminKey(ctx context.Context, id uuid.UUID) (User, error
 
 const completeGoal = `-- name: CompleteGoal :execrows
 UPDATE goals SET
-    owner_done_at   = CASE WHEN owner_id = $1 THEN now() ELSE owner_done_at END,
-    partner_done_at = CASE WHEN partner_id = $1 THEN now() ELSE partner_done_at END,
-    status          = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN 'done' ELSE status END,
-    completed_at    = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN now() END,
+    owner_done_at   = CASE WHEN owner_id = $1 THEN $2::timestamptz ELSE owner_done_at END,
+    partner_done_at = CASE WHEN partner_id = $1 THEN $2::timestamptz ELSE partner_done_at END,
+    status          = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL THEN 'done' ELSE 'active' END,
+    completed_at    = CASE WHEN partner_id IS NULL OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL
+                           THEN greatest($2::timestamptz, owner_done_at, partner_done_at) END,
+    check_in_at     = NULL,
+    expired_at      = NULL,
     updated_at      = now()
-WHERE id = $2 AND status = 'active'
+WHERE id = $3 AND (status = 'active' OR expired_at IS NOT NULL)
   AND ((owner_id = $1 AND owner_done_at IS NULL) OR (partner_id = $1 AND partner_done_at IS NULL))
 `
 
 type CompleteGoalParams struct {
 	UserID uuid.UUID `json:"user_id"`
+	DoneAt time.Time `json:"done_at"`
 	ID     uuid.UUID `json:"id"`
 }
 
-// Statuses move one way: active to done or to abandoned, and then stay.
-// The user has finished the goal. A shared one is done once both have.
+// Statuses move one way: active to done or to abandoned, and then stay. Only
+// a goal that moved to abandoned unanswered (expired_at) can still be finished.
+// The user has finished the goal. A shared one is done once both have; until
+// then the other person is asked anew.
 func (q *Queries) CompleteGoal(ctx context.Context, arg CompleteGoalParams) (int64, error) {
-	result, err := q.db.Exec(ctx, completeGoal, arg.UserID, arg.ID)
+	result, err := q.db.Exec(ctx, completeGoal, arg.UserID, arg.DoneAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -146,7 +152,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 const createGoal = `-- name: CreateGoal :one
 INSERT INTO goals (owner_id, category, title, description, target_date, points, source_message_id, from_chat, steps, visibility)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $7::uuid IS NOT NULL, coalesce($8::text[], '{}'),
-        $9::text) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from
+        $9::text) RETURNING id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from, check_in_at, expired_at
 `
 
 type CreateGoalParams struct {
@@ -198,6 +204,8 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.SplitPoints,
 		&i.Parted,
 		&i.PartedFrom,
+		&i.CheckInAt,
+		&i.ExpiredAt,
 	)
 	return i, err
 }
@@ -447,7 +455,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 }
 
 const getGoal = `-- name: GetGoal :one
-SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
+SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, g.check_in_at, g.expired_at, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
        coalesce(o.avatar_url, '')::text AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goals g LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN g.partner_id ELSE g.owner_id END
 WHERE g.id = $2 AND (g.owner_id = $1 OR g.partner_id = $1)
@@ -492,6 +500,8 @@ func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (GetGoalRow, e
 		&i.Goal.SplitPoints,
 		&i.Goal.Parted,
 		&i.Goal.PartedFrom,
+		&i.Goal.CheckInAt,
+		&i.Goal.ExpiredAt,
 		&i.OtherID,
 		&i.OtherName,
 		&i.OtherAvatarUrl,
@@ -899,7 +909,7 @@ func (q *Queries) ListDeletedConversations(ctx context.Context, ownerID uuid.UUI
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
+SELECT g.id, g.owner_id, g.title, g.description, g.status, g.target_date, g.source_message_id, g.created_at, g.updated_at, g.category, g.points, g.completed_at, g.from_chat, g.steps, g.steps_done, g.partner_id, g.visibility, g.owner_done_at, g.partner_done_at, g.split_points, g.parted, g.parted_from, g.check_in_at, g.expired_at, o.id AS other_id, coalesce(o.display_name, '')::text AS other_name,
        coalesce(o.avatar_url, '')::text AS other_avatar_url, o.avatar_set_at AS other_avatar_set_at
 FROM goals g LEFT JOIN users o ON o.id = CASE WHEN g.owner_id = $1 THEN g.partner_id ELSE g.owner_id END
 WHERE (g.owner_id = $1 OR g.partner_id = $1)
@@ -954,6 +964,8 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]ListGoa
 			&i.Goal.SplitPoints,
 			&i.Goal.Parted,
 			&i.Goal.PartedFrom,
+			&i.Goal.CheckInAt,
+			&i.Goal.ExpiredAt,
 			&i.OtherID,
 			&i.OtherName,
 			&i.OtherAvatarUrl,
@@ -1510,6 +1522,8 @@ UPDATE goals SET
     target_date  = CASE WHEN $3::bool THEN $4::date ELSE target_date END,
     steps        = coalesce($6::text[], steps),
     steps_done   = coalesce($7::boolean[], CASE WHEN $6::text[] IS NULL THEN steps_done ELSE '{}' END),
+    check_in_at  = CASE WHEN $3::bool AND $4::date IS DISTINCT FROM target_date
+                        THEN NULL ELSE check_in_at END,
     updated_at   = now()
 WHERE id = $8 AND status = 'active'
   AND (owner_id = $9 OR partner_id = $9 AND

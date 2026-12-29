@@ -11,6 +11,7 @@ const steps = [
   'Say yes and the goal lands in My Goals. Nothing is created until you agree.',
   'Points show how hard a goal is, from 10 to 100. Changing the title, description or date of a goal later drops them to 0.',
   'When you finish, mark the goal done with a short proof: text and, if you like, a photo. Only then the points are yours.',
+  'If its date passes first, the app asks how it went: you did it, need more time (a new date, half the points) or let it go. With no answer for 14 days it moves to Abandoned, where you can still bring it back.',
   `Points add up to your rank: ${RANKS.map((r) => `${r.name} from ${r.from}`).join(', ')}.`,
   'Do a goal together with a friend: you share the steps, and once you have both done it, each of you gets 1.5 times the points.',
   'Fill in your Profile and connect Garmin or Apple Watch, so the Coach knows where you start from.',
@@ -43,7 +44,7 @@ export function HowItWorksScreen() {
       <div className="flex flex-col gap-pack">
         <video
           // The number is new with each recording, so no browser plays an old copy.
-          src="/how-it-works.mp4?v=4"
+          src="/how-it-works.mp4?v=5"
           controls
           playsInline
           // It has no sound; browsers start only muted video by themselves.

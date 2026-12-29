@@ -15,7 +15,8 @@ export function ConversationsScreen() {
   const remove = useTrashChat()
   const navigate = useNavigate()
 
-  const newChat = () => create.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
+  const newChat = () =>
+    create.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`, { viewTransition: true }) })
 
   return (
     <Screen tone="aqua">
@@ -36,7 +37,7 @@ export function ConversationsScreen() {
           <ul className="flex flex-col gap-pack">
             {conversations.data.map((c) => (
               <li key={c.id} className="flex items-center gap-2 rounded-card bg-white pr-3.5">
-                <Link to={`/chat/${c.id}`} className="block min-w-0 flex-1 rounded-card py-4 pl-5">
+                <Link viewTransition to={`/chat/${c.id}`} className="block min-w-0 flex-1 rounded-card py-4 pl-5">
                   <p className="truncate text-action font-extrabold">{c.title || 'New chat'}</p>
                   <p className="mt-0.5 text-body font-medium opacity-72">
                     {new Date(c.created_at).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -56,6 +57,7 @@ export function ConversationsScreen() {
         )}
         <Link
           to="/chats/deleted"
+          viewTransition
           className="mt-2 inline-flex min-h-[46px] items-center self-center rounded-full border-[1.5px] border-onyx px-5 text-body font-bold transition active:scale-97"
         >
           Recently deleted

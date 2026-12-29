@@ -40,7 +40,7 @@ export type AppleDay = {
 /** Which sign-in methods this server has on. */
 export type PublicConfig = { google_client_id: string; dev_login_enabled: boolean }
 
-/** Statuses move one way: active → done (with proof) or active → abandoned. */
+/** Statuses move one way: active → done (with proof) or active → abandoned; only an `expired` goal comes back. */
 export type GoalStatus = 'active' | 'done' | 'abandoned'
 
 /** What the participant showed when they finished a goal. */
@@ -72,6 +72,10 @@ export type Goal = {
   /** The other person of a shared goal. */
   partner: Person | null
   completed_at: string | null
+  /** Past its target date: without an answer it moves to abandoned then; null in the first hour or so. */
+  check_in_until: string | null
+  /** Abandoned that way: it can still be done, or get a new date. */
+  expired: boolean
   /** Created by the assistant. */
   from_chat: boolean
   /** The goal's steps, in order; the coach's first steps to start with. */

@@ -13,6 +13,7 @@ export function FriendsBlock() {
   return (
     <Link
       to={asked > 0 ? '/friends?tab=requests' : '/friends'}
+      viewTransition
       className="flex min-h-20 items-center gap-3 rounded-card bg-white p-5 text-onyx transition active:scale-[0.99]"
     >
       <span className="min-w-0 flex-1">

@@ -23,7 +23,7 @@ let goals = [
 ]
 function goal(id, title, category, points, st, status, description) {
   return { id, title, category, points, visibility: 'everyone', steps: st, status, description, target_date: '2027-03-01', completed_at: status === 'done' ? now : null,
-    steps_done: st.map(() => false), points_each: points, bonus: false, me_done: false, partner_done: false, owner: true, partner: null,
+    steps_done: st.map(() => false), points_each: points, bonus: false, me_done: false, partner_done: false, owner: true, partner: null, check_in_until: null, expired: false,
     from_chat: true, created_at: now, updated_at: now, ...(status === 'done' ? { proof: { text: 'Tracked it in my notes every day.', has_photo: false } } : {}) }
 }
 let convs = []
