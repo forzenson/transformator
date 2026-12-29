@@ -78,3 +78,19 @@ WHERE (status = 'active' OR expired_at IS NOT NULL)
   AND ((owner_id = sqlc.arg(user_id) AND partner_id = sqlc.arg(person)::uuid) OR
        (owner_id = sqlc.arg(person)::uuid AND partner_id = sqlc.arg(user_id)))
 ORDER BY id FOR UPDATE;
+
+-- Everyone the user may still add, A to Z: not themselves, not a friend, no
+-- block either way, and able to sign in and answer (any_account: all can).
+-- Someone with an open request, either way, is always in the list with it.
+-- name: ListPeople :many
+SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at,
+       (CASE WHEN f.requester_id IS NULL THEN 'none'
+             WHEN f.requester_id = sqlc.arg(user_id) THEN 'outgoing'
+             ELSE 'incoming' END)::text AS relation
+FROM users u
+LEFT JOIN friendships f ON (f.requester_id = sqlc.arg(user_id) AND f.addressee_id = u.id)
+                        OR (f.requester_id = u.id AND f.addressee_id = sqlc.arg(user_id))
+WHERE u.id <> sqlc.arg(user_id) AND f.accepted_at IS NULL AND NOT is_blocked(u.id, sqlc.arg(user_id))
+  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR sqlc.arg(any_account)::bool
+       OR f.requester_id IS NOT NULL)
+ORDER BY lower(u.display_name), u.id;

@@ -221,7 +221,8 @@ the number of new requests (also a dot on the Profile tab), and opens
 `FriendsScreen`: Add friend, then Friends (search by name or username; a tap
 opens the person's card, ⋯ has Remove friend and Block, both ask first),
 Requests (Accept / Decline / Block, or Take back one's own) and Blocked
-(Unblock). `AddFriendSheet` (also opened by `?add`) finds a person by username or pasted link and
+(Unblock). `AddFriendSheet` (also opened by `?add`) has a drop-down of the participants who are not friends yet
+(`PickPerson`, search by name), finds a person by username or pasted link and
 shares the user's own link, `/add/<username>` (`AddFriendScreen`); someone who
 is not signed in comes back to it after signing in.
 

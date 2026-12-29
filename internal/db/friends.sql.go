@@ -270,6 +270,62 @@ func (q *Queries) ListFriendships(ctx context.Context, userID uuid.UUID) ([]List
 	return items, nil
 }
 
+const listPeople = `-- name: ListPeople :many
+SELECT u.id, u.display_name, u.avatar_url, u.avatar_set_at,
+       (CASE WHEN f.requester_id IS NULL THEN 'none'
+             WHEN f.requester_id = $1 THEN 'outgoing'
+             ELSE 'incoming' END)::text AS relation
+FROM users u
+LEFT JOIN friendships f ON (f.requester_id = $1 AND f.addressee_id = u.id)
+                        OR (f.requester_id = u.id AND f.addressee_id = $1)
+WHERE u.id <> $1 AND f.accepted_at IS NULL AND NOT is_blocked(u.id, $1)
+  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $2::bool
+       OR f.requester_id IS NOT NULL)
+ORDER BY lower(u.display_name), u.id
+`
+
+type ListPeopleParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	AnyAccount bool      `json:"any_account"`
+}
+
+type ListPeopleRow struct {
+	ID          uuid.UUID  `json:"id"`
+	DisplayName string     `json:"display_name"`
+	AvatarUrl   string     `json:"avatar_url"`
+	AvatarSetAt *time.Time `json:"avatar_set_at"`
+	Relation    string     `json:"relation"`
+}
+
+// Everyone the user may still add, A to Z: not themselves, not a friend, no
+// block either way, and able to sign in and answer (any_account: all can).
+// Someone with an open request, either way, is always in the list with it.
+func (q *Queries) ListPeople(ctx context.Context, arg ListPeopleParams) ([]ListPeopleRow, error) {
+	rows, err := q.db.Query(ctx, listPeople, arg.UserID, arg.AnyAccount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeopleRow
+	for rows.Next() {
+		var i ListPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.AvatarSetAt,
+			&i.Relation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockPair = `-- name: LockPair :exec
 SELECT pg_advisory_xact_lock(hashtextextended(least(a, b)::text || greatest(a, b)::text, 0))
 FROM (SELECT $1::uuid AS a, $2::uuid AS b) pair

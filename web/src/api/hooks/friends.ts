@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '../client'
 import { keys } from '../keys'
-import type { FoundUser, FriendLists } from '../types'
+import type { FoundUser, FriendLists, ListedPerson } from '../types'
 
 export function useFriends() {
   return useQuery({
@@ -9,6 +9,14 @@ export function useFriends() {
     queryFn: ({ signal }) => request<FriendLists>('/api/friends', { signal }),
     // Someone may ask while the app is open.
     refetchInterval: 60_000,
+  })
+}
+
+/** Everyone the user may still add. */
+export function usePeople() {
+  return useQuery({
+    queryKey: keys.people,
+    queryFn: async ({ signal }) => (await request<{ people: ListedPerson[] }>('/api/people', { signal })).people,
   })
 }
 
@@ -29,8 +37,8 @@ function useFriendMutation(fn: (id: string) => Promise<void>) {
     // friend decides what shows in the Rating and who shares which goal.
     onSettled: () =>
       Promise.all(
-        [keys.friends, keys.foundUsers, keys.rating, keys.goalRequests, keys.goals, keys.categories].map((queryKey) =>
-          qc.invalidateQueries({ queryKey }),
+        [keys.friends, keys.people, keys.foundUsers, keys.rating, keys.goalRequests, keys.goals, keys.categories].map(
+          (queryKey) => qc.invalidateQueries({ queryKey }),
         ),
       ),
   })
