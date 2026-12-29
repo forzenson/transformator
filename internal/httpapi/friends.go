@@ -12,8 +12,8 @@ import (
 )
 
 // Friends are picked from the participants or found by username (or a link
-// that carries it), and both sides agree. Only friends do goals together. A block ends all of that and hides
-// the two from each other.
+// that carries it), and both sides agree. Only friends do goals together. A
+// block ends all of that and hides the two from each other.
 
 // Friend is someone in the user's friend lists.
 type Friend struct {

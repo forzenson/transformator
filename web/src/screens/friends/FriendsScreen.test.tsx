@@ -144,7 +144,8 @@ it('adds a friend picked from the participants', async () => {
     'GET /api/people': () => ({ body: { people } }),
     'POST /api/friends': (body) => {
       asked(body)
-      people[0]!.relation = 'outgoing'
+      if ((body as { user_id: string }).user_id === 'u4') people.pop()
+      else people[0]!.relation = 'outgoing'
       return { status: 204 }
     },
   })
@@ -157,6 +158,13 @@ it('adds a friend picked from the participants', async () => {
   await userEvent.click(within(list).getByRole('button', { name: 'Add Cat' }))
   expect(await within(list).findByText('Request sent')).toBeInTheDocument()
   expect(asked).toHaveBeenCalledWith({ user_id: 'u3' })
+  await waitFor(() => expect(list).toHaveFocus())
+
+  await userEvent.clear(within(sheet).getByLabelText('Find by name'))
+  await userEvent.click(within(list).getByRole('button', { name: 'Accept Dan' }))
+  expect(await screen.findByText('You and Dan are friends')).toBeInTheDocument()
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+  await waitFor(() => expect(list).toHaveFocus())
 })
 
 it('opens a friend link after signing in', async () => {

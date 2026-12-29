@@ -264,7 +264,8 @@ func TestPeopleToPickFrom(t *testing.T) {
 }
 
 func TestOnlyPeopleWhoCanSignInAreListed(t *testing.T) {
-	dev := idOf(t, signIn(t, newServer(t).URL, "Dev"))
+	ghost := signIn(t, newServer(t).URL, "Dev")
+	dev := idOf(t, ghost)
 	srv := newServerWith(t, config.Config{GoogleClientID: "test-client"})
 	ann, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":ann@example.com:Ann")
 	gail, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":gail@example.com:Gail")
@@ -272,5 +273,10 @@ func TestOnlyPeopleWhoCanSignInAreListed(t *testing.T) {
 		map[string]string{"email": strings.ToLower(rand.Text()) + "@example.com", "password": "1", "display_name": "Paul"}, 200)["user"].(map[string]any)
 	if listed(t, ann, dev) != nil || listed(t, ann, idOf(t, gail)) == nil || listed(t, ann, paul["id"].(string)) == nil {
 		t.Fatal("want Gail and Paul listed and the dev account not")
+	}
+	// A request from before the dev sign-in went off can still be answered.
+	ghost.do("POST", "/api/friends", map[string]string{"user_id": idOf(t, ann)}, 204)
+	if p := listed(t, ann, dev); p == nil || p["relation"] != "incoming" {
+		t.Fatalf("the dev account asked, listed as %v", p)
 	}
 }

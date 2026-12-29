@@ -279,7 +279,8 @@ FROM users u
 LEFT JOIN friendships f ON (f.requester_id = $1 AND f.addressee_id = u.id)
                         OR (f.requester_id = u.id AND f.addressee_id = $1)
 WHERE u.id <> $1 AND f.accepted_at IS NULL AND NOT is_blocked(u.id, $1)
-  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $2::bool)
+  AND (u.google_sub IS NOT NULL OR u.password_hash IS NOT NULL OR $2::bool
+       OR f.requester_id IS NOT NULL)
 ORDER BY lower(u.display_name), u.id
 `
 
@@ -298,7 +299,7 @@ type ListPeopleRow struct {
 
 // Everyone the user may still add, A to Z: not themselves, not a friend, no
 // block either way, and able to sign in and answer (any_account: all can).
-// Someone with an open request, either way, is in the list with it.
+// Someone with an open request, either way, is always in the list with it.
 func (q *Queries) ListPeople(ctx context.Context, arg ListPeopleParams) ([]ListPeopleRow, error) {
 	rows, err := q.db.Query(ctx, listPeople, arg.UserID, arg.AnyAccount)
 	if err != nil {

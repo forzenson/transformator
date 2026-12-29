@@ -1,11 +1,12 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useAskFriend, usePeople } from '../../api/hooks/friends'
 import type { ListedPerson } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
+import { showToast } from '../../lib/toast'
 
 /** A drop-down of the participants who are not friends yet. */
 export function PickPerson() {
@@ -37,10 +38,17 @@ export function PickPerson() {
 function People() {
   const people = usePeople()
   const [find, setFind] = useState('')
+  const list = useRef<HTMLUListElement>(null)
+  // Once the button just used is gone from the new list, keep the focus inside the sheet.
+  const used = useRef(false)
+  useEffect(() => {
+    if (used.current && document.activeElement === document.body) list.current?.focus()
+    used.current = false
+  }, [people.data])
   if (people.isPending) return <Loading />
   if (!people.data) return <ErrorState error={people.error} onRetry={() => people.refetch()} />
   if (people.data.length === 0)
-    return <p className="text-body font-medium">Nobody left to add: everyone here is your friend already.</p>
+    return <p className="text-body font-medium">There is nobody to add right now. Send your link to someone.</p>
   const wanted = find.trim().toLowerCase()
   const shown = people.data.filter((p) => p.person.display_name.toLowerCase().includes(wanted))
   return (
@@ -49,9 +57,14 @@ function People() {
       {shown.length === 0 ? (
         <p className="text-body font-medium opacity-72">No participant has this name.</p>
       ) : (
-        <ul aria-label="Participants" className="flex max-h-80 flex-col gap-2 overflow-y-auto overscroll-contain">
+        <ul
+          ref={list}
+          tabIndex={-1}
+          aria-label="Participants"
+          className="flex max-h-80 flex-col gap-2 overflow-y-auto outline-none"
+        >
           {shown.map((p) => (
-            <Row key={p.person.id} {...p} />
+            <Row key={p.person.id} {...p} onAdd={() => (used.current = true)} />
           ))}
         </ul>
       )}
@@ -59,23 +72,35 @@ function People() {
   )
 }
 
-function Row({ person, relation }: ListedPerson) {
+function Row({ person, relation, onAdd }: ListedPerson & { onAdd: () => void }) {
   // Accepts, too, when they have asked already.
   const ask = useAskFriend()
   const act = relation === 'incoming' ? 'Accept' : 'Add'
+  async function add() {
+    onAdd()
+    try {
+      // Not a mutate callback: accepting takes this row away before it would run.
+      await ask.mutateAsync(person.id)
+    } catch {
+      return // shown below
+    }
+    if (relation === 'incoming') showToast({ text: `You and ${person.display_name} are friends` })
+  }
   return (
     <li className="flex shrink-0 flex-col gap-2 rounded-field bg-white py-2 pr-2 pl-3">
       <div className="flex items-center gap-3">
         <Avatar name={person.display_name} url={person.avatar_url} size="size-11 text-body" />
         <span className="min-w-0 flex-1 text-body font-bold wrap-break-word">{person.display_name}</span>
         {relation === 'outgoing' ? (
-          <span className="px-3 text-body font-semibold opacity-72">Request sent</span>
+          <span role="status" className="px-3 text-body font-semibold opacity-72">
+            Request sent
+          </span>
         ) : (
           <Button
             variant="secondary"
             aria-label={`${act} ${person.display_name}`}
             loading={ask.isPending}
-            onClick={() => ask.mutate(person.id)}
+            onClick={add}
           >
             {act}
           </Button>
