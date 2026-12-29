@@ -222,3 +222,55 @@ func TestOnlyPeopleWhoCanSignInAreAskedToBeFriends(t *testing.T) {
 		t.Fatalf("with dev sign-in: %d", code)
 	}
 }
+
+// listed is what the user sees of a person in the list to pick from, or nil.
+func listed(t *testing.T, c client, id string) map[string]any {
+	t.Helper()
+	for _, p := range c.do("GET", "/api/people", nil, 200)["people"].([]any) {
+		if p := p.(map[string]any); p["person"].(map[string]any)["id"] == id {
+			return p
+		}
+	}
+	return nil
+}
+
+func TestPeopleToPickFrom(t *testing.T) {
+	srv := newServer(t)
+	ann, bob := signIn(t, srv.URL, "Ann"), signIn(t, srv.URL, "Bob")
+	annID, bobID := idOf(t, ann), idOf(t, bob)
+	is := func(c client, id, want string) {
+		t.Helper()
+		got := listed(t, c, id)
+		if want == "" && got != nil || want != "" && (got == nil || got["relation"] != want) {
+			t.Fatalf("listed as %v, want %q", got, want)
+		}
+	}
+	is(ann, annID, "")
+	is(ann, bobID, "none")
+	if p := listed(t, ann, bobID); len(p) != 2 || len(p["person"].(map[string]any)) != 3 {
+		t.Fatalf("a person shows more than id, name, picture and relation: %v", p)
+	}
+	ann.do("POST", "/api/friends", map[string]string{"user_id": bobID}, 204)
+	is(ann, bobID, "outgoing")
+	is(bob, annID, "incoming")
+	bob.do("POST", "/api/friends/"+annID+"/accept", nil, 204)
+	is(ann, bobID, "")
+	is(bob, annID, "")
+	ann.do("DELETE", "/api/friends/"+bobID, nil, 204)
+	is(ann, bobID, "none")
+	bob.do("PUT", "/api/blocks/"+annID, nil, 204)
+	is(ann, bobID, "")
+	is(bob, annID, "")
+}
+
+func TestOnlyPeopleWhoCanSignInAreListed(t *testing.T) {
+	dev := idOf(t, signIn(t, newServer(t).URL, "Dev"))
+	srv := newServerWith(t, config.Config{GoogleClientID: "test-client"})
+	ann, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":ann@example.com:Ann")
+	gail, _ := googleSignIn(t, srv.URL, "ok:"+rand.Text()+":gail@example.com:Gail")
+	paul := client{t: t, base: srv.URL}.do("POST", "/api/auth/register",
+		map[string]string{"email": strings.ToLower(rand.Text()) + "@example.com", "password": "1", "display_name": "Paul"}, 200)["user"].(map[string]any)
+	if listed(t, ann, dev) != nil || listed(t, ann, idOf(t, gail)) == nil || listed(t, ann, paul["id"].(string)) == nil {
+		t.Fatal("want Gail and Paul listed and the dev account not")
+	}
+}

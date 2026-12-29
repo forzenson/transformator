@@ -107,6 +107,9 @@ export type Relation = '' | 'self' | 'none' | 'friend' | 'incoming' | 'outgoing'
 /** GET /api/users/{username} */
 export type FoundUser = { person: Person; username: string; relation: Relation }
 
+/** GET /api/people: someone the user may add; relation is none, incoming or outgoing. */
+export type ListedPerson = { person: Person; relation: Relation }
+
 /** A proposal to do a goal together that waits for an answer. */
 export type GoalRequest = {
   id: string

@@ -11,8 +11,8 @@ import (
 	"github.com/forzenson/transformator/internal/db"
 )
 
-// Friends are found by username (or a link that carries it) and both sides
-// agree. Only friends do goals together. A block ends all of that and hides
+// Friends are picked from the participants or found by username (or a link
+// that carries it), and both sides agree. Only friends do goals together. A block ends all of that and hides
 // the two from each other.
 
 // Friend is someone in the user's friend lists.
@@ -77,6 +77,25 @@ func (s *Server) listFriends(w http.ResponseWriter, r *http.Request, u db.User) 
 		out["blocked"] = append(out["blocked"], toFriend(b.ID, b.Username, b.DisplayName, b.AvatarUrl, b.AvatarSetAt, b.Points))
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// listPeople is whom the user may still add, to pick from. Usernames stay out:
+// they show only to friends and to whoever looks one up.
+func (s *Server) listPeople(w http.ResponseWriter, r *http.Request, u db.User) {
+	rows, err := s.q.ListPeople(r.Context(), db.ListPeopleParams{UserID: u.ID, AnyAccount: s.cfg.DevLoginEnabled})
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	type found struct {
+		Person   Person `json:"person"`
+		Relation string `json:"relation"`
+	}
+	people := make([]found, 0, len(rows))
+	for _, p := range rows {
+		people = append(people, found{*toPerson(&p.ID, p.DisplayName, p.AvatarUrl, p.AvatarSetAt), p.Relation})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"people": people})
 }
 
 // findUser looks a person up by their exact username, to add them.

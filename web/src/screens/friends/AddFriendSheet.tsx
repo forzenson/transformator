@@ -6,6 +6,7 @@ import { Sheet } from '../../components/Sheet'
 import { showToast } from '../../lib/toast'
 import { friendLink, isUsername, usernameIn } from '../../lib/username'
 import { FoundPerson } from './FoundPerson'
+import { PickPerson } from './PickPerson'
 
 export function AddFriendSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -26,9 +27,10 @@ function AddFriend() {
   }
   return (
     <div className="flex flex-col gap-4">
+      <PickPerson />
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <Input
-          label="Username or friend link"
+          label="Or a username or friend link"
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import type { FriendLists, Relation } from '../../api/types'
+import type { FriendLists, ListedPerson, Relation } from '../../api/types'
 import { mockFetch, type Routes } from '../../test/fetch'
 import { friend, friendLists, userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
@@ -123,10 +123,39 @@ it('adds a friend by a pasted link', async () => {
   await userEvent.click(first!)
   const sheet = screen.getByRole('dialog', { name: 'Add friend' })
   expect(await within(sheet).findByText(/\/add\/ann$/)).toBeInTheDocument()
-  await userEvent.type(within(sheet).getByLabelText('Username or friend link'), 'https://transformator.live/add/Cat_77')
+  await userEvent.type(
+    within(sheet).getByLabelText('Or a username or friend link'),
+    'https://transformator.live/add/Cat_77',
+  )
   await userEvent.click(within(sheet).getByRole('button', { name: 'Find' }))
   await userEvent.click(await within(sheet).findByRole('button', { name: 'Add friend' }))
   await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Add friend' })).not.toBeInTheDocument())
+  expect(asked).toHaveBeenCalledWith({ user_id: 'u3' })
+})
+
+it('adds a friend picked from the participants', async () => {
+  const dan = { id: 'u4', display_name: 'Dan', avatar_url: '' }
+  const people: ListedPerson[] = [
+    { person: { id: 'u3', display_name: 'Cat', avatar_url: '' }, relation: 'none' },
+    { person: dan, relation: 'incoming' },
+  ]
+  const asked = vi.fn()
+  open('/friends?add', friendLists(), {
+    'GET /api/people': () => ({ body: { people } }),
+    'POST /api/friends': (body) => {
+      asked(body)
+      people[0]!.relation = 'outgoing'
+      return { status: 204 }
+    },
+  })
+  const sheet = await screen.findByRole('dialog', { name: 'Add friend' })
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a participant' }))
+  const list = await within(sheet).findByRole('list', { name: 'Participants' })
+  expect(within(list).getByRole('button', { name: 'Accept Dan' })).toBeInTheDocument()
+  await userEvent.type(within(sheet).getByLabelText('Find by name'), 'ca')
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.click(within(list).getByRole('button', { name: 'Add Cat' }))
+  expect(await within(list).findByText('Request sent')).toBeInTheDocument()
   expect(asked).toHaveBeenCalledWith({ user_id: 'u3' })
 })
 
