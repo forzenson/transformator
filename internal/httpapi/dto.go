@@ -79,11 +79,17 @@ type Goal struct {
 	// Parted: it was shared until one of the two finished it alone; it cannot be shared again.
 	Parted      bool       `json:"parted"`
 	CompletedAt *time.Time `json:"completed_at"`
-	FromChat    bool       `json:"from_chat"`
-	Steps       []string   `json:"steps"`      // the goal's steps, in order
-	StepsDone   []bool     `json:"steps_done"` // ticked steps, one entry per step
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	// CheckInUntil: past its target date, the goal waits for an answer until
+	// then and moves to abandoned without one. Null until that date is
+	// over everywhere on Earth and the hourly job has run.
+	CheckInUntil *time.Time `json:"check_in_until"`
+	// Expired: it moved to abandoned that way, and can still be done or extended.
+	Expired   bool      `json:"expired"`
+	FromChat  bool      `json:"from_chat"`
+	Steps     []string  `json:"steps"`      // the goal's steps, in order
+	StepsDone []bool    `json:"steps_done"` // ticked steps, one entry per step
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 	// On GET /api/goals/{id}: the user's proof and the other person's.
 	Proof        *Proof `json:"proof,omitempty"`
 	PartnerProof *Proof `json:"partner_proof,omitempty"`
@@ -176,6 +182,11 @@ func toGoal(g db.Goal) Goal {
 	}
 	out.StepsDone = make([]bool, len(out.Steps))
 	copy(out.StepsDone, g.StepsDone)
+	out.Expired = g.ExpiredAt != nil
+	if g.Status == "active" && g.CheckInAt != nil {
+		until := g.CheckInAt.Add(checkInFor)
+		out.CheckInUntil = &until
+	}
 	if g.TargetDate != nil {
 		d := g.TargetDate.Format(dateLayout)
 		out.TargetDate = &d

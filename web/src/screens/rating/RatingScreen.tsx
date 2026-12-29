@@ -62,6 +62,7 @@ function TopCard({ participant: p, isMe, first }: Props & { first: boolean }) {
   return (
     <Link
       to={`/rating/${p.id}`}
+      viewTransition
       className={cn(
         'flex h-full flex-col gap-4 rounded-card transition active:scale-[0.99]',
         first ? 'bg-onyx p-5 text-white' : 'bg-white p-4 text-onyx',
@@ -96,6 +97,7 @@ function Row({ participant: p, isMe }: Props) {
   return (
     <Link
       to={`/rating/${p.id}`}
+      viewTransition
       className="flex items-center gap-3 rounded-card bg-white p-3.5 text-onyx transition active:scale-[0.99]"
     >
       <span className="min-w-8 text-center font-display text-section">

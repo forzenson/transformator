@@ -43,6 +43,7 @@ export function BackLink({ to }: { to: string }) {
   return (
     <Link
       to={to}
+      viewTransition
       aria-label="Back"
       className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current transition active:scale-95"
     >

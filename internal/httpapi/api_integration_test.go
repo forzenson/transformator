@@ -438,4 +438,18 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	if msgs := ann.do("GET", path, nil, 200)["messages"].([]any); len(msgs) != 4 {
 		t.Fatalf("messages after a busy reply: %v", msgs)
 	}
+
+	busy = false
+	// One that expired unanswered can still be done, so the coach must not make it anew.
+	list := ann.do("GET", "/api/goals", nil, 200)["goals"].([]any)
+	for _, g := range list {
+		if g := g.(map[string]any); g["title"] == book {
+			setGoal(t, g["id"].(string), "status = 'abandoned', expired_at = now()")
+		}
+	}
+	other := ann.do("POST", "/api/conversations", map[string]any{}, 201)["id"].(string)
+	ann.do("POST", "/api/conversations/"+other+"/messages", map[string]string{"content": "and now?"}, 200)
+	if open := seen[len(seen)-1].OpenGoals; len(open) != 1 || open[0] != (ai.OpenGoal{Title: book, Points: 20, Expired: true}) {
+		t.Fatalf("expired goals: %+v", open)
+	}
 }

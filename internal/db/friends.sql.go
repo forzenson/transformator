@@ -289,8 +289,8 @@ func (q *Queries) LockPair(ctx context.Context, arg LockPairParams) error {
 }
 
 const lockSharedGoals = `-- name: LockSharedGoals :many
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from FROM goals
-WHERE status = 'active'
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from, check_in_at, expired_at FROM goals
+WHERE (status = 'active' OR expired_at IS NOT NULL)
   AND ((owner_id = $1 AND partner_id = $2::uuid) OR
        (owner_id = $2::uuid AND partner_id = $1))
 ORDER BY id FOR UPDATE
@@ -301,7 +301,7 @@ type LockSharedGoalsParams struct {
 	Person uuid.UUID `json:"person"`
 }
 
-// The goals in progress the two share, locked, always in the same order.
+// The goals the two share that are in progress or can come back, locked, always in the same order.
 func (q *Queries) LockSharedGoals(ctx context.Context, arg LockSharedGoalsParams) ([]Goal, error) {
 	rows, err := q.db.Query(ctx, lockSharedGoals, arg.UserID, arg.Person)
 	if err != nil {
@@ -334,6 +334,8 @@ func (q *Queries) LockSharedGoals(ctx context.Context, arg LockSharedGoalsParams
 			&i.SplitPoints,
 			&i.Parted,
 			&i.PartedFrom,
+			&i.CheckInAt,
+			&i.ExpiredAt,
 		); err != nil {
 			return nil, err
 		}

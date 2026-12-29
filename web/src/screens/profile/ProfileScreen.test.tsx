@@ -141,7 +141,8 @@ it('opens How it works with the video from the Profile', async () => {
     'src',
     expect.stringMatching(/^\/how-it-works\.mp4/),
   )
-  expect(screen.getByRole('link', { name: /Profile/ })).toHaveClass('bg-lime')
+  // The Profile tab stays lit.
+  expect(screen.getByTestId('tab-marker')).toHaveStyle({ transform: 'translateX(300%)' })
 })
 
 it('shows my rank and the way to the next one', async () => {

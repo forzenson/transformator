@@ -11,6 +11,7 @@ import { MessageCard } from '../../components/MessageCard'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { withStandard } from '../../lib/categories'
+import { checkingIn } from '../../lib/checkIn'
 import { cn } from '../../lib/cn'
 import { plural } from '../../lib/format'
 import {
@@ -32,11 +33,15 @@ export function GoalsScreen() {
   // Goals are set with the coach, who makes them concrete and scores them.
   const chat = useCreateConversation()
   const navigate = useNavigate()
-  const addGoal = () => chat.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`) })
+  const addGoal = () =>
+    chat.mutate(undefined, { onSuccess: (c) => navigate(`/chat/${c.id}`, { viewTransition: true }) })
   // Filters live in the URL so back/forward and reload keep them.
   const filters = readFilters(params)
   const applied = appliedFilters(filters)
-  const shown = goals.data?.filter((g) => matches(g, filters)) ?? []
+  // Those that wait for an answer come first.
+  const shown = (goals.data?.filter((g) => matches(g, filters)) ?? []).sort(
+    (a, b) => Number(checkingIn(b)) - Number(checkingIn(a)),
+  )
   const apply = (f: GoalFilters) => setParams(writeFilters(f), { replace: true })
   const close = () => setFiltering(false)
 

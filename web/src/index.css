@@ -121,12 +121,18 @@ body {
   }
 }
 
-/* A goal's card grows into its screen; the tab bar stays above. */
+/* A goal's card grows into its screen, and back; the tab bar stays above. */
 ::view-transition-group(*) {
   animation-duration: 220ms;
 }
 ::view-transition-group(tab-bar) {
   z-index: 1;
+}
+
+.swiped::view-transition-group(*),
+.swiped::view-transition-old(*),
+.swiped::view-transition-new(*) {
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

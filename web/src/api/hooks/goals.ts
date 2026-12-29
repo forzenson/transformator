@@ -82,9 +82,10 @@ export function useDeleteGoal(id: string) {
 export function useCompleteGoal(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ text, photo }: { text: string; photo: Blob | null }) => {
+    mutationFn: ({ text, photo, doneOn }: { text: string; photo: Blob | null; doneOn?: string }) => {
       const form = new FormData()
       form.set('text', text)
+      if (doneOn) form.set('done_on', doneOn)
       if (photo) form.set('photo', photo, 'proof.jpg')
       return request<Goal>(`/api/goals/${id}/complete`, { method: 'POST', form })
     },
@@ -134,6 +135,21 @@ export function useAbandonGoal(id: string) {
     mutationFn: () => request<Goal>(`/api/goals/${id}/abandon`, { method: 'POST' }),
     onSuccess: async (g) => {
       // A reload that began before would bring it back as it was.
+      await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
+      qc.setQueryData(keys.goal(id), g)
+      refreshLists(qc)
+    },
+    onError: (e) => reloadIfFinished(qc, id, e),
+  })
+}
+
+/** A new date for a goal past its own, for half the points; also brings back an expired one. */
+export function useExtendGoal(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (target_date: string) =>
+      request<Goal>(`/api/goals/${id}/extend`, { method: 'POST', body: { target_date } }),
+    onSuccess: async (g) => {
       await qc.cancelQueries({ queryKey: keys.goal(id), exact: true })
       qc.setQueryData(keys.goal(id), g)
       refreshLists(qc)

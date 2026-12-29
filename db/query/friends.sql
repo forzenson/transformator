@@ -71,10 +71,10 @@ WHERE g.id = q.goal_id
   AND ((g.owner_id = sqlc.arg(user_id) AND q.user_id = sqlc.arg(person)) OR
        (g.owner_id = sqlc.arg(person) AND q.user_id = sqlc.arg(user_id)));
 
--- The goals in progress the two share, locked, always in the same order.
+-- The goals the two share that are in progress or can come back, locked, always in the same order.
 -- name: LockSharedGoals :many
 SELECT * FROM goals
-WHERE status = 'active'
+WHERE (status = 'active' OR expired_at IS NOT NULL)
   AND ((owner_id = sqlc.arg(user_id) AND partner_id = sqlc.arg(person)::uuid) OR
        (owner_id = sqlc.arg(person)::uuid AND partner_id = sqlc.arg(user_id)))
 ORDER BY id FOR UPDATE;

@@ -36,7 +36,7 @@ type Goal = {
   visibility: Visibility
   id: string; category: string  // '' when none
   title: string; description: string
-  status: 'active' | 'done' | 'abandoned'; target_date: string | null  // one way: active → done or abandoned, then fixed
+  status: 'active' | 'done' | 'abandoned'; target_date: string | null  // one way: active → done or abandoned, then fixed, except an `expired` one
   points: number              // 0–100, set by the assistant; 0 for goals added by hand
   points_each: number         // what each person gets: points, or 1.5 times as many (rounded up) of a shared goal
   bonus: boolean              // points_each is the 1.5 times; false on shared goals done before it, which give half
@@ -46,6 +46,8 @@ type Goal = {
   owner: boolean              // false: someone else made it and the user is its partner
   partner: Person | null      // the other person of a shared goal
   completed_at: string | null // set when the goal is done
+  check_in_until: string | null // past its target date: moves to abandoned then unless answered (null until that date is over everywhere on Earth and the hourly job has run)
+  expired: boolean            // abandoned that way: can still be completed or extended
   from_chat: boolean          // created by the assistant
   steps: string[]             // the goal's steps, in order (the coach's first steps to start with)
   steps_done: boolean[]       // ticked steps, one entry per step
@@ -119,10 +121,11 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/conversations/{id}/messages` | `{content, visibility?}` (of the goals this message creates; else the user's `goal_visibility`) | `{messages: [user, assistant], created_goals: Goal[]}` |
 | GET | `/api/goals?category=` | | `{goals: Goal[]}` newest first; `category` matches ignoring case |
 | POST | `/api/goals` | `{title, description?, target_date?, category?, visibility?}` | `Goal` (201), 0 points |
-| GET | `/api/goals/{id}` | | `Goal`; for a partner whose shared goal became one of their own (`finish-alone`, `abandon`, a block), the old id answers with that goal, under its new `id` |
+| GET | `/api/goals/{id}` | | `Goal`; for a partner whose shared goal became one of their own (`finish-alone`, `abandon`, a block, 14 days without the other's answer), the old id answers with that goal, under its new `id` |
 | PATCH | `/api/goals/{id}` | any of `title, description, target_date, category, steps, steps_done` | `Goal`; `null` clears `target_date` and leaves the other fields as they are; `points` is not editable, and changing `title`, `description` or `target_date` drops them to 0 (steps and ticks keep them); `steps`: at most 10, each trimmed to 1–300 characters (the coach's are fitted to these limits when created), new steps start unticked unless `steps_done` comes along; `steps_done` needs one entry per step (400 with `steps`, 409 `steps_changed` against the stored steps); `base: {steps, steps_done}`, the steps an edit started from, makes it 409 `steps_changed` when they are no longer the stored ones; `tick: {step, text, done}`, sent alone, ticks one step (from 1) that still has this text, else 409 `steps_changed`; a partner may send only steps and ticks (403 `owner_only`); `status` is refused (400); 409 `not_active` for a done or abandoned goal; 409 `already_done` for all but steps and ticks once either person of a shared goal has finished it |
-| POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB) | `Goal` with `proof`; active goals only, else 409 `not_active`; 413 for a larger photo. A shared goal stays active, `me_done`, until the other person finishes it too; 409 `already_done` the second time |
+| POST | `/api/goals/{id}/complete` | multipart form: `text` (1–1000 chars, required), `photo` (optional JPEG/PNG/WebP, ≤ 1 MB), `done_on` (optional `YYYY-MM-DD`, from the day the goal was set to today, the default) | `Goal` with `proof`; active and `expired` goals only, else 409 `not_active`; 413 for a larger photo. A shared goal stays active, `me_done`, until the other person finishes it too; 409 `already_done` the second time. This and `extend` also take the old id of a goal that went on under a new one |
 | PUT | `/api/goals/{id}/visibility` | `{visibility}` | `Goal`; who sees it, at any time; points stay; its owner only (403 `owner_only`) |
+| POST | `/api/goals/{id}/extend` | `{target_date}`: today or later | `Goal`, active again, for half the points (rounded up); only for a goal past its target date, active (409 `not_due` before that) or `expired`; its owner only (403 `owner_only`); 409 `already_done` once either person has finished it, `not_active` for other finished goals |
 | POST | `/api/goals/{id}/abandon` | | `Goal`; active goals only, else 409; no points; its owner only (403 `owner_only`), and it ends for the partner too, unless they have finished it: they get a done goal of their own with its plain points; 409 `already_done` when the owner has finished it |
 | GET | `/api/goals/{id}/proof/photo` | | the photo, `?by=` one of the two people (the owner without it); for the goal's owner and partner, or once done for those who may see it in the Rating; else 404. Cached privately for an hour, so a viewer who already loaded it may still see it that long after the owner goes private |
 | DELETE | `/api/goals/{id}` | | 204; 409 `shared` while it has a partner, unless abandoned |

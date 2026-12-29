@@ -296,7 +296,7 @@ func (s *Server) coachRequest(ctx context.Context, u db.User, ms []db.Message) (
 		req.History = append(req.History, ai.Message{Role: ai.Role(m.Role), Content: m.Content})
 	}
 	for _, g := range open {
-		o := ai.OpenGoal{Title: g.Title, Points: int(g.Points)}
+		o := ai.OpenGoal{Title: g.Title, Points: int(g.Points), Expired: g.Expired}
 		if g.TargetDate != nil {
 			o.TargetDate = g.TargetDate.Format(dateLayout)
 		}

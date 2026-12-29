@@ -71,6 +71,8 @@ type Goal struct {
 	SplitPoints     bool       `json:"split_points"`
 	Parted          bool       `json:"parted"`
 	PartedFrom      *uuid.UUID `json:"parted_from"`
+	CheckInAt       *time.Time `json:"check_in_at"`
+	ExpiredAt       *time.Time `json:"expired_at"`
 }
 
 type GoalMember struct {

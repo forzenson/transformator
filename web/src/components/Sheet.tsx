@@ -1,12 +1,17 @@
 import { X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { lessMotion } from '../lib/motion'
+import { LEAVE, leave } from '../lib/leave'
+import { noteSheet, topSheet } from '../lib/openSheets'
 import { IconButton } from './IconButton'
 
 type Props = {
   open: boolean
   title: string
+  /** What the sheet shows, when that changes while it is open: a new page starts at its top. */
+  page?: string
+  /** Tells this sheet from others in lib/openSheets. */
+  token?: object
   onClose: () => void
   children: ReactNode
 }
@@ -15,30 +20,19 @@ type Props = {
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled, [type=file]), select:not(:disabled), textarea:not(:disabled)'
 
-/**
- * Lets the sheet slide away after React has removed it, however that came
- * about: closed, or gone with the screen part that held it. What slides is the
- * removed node itself, out of reach of taps, focus and screen readers.
- */
+/** Slides the sheet away once it is removed: closed, or gone with the screen part that held it. */
 function SlideAway({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = root.current
     return () => {
       const [backdrop, panel] = (el?.children ?? []) as unknown as HTMLElement[]
-      if (!el || !backdrop || !panel?.animate || lessMotion()) return
-      const scrolled = panel.scrollTop
-      queueMicrotask(() => {
-        if (el.isConnected) return // not removed after all
-        el.inert = true
-        el.ariaHidden = 'true'
-        backdrop.style.animation = panel.style.animation = 'none'
-        document.body.append(el)
-        panel.scrollTop = scrolled
-        const how: KeyframeAnimationOptions = { duration: 180, easing: 'ease-in', fill: 'forwards' }
-        backdrop.animate({ opacity: [1, 0] }, how)
-        const gone = panel.animate({ transform: ['none', 'translateY(100%)'] }, how)
-        gone.onfinish = gone.oncancel = () => el.remove()
+      const scrolled = panel?.scrollTop ?? 0
+      leave(el, () => {
+        backdrop!.style.animation = panel!.style.animation = 'none'
+        panel!.scrollTop = scrolled
+        backdrop!.animate({ opacity: [1, 0] }, LEAVE)
+        return panel!.animate({ transform: ['none', 'translateY(100%)'] }, LEAVE)
       })
     }
   }, [])
@@ -50,18 +44,25 @@ function SlideAway({ children }: { children: ReactNode }) {
 }
 
 /** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
-export function Sheet({ open, title, onClose, children }: Props) {
+export function Sheet({ open, title, page, token, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   // Noted before the content mounts: a field in it may take the focus at once.
   const [was, setWas] = useState<{ open: boolean; opener: Element | null }>({ open: false, opener: null })
   if (was.open !== open) setWas({ open, opener: open ? document.activeElement : null })
 
+  const [own] = useState(() => ({}))
+  const me = token ?? own
   useEffect(() => {
     if (!open) return
-    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
+    return noteSheet(me)
+  }, [open, me])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && topSheet() === me && onClose()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, me, onClose])
 
   // Focus moves in (unless a field took it) and goes back to the opener after.
   useEffect(() => {
@@ -72,6 +73,14 @@ export function Sheet({ open, title, onClose, children }: Props) {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
   }, [open, was])
+
+  // The button that led to the new page is gone, and the focus with it.
+  useEffect(() => {
+    const el = panel.current
+    if (!el) return
+    el.scrollTop = 0
+    if (!el.contains(document.activeElement)) el.focus()
+  }, [page])
 
   function keepFocus(e: KeyboardEvent) {
     if (e.key !== 'Tab') return

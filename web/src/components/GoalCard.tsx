@@ -2,6 +2,7 @@ import { ArrowUpRight, Check, MessageCircle, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Goal } from '../api/types'
+import { checkingIn } from '../lib/checkIn'
 import { cn } from '../lib/cn'
 import { dateParts, statusLabel } from '../lib/format'
 import { categoryTone, tones } from '../lib/tones'
@@ -81,6 +82,11 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
       </TitleLink>
       <With goal={goal} className="mb-3 text-label" />
       <div className="mt-auto flex flex-col gap-3">
+        {checkingIn(goal) ? (
+          <span>
+            <StatusBadge goal={goal} small />
+          </span>
+        ) : null}
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
           {total > 0 ? (
             <span className="font-display text-count" aria-label={`${done} of ${total} steps done`} role="img">
@@ -120,7 +126,7 @@ export function GoalCardExpanded({ goal, to }: Props) {
       >
         <div className="flex items-center gap-1.5">
           <CategoryPill category={goal.category} dark={dark} />
-          <StatusBadge status={goal.status} />
+          <StatusBadge goal={goal} />
           <span className="ml-auto">
             <Arrow />
           </span>

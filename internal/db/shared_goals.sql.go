@@ -13,7 +13,7 @@ import (
 )
 
 const acceptGoalRequest = `-- name: AcceptGoalRequest :one
-UPDATE goals g SET partner_id = q.user_id, updated_at = now()
+UPDATE goals g SET partner_id = q.user_id, check_in_at = NULL, updated_at = now()
 FROM goal_requests q
 WHERE q.id = $1 AND g.id = q.goal_id AND g.status = 'active' AND g.partner_id IS NULL
   AND NOT g.parted AND are_friends(g.owner_id, q.user_id)
@@ -33,6 +33,7 @@ type AcceptGoalRequestRow struct {
 
 // Accepts a request made to the user. No row lock on the request: the goal's
 // row decides between two accepts, and the first then deletes both requests.
+// The wait for an answer past the target date starts anew for two.
 func (q *Queries) AcceptGoalRequest(ctx context.Context, arg AcceptGoalRequestParams) (AcceptGoalRequestRow, error) {
 	row := q.db.QueryRow(ctx, acceptGoalRequest, arg.ID, arg.UserID)
 	var i AcceptGoalRequestRow
@@ -109,7 +110,7 @@ func (q *Queries) DeleteGoalRequests(ctx context.Context, goalID uuid.UUID) erro
 const endPartnership = `-- name: EndPartnership :exec
 UPDATE goals SET partner_id = NULL, partner_done_at = NULL, updated_at = now(), completed_at = owner_done_at,
     parted = parted OR owner_done_at IS NOT NULL OR partner_done_at IS NOT NULL,
-    status = CASE WHEN owner_done_at IS NULL THEN 'active' ELSE 'done' END
+    status = CASE WHEN owner_done_at IS NULL THEN status ELSE 'done' END
 WHERE id = $1
 `
 
@@ -273,7 +274,7 @@ func (q *Queries) ListGoalRequests(ctx context.Context, userID uuid.UUID) ([]Lis
 }
 
 const lockGoal = `-- name: LockGoal :one
-SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from FROM goals
+SELECT id, owner_id, title, description, status, target_date, source_message_id, created_at, updated_at, category, points, completed_at, from_chat, steps, steps_done, partner_id, visibility, owner_done_at, partner_done_at, split_points, parted, parted_from, check_in_at, expired_at FROM goals
 WHERE id = $1 AND status = 'active' AND (owner_id = $2 OR partner_id = $2)
 FOR UPDATE
 `
@@ -310,6 +311,8 @@ func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (Goal, error
 		&i.SplitPoints,
 		&i.Parted,
 		&i.PartedFrom,
+		&i.CheckInAt,
+		&i.ExpiredAt,
 	)
 	return i, err
 }
