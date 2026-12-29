@@ -3,7 +3,6 @@ import { useMe } from '../../api/hooks/auth'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
-import { showToast } from '../../lib/toast'
 import { friendLink, isUsername, usernameIn } from '../../lib/username'
 import { FoundPerson } from './FoundPerson'
 import { PickPerson } from './PickPerson'
@@ -51,6 +50,8 @@ function AddFriend() {
 /** The user's own link, for others to add them. */
 function MyLink() {
   const me = useMe()
+  // Not a toast: it would be behind the sheet.
+  const [said, setSaid] = useState('')
   if (!me.data) return null
   const url = friendLink(me.data.username)
   async function share() {
@@ -58,12 +59,11 @@ function MyLink() {
       if (navigator.share) await navigator.share({ url })
       else {
         await navigator.clipboard.writeText(url)
-        showToast({ text: 'Link copied' })
+        setSaid('Link copied')
       }
     } catch (e) {
       // Closing the share menu is not a failure.
-      if (!(e instanceof DOMException && e.name === 'AbortError'))
-        showToast({ text: 'Could not copy. Select the link.' })
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setSaid('Could not copy. Select the link.')
     }
   }
   return (
@@ -73,6 +73,9 @@ function MyLink() {
       <Button variant="secondary" onClick={share}>
         Share link
       </Button>
+      <p role="status" className="text-body font-semibold empty:hidden">
+        {said}
+      </p>
     </section>
   )
 }

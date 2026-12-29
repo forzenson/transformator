@@ -137,8 +137,8 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; propos
 | POST | `/api/goal-requests/{id}/accept` | | `Goal`, now shared; only the side it was made to; the goal's other requests are dropped; 404 when it is no longer open |
 | DELETE | `/api/goal-requests/{id}` | | 204; declines a request, or takes back one's own |
 | GET | `/api/friends` | | `{friends, incoming, outgoing, blocked}`, each `Friend[]`, A–Z: friends, requests to and from the user, people the user blocked (`username` '' and 0 points for one who blocked the user too) |
-| GET | `/api/users/{username}` | | `{person: Person, username, relation}`; exact match, any case, `@` allowed; 404 also when they blocked the user or cannot sign in |
 | GET | `/api/people` | | `{people: {person: Person, relation}[]}`, A–Z: every participant the user may still add, `relation` `none`, `incoming` or `outgoing`; without friends, blocks either way and, unless there is an open request, accounts nobody can sign in to. No usernames |
+| GET | `/api/users/{username}` | | `{person: Person, username, relation}`; exact match, any case, `@` allowed; 404 also when they blocked the user or cannot sign in |
 | POST | `/api/friends` | `{user_id}` | 204; asks someone to be friends, or accepts when they have asked already; 404 as above, 409 `already_requested` or `blocked` (by the user) |
 | POST | `/api/friends/{id}/accept` | | 204; accepts the request from that person; 404 when there is none |
 | DELETE | `/api/friends/{id}` | | 204; ends a friendship, declines a request or takes back one's own; open goal requests between the two go too, goals they do together go on |
