@@ -173,6 +173,22 @@ it('adds a friend picked from the participants', async () => {
   expect(sheet).toContainElement(document.activeElement as HTMLElement)
 })
 
+it('says why a person who can no longer be added left the list', async () => {
+  let people: ListedPerson[] = [{ person: { id: 'u4', display_name: 'Dan', avatar_url: '' }, relation: 'incoming' }]
+  open('/friends?add', friendLists(), {
+    'GET /api/people': () => ({ body: { people } }),
+    'POST /api/friends/u4/accept': () => {
+      people = []
+      return { status: 404, body: { error: { code: 'not_found', message: 'this request is no longer open' } } }
+    },
+  })
+  const sheet = await screen.findByRole('dialog', { name: 'Add friend' })
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a participant' }))
+  await userEvent.click(await within(sheet).findByRole('button', { name: 'Accept Dan' }))
+  expect(await within(sheet).findByRole('alert')).toBeInTheDocument()
+  expect(within(sheet).queryByRole('list')).not.toBeInTheDocument()
+})
+
 it('opens a friend link after signing in', async () => {
   mockFetch({ 'GET /api/config': { body: { google_client_id: '', dev_login_enabled: false } } })
   const { router } = renderApp('/add/cat_77')

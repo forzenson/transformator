@@ -55,6 +55,7 @@ function MyLink() {
   if (!me.data) return null
   const url = friendLink(me.data.username)
   async function share() {
+    setSaid('')
     try {
       if (navigator.share) await navigator.share({ url })
       else {
@@ -73,7 +74,7 @@ function MyLink() {
       <Button variant="secondary" onClick={share}>
         Share link
       </Button>
-      <p role="status" className="text-body font-semibold empty:hidden">
+      <p role="status" className="text-body font-semibold empty:sr-only">
         {said}
       </p>
     </section>

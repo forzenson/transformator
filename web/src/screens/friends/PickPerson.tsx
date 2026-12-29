@@ -38,6 +38,8 @@ function People() {
   const people = usePeople()
   const [find, setFind] = useState('')
   const [said, setSaid] = useState('')
+  // Kept here: a person who can no longer be added leaves the list with their row.
+  const [failed, setFailed] = useState<unknown>(null)
   const box = useRef<HTMLDivElement>(null)
   if (people.isPending) return <Loading />
   if (!people.data) return <ErrorState error={people.error} onRetry={() => people.refetch()} />
@@ -49,9 +51,10 @@ function People() {
         <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
       ) : null}
       {/* Here and not in a toast, which would be behind the sheet. */}
-      <p role="status" className="text-body font-semibold empty:hidden">
+      <p role="status" className="text-body font-semibold empty:sr-only">
         {said}
       </p>
+      <ErrorText error={failed} />
       {people.data.length === 0 ? (
         <p className="text-body font-medium">There is nobody to add right now. Send your link to someone.</p>
       ) : shown.length === 0 ? (
@@ -64,10 +67,12 @@ function People() {
               {...p}
               onStart={() => {
                 setSaid('')
+                setFailed(null)
                 // The button is about to go, maybe with its row: keep the focus inside the sheet.
                 box.current?.focus({ preventScroll: true })
               }}
               onDone={setSaid}
+              onFail={setFailed}
             />
           ))}
         </ul>
@@ -76,9 +81,9 @@ function People() {
   )
 }
 
-type RowProps = ListedPerson & { onStart: () => void; onDone: (said: string) => void }
+type RowProps = ListedPerson & { onStart: () => void; onDone: (said: string) => void; onFail: (error: unknown) => void }
 
-function Row({ person, relation, onStart, onDone }: RowProps) {
+function Row({ person, relation, onStart, onDone, onFail }: RowProps) {
   const ask = useAskFriend()
   const accept = useAcceptFriend()
   const incoming = relation === 'incoming'
@@ -88,8 +93,9 @@ function Row({ person, relation, onStart, onDone }: RowProps) {
     try {
       // Not a mutate callback: accepting takes this row away before it would run.
       await (incoming ? accept : ask).mutateAsync(person.id)
-    } catch {
-      return // shown below
+    } catch (e) {
+      onFail(e)
+      return
     }
     onDone(incoming ? `You and ${person.display_name} are friends.` : `Request sent to ${person.display_name}.`)
   }
@@ -111,7 +117,6 @@ function Row({ person, relation, onStart, onDone }: RowProps) {
           </Button>
         )}
       </div>
-      <ErrorText error={ask.error ?? accept.error} />
     </li>
   )
 }
