@@ -15,7 +15,7 @@ export function FoundPerson({ username }: { username: string }) {
   if (isApiError(found.error, 404))
     return (
       <EmptyState title="Nobody found">
-        Nobody has the username @{username}. The link may be out of date: pick them under Friends, Add friend.
+        Nobody has the username @{username}. The link may be out of date: look for them under Friends, Add friend.
       </EmptyState>
     )
   if (!found.data) return <ErrorState error={found.error} onRetry={() => found.refetch()} />

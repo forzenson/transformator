@@ -68,13 +68,18 @@ function People() {
               key={p.person.id}
               {...p}
               onStart={() => {
-                setSaid('')
-                setFailed(null)
                 // The button is about to go, maybe with its row: keep the focus inside the sheet.
                 box.current?.focus({ preventScroll: true })
               }}
-              onDone={setSaid}
-              onFail={setFailed}
+              // The line changes only with the result: clearing it first would move the rows under the finger.
+              onDone={(text) => {
+                setSaid(text)
+                setFailed(null)
+              }}
+              onFail={(error) => {
+                setSaid('')
+                setFailed(error)
+              }}
             />
           ))}
         </ul>
