@@ -22,13 +22,13 @@ const tabs: Tab[] = [
   { to: '/profile', label: 'Profile', icon: User, also: ['/how-it-works', '/friends', '/add/'] },
 ]
 
+const lights = (t: Tab, pathname: string) =>
+  (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || !!t.also?.some((p) => pathname.startsWith(p))
+
 /**
  * The signed-in layout: the screen fills the window and scrolls inside <main>,
  * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
-const lights = (t: Tab, pathname: string) =>
-  (t.to === '/' ? pathname === '/' : pathname.startsWith(t.to)) || !!t.also?.some((p) => pathname.startsWith(p))
-
 export function AppShell() {
   const { pathname, key } = useLocation()
   const back = useNavigationType() === 'POP'

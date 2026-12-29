@@ -80,7 +80,8 @@ type Goal struct {
 	Parted      bool       `json:"parted"`
 	CompletedAt *time.Time `json:"completed_at"`
 	// CheckInUntil: past its target date, the goal waits for an answer until
-	// then and moves to abandoned without one. Null for the first hour or so.
+	// then and moves to abandoned without one. Null until that date is
+	// over everywhere on Earth and the hourly job has run.
 	CheckInUntil *time.Time `json:"check_in_until"`
 	// Expired: it moved to abandoned that way, and can still be done or extended.
 	Expired   bool      `json:"expired"`

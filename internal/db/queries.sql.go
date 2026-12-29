@@ -1055,7 +1055,7 @@ func (q *Queries) ListMessages(ctx context.Context, conversationID uuid.UUID) ([
 
 const listOpenGoals = `-- name: ListOpenGoals :many
 SELECT g.title, m.points, g.target_date, (g.expired_at IS NOT NULL)::bool AS expired FROM goal_members m JOIN goals g ON g.id = m.goal_id
-WHERE m.user_id = $1 AND (m.status = 'active' OR g.expired_at IS NOT NULL) AND m.done_at IS NULL AND m.points > 0
+WHERE m.user_id = $1 AND (m.status = 'active' OR (g.expired_at IS NOT NULL AND g.owner_id = m.user_id)) AND m.done_at IS NULL AND m.points > 0
 ORDER BY g.created_at DESC, g.id
 LIMIT 50
 `
@@ -1068,7 +1068,8 @@ type ListOpenGoalsRow struct {
 }
 
 // The participant's scored goals in progress, for the coach, with the points
-// they would get, and those that expired unanswered: they can still be done. A goal added or retitled by hand has 0 points and is left
+// they would get, and their own that expired unanswered: they can still be done or
+// get a new date. A goal added or retitled by hand has 0 points and is left
 // out, so the coach may still create a scored version of it.
 func (q *Queries) ListOpenGoals(ctx context.Context, userID uuid.UUID) ([]ListOpenGoalsRow, error) {
 	rows, err := q.db.Query(ctx, listOpenGoals, userID)

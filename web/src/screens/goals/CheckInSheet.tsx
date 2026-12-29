@@ -17,6 +17,8 @@ type Props = {
   step: CheckInStep
   /** Lets the user move between the question and its forms; without it only the form opened is there. */
   onStep?: (step: CheckInStep) => void
+  /** See Sheet. */
+  token?: object
   onClose: () => void
   onAnswered: () => void
 }
@@ -28,9 +30,9 @@ const titles: Record<CheckInStep, string> = {
 }
 
 /** Asks about a goal past its target date, and takes the answer. */
-export function CheckInSheet({ goal, step, onStep, onClose, onAnswered }: Props) {
+export function CheckInSheet({ goal, step, onStep, token, onClose, onAnswered }: Props) {
   return (
-    <Sheet open={!!goal} title={titles[step]} page={`${goal?.id} ${step}`} onClose={onClose}>
+    <Sheet open={!!goal} title={titles[step]} page={`${goal?.id} ${step}`} token={token} onClose={onClose}>
       {!goal ? null : step === 'ask' ? (
         <div key={goal.id} className="flex flex-col gap-4">
           <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>

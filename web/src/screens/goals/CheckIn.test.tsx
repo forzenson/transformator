@@ -146,6 +146,8 @@ it('keeps a half-typed answer when the goal leaves the list, and asks about the 
   await userEvent.type(screen.getByLabelText('How did you do it?'), 'Ran it')
   act(() => void queryClient.setQueryData(keys.goals, [late({ id: 'g2', title: 'Swim' })]))
   expect(screen.getByLabelText('How did you do it?')).toHaveValue('Ran it')
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await waitFor(async () => expect(await question()).toHaveTextContent('Swim'))
 })
 
 it('moves on from a goal answered elsewhere, and still asks on later visits', async () => {
@@ -185,4 +187,40 @@ it('says what each of two keeps after a new date', async () => {
   renderApp('/goals', { token: 't' })
   await userEvent.click(within(await question()).getByRole('button', { name: 'Need more time' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('38 becomes 20 for each of you')
+})
+
+it('does not open the next question over a sheet opened while the list was loading', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  let goals = [late(), late({ id: 'g2', title: 'Swim' })]
+  let arrive = () => {}
+  let wait: Promise<void> | undefined
+  mockFetch({
+    'GET /api/goals': async () => {
+      await wait
+      return { body: { goals } }
+    },
+    'GET /api/categories': { body: { categories: [] } },
+    'POST /api/goals/g1/abandon': () => {
+      goals = [{ ...goals[0]!, status: 'abandoned' }, goals[1]!]
+      wait = new Promise((r) => (arrive = r))
+      return { body: goals[0] }
+    },
+  })
+  renderApp('/goals', { token: 't' })
+  await userEvent.click(within(await question()).getByRole('button', { name: 'Let it go' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await userEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+  await act(async () => arrive())
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Run a 10k' })).not.toBeInTheDocument())
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+})
+
+it('keeps a half-typed proof on the goal screen when the date moves meanwhile', async () => {
+  serve([late()])
+  const { queryClient } = renderApp('/goals/g1', { token: 't' })
+  await userEvent.click(within(await question()).getByRole('button', { name: 'Close' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'I did it' }))
+  await userEvent.type(screen.getByLabelText('How did you do it?'), 'Ran it')
+  act(() => void queryClient.setQueryData(keys.goal('g1'), late({ target_date: localDay(9) })))
+  expect(screen.getByLabelText('How did you do it?')).toHaveValue('Ran it')
 })

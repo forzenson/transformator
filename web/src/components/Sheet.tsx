@@ -10,6 +10,8 @@ type Props = {
   title: string
   /** What the sheet shows, when that changes while it is open: a new page starts at its top. */
   page?: string
+  /** Tells this sheet from others in lib/openSheets. */
+  token?: object
   onClose: () => void
   children: ReactNode
 }
@@ -42,13 +44,14 @@ function SlideAway({ children }: { children: ReactNode }) {
 }
 
 /** An aqua bottom sheet over the dimmed screen. Escape, the backdrop or the cross closes it. */
-export function Sheet({ open, title, page, onClose, children }: Props) {
+export function Sheet({ open, title, page, token, onClose, children }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   // Noted before the content mounts: a field in it may take the focus at once.
   const [was, setWas] = useState<{ open: boolean; opener: Element | null }>({ open: false, opener: null })
   if (was.open !== open) setWas({ open, opener: open ? document.activeElement : null })
 
-  const [me] = useState(() => ({}))
+  const [own] = useState(() => ({}))
+  const me = token ?? own
   useEffect(() => {
     if (!open) return
     return noteSheet(me)

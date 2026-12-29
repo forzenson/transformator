@@ -72,7 +72,7 @@ export type Goal = {
   /** The other person of a shared goal. */
   partner: Person | null
   completed_at: string | null
-  /** Past its target date: without an answer it moves to abandoned then; null in the first hour or so. */
+  /** Past its target date: without an answer it moves to abandoned then; null until that date is over everywhere and the hourly job has run. */
   check_in_until: string | null
   /** Abandoned that way: it can still be done, or get a new date. */
   expired: boolean

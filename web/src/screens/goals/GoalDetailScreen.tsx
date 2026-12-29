@@ -141,7 +141,7 @@ function GoalEditor({ goal }: { goal: Goal }) {
           </p>
         </Card>
       </div>
-      {checkingIn(goal) || goal.expired ? <CheckInCard goal={goal} /> : null}
+      <CheckInCard goal={goal} />
       <TogetherCard goal={goal} tone={blockTone(goal)} />
       {/* Finished by the user, a shared goal is theirs to change no more. */}
       {goal.status === 'active' && !goal.me_done ? <ActiveGoal goal={goal} /> : <FinishedGoal goal={goal} />}
@@ -166,12 +166,17 @@ function CheckInCard({ goal }: { goal: Goal }) {
   const [step, setStep] = useState<CheckInStep | null>(null)
   const close = () => setStep(null)
   return (
-    <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-      <h2 className="font-display text-section">{goal.expired ? 'Not over yet?' : 'How did it go?'}</h2>
-      <CheckInNote goal={goal} />
-      <CheckInAnswers goal={goal} onPick={setStep} />
+    <>
+      {checkingIn(goal) || goal.expired ? (
+        <Card tone={blockTone(goal)} className="flex flex-col gap-4">
+          <h2 className="font-display text-section">{goal.expired ? 'Not over yet?' : 'How did it go?'}</h2>
+          <CheckInNote goal={goal} />
+          <CheckInAnswers goal={goal} onPick={setStep} />
+        </Card>
+      ) : null}
+      {/* Stays when the other person moves the date meanwhile: something may be half typed. */}
       <CheckInSheet goal={step ? goal : null} step={step ?? 'ask'} onClose={close} onAnswered={close} />
-    </Card>
+    </>
   )
 }
 
