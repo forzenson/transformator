@@ -2,6 +2,21 @@ import type { ru, ruPlurals, ruServer } from './ru'
 
 /** Ukrainian. The keys are those of ru.ts. */
 export const uk: Record<keyof typeof ru, string> = {
+  // Garmin activity types.
+  running: 'біг',
+  'trail running': 'трейлранінг',
+  'treadmill running': 'біг на доріжці',
+  walking: 'ходьба',
+  hiking: 'похід',
+  cycling: 'велосипед',
+  'indoor cycling': 'велотренажер',
+  'lap swimming': 'плавання в басейні',
+  'open water swimming': 'плавання на відкритій воді',
+  'strength training': 'силова',
+  'indoor cardio': 'кардіо',
+  elliptical: 'еліптичний тренажер',
+  yoga: 'йога',
+  other: 'інше',
   ', saved {n}': ', збережено {n}',
   ', {n} to answer': ', чекають відповіді: {n}',
   '1.5 times the points for doing it together': 'У 1,5 раза більше очок за спільну ціль',
@@ -43,7 +58,7 @@ export const uk: Record<keyof typeof ru, string> = {
   Block: 'Заблокувати',
   'Block {name}': 'Заблокувати: {name}',
   'Block {name}? You no longer see each other, and they cannot send you requests or invitations. Goals you are doing together end up with whoever made them; if one of you has finished, each keeps their own.':
-    'Заблокувати {name}? Ви перестанете бачити одне одного, запити й запрошення не надходитимуть. Спільні цілі залишаться в того, хто їх створив; якщо хтось із вас уже закінчив, у кожного залишиться своя.',
+    'Заблокувати цю людину ({name})? Ви перестанете бачити одне одного, запити й запрошення не надходитимуть. Спільні цілі залишаться в того, хто їх створив; якщо хтось із вас уже закінчив, у кожного залишиться своя.',
   Blocked: 'Блок',
   Career: 'Кар’єра',
   Category: 'Категорія',
@@ -96,18 +111,18 @@ export const uk: Record<keyof typeof ru, string> = {
     'Роби з другом: кроки спільні, а коли закінчите обоє, кожен отримає {each|очко|очки|очок} замість {points}.',
   'Do it with a friend: you share the steps.': 'Роби з другом: кроки спільні.',
   'Do “{title}” together': 'Робити разом: «{title}»',
-  Done: 'Готово',
+  Done: 'Виконано',
   'Done {date}': 'Виконано {date}',
   'Done. Added by hand, so it earns no points.': 'Виконана. Додана вручну, тому очок не дає.',
   'Done: ': 'Готово: ',
   'Done: {points} points earned. It counts in the Rating.':
-    'Готово: {points|очко|очки|очок} твої. Їх враховано в рейтингу.',
+    'Готово: тобі нараховано {points|очко|очки|очок}. Це враховано в рейтингу.',
   Edit: 'Змінити',
   Email: 'Email',
   'Every category': 'Усі категорії',
   Everyone: 'Усі',
   'Everyone here can see your name and picture, your username shows to friends and whoever has a link with it. The rest is optional and private: it helps the coach set goals that fit you.':
-    'Ім’я та фото бачать усі учасники, а ім’я користувача — друзі й ті, хто має посилання з ним. Решта необов’язкова й видна лише тобі: так коуч ставить відповідні цілі.',
+    'Ім’я та фото бачать усі учасники, а ім’я користувача — друзі й ті, хто має посилання з ним. Решта необов’язкова й видна лише тобі та коучу: так він ставить цілі, які тобі підходять.',
   'Everyone sees the proof in the Rating.': 'Доказ побачать усі в рейтингу.',
   Expert: 'Експерт',
   Female: 'Жіноча',
@@ -119,7 +134,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'Find a friend': 'Знайти друга',
   'Find by name': 'Знайти за ім’ям',
   'Finish without {name}': 'Закінчити без напарника ({name})',
-  'Finished and abandoned ones are under Filters.': 'Готові та покинуті цілі — у фільтрах.',
+  'Finished and abandoned ones are under Filters.': 'Виконані та покинуті цілі — у фільтрах.',
   Friends: 'Друзі',
   'Friends find you by it. 3–20 letters a–z, digits or _.':
     'За ним тебе знаходять друзі. 3–20 символів: латиниця a–z, цифри або _.',
@@ -154,7 +169,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'I did it': 'Вийшло',
   'I have an account: sign in': 'У мене є акаунт: увійти',
   'If its date passes first, the app asks how it went: you did it, need more time (a new date, half the points) or let it go. With no answer for 14 days it moves to Abandoned, where you can still bring it back.':
-    'Якщо термін минув раніше, застосунок спитає, як справи: вийшло, потрібно ще час (нова дата, половина очок) чи відпускаєш ціль. Без відповіді через 14 днів вона перейде в «Покинуто», але повернути її можна й звідти.',
+    'Якщо термін минув раніше, застосунок спитає, як усе пройшло: вийшло, потрібен ще час (нова дата, половина очок) чи відпускаєш ціль. Без відповіді через 14 днів вона перейде в «Покинуто», але повернути її можна й звідти.',
   'If you like, add the same action for **Walking + Running Distance**, **Exercise Minutes** and **Active Energy**.':
     'Якщо хочеш, додай таку саму дію для **Дистанція ходьби й бігу** (Walking + Running Distance), **Хвилини вправ** (Exercise Minutes) та **Активна енергія** (Active Energy).',
   'In **Automation** add **Time of Day**, every day in the evening, running this Shortcut without asking. The iPhone gives Health data only while it is unlocked, so pick a time when you use it.':
@@ -172,7 +187,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'Its date was {date}. Without an answer it moves to Abandoned after 14 days; you can bring it back from there.':
     'Термін був {date}. Без відповіді через 14 днів ціль перейде в «Покинуто»; звідти її можна повернути.',
   'Its date was {date}. Without an answer it moves to Abandoned on {until}; you can bring it back from there.':
-    'Термін був {date}. Без відповіді {until} ціль перейде в «Покинуто»; звідти її можна повернути.',
+    'Термін був {date}. Якщо не відповісти, {until} ціль перейде в «Покинуто»; звідти її можна повернути.',
   'Key ending in': 'Ключ, останні символи:',
   Language: 'Мова',
   Learning: 'Навчання',
@@ -201,7 +216,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'My Goals': 'Мої цілі',
   'My rank': 'Мій ранг',
   Name: 'Ім’я',
-  'Need more time': 'Потрібно ще час',
+  'Need more time': 'Потрібен ще час',
   'New chat': 'Новий чат',
   'New here? Create an account': 'Уперше тут? Створи акаунт',
   'New key': 'Новий ключ',
@@ -223,7 +238,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'No, I want to change something': 'Ні, хочу дещо змінити',
   'Nobody found': 'Нікого не знайшлося',
   'Nobody has the username @{name}. The link may be out of date: look for them under Friends, Add friend.':
-    'Імені користувача @{name} ні в кого немає. Посилання могло застаріти: пошукай людину в «Друзі» → «Додати друга».',
+    'Імені користувача @{name} ні в кого немає. Посилання могло застаріти: пошукай людину в розділі «Друзі» → «Додати друга».',
   'Nobody is blocked': 'Нікого не заблоковано',
   'None of your friends has this name or username.': 'Серед друзів немає нікого з таким ім’ям.',
   'None of your friends has this name.': 'Серед друзів немає нікого з таким ім’ям.',
@@ -265,7 +280,7 @@ export const uk: Record<keyof typeof ru, string> = {
   Profile: 'Профіль',
   'Progress to {name}': 'До рангу «{name}»',
   Proof: 'Доказ',
-  'Proof photo': 'Фото-доказ',
+  'Proof photo': 'Фотодоказ',
   'Quick answers': 'Швидкі відповіді',
   Rank: 'Ранг',
   Rating: 'Рейтинг',
@@ -279,11 +294,11 @@ export const uk: Record<keyof typeof ru, string> = {
   'Remove the saved Garmin key? You will need to paste it again.':
     'Видалити збережений ключ Garmin? Його доведеться вставити знову.',
   'Remove {name} from friends? They no longer see what you show only to friends. Goals you are doing together go on.':
-    'Видалити {name} з друзів? Те, що видно лише друзям, буде приховано. Спільні цілі триватимуть.',
+    'Видалити цю людину ({name}) з друзів? Те, що видно лише друзям, буде приховано. Спільні цілі триватимуть.',
   'Replace the key': 'Замінити ключ',
   'Request Body **JSON**: add a Text field **steps** and choose the Health Samples from the first action as its value. For the others the fields are **distance**, **exercise** and **energy**.':
     'Тіло запиту (Request Body) — **JSON**: додай текстове поле **steps** і обери значенням зразки здоров’я (Health Samples) з першої дії. Для решти поля називаються **distance**, **exercise** та **energy**.',
-  'Request sent': 'Запит надіслано',
+  'Request sent': 'Надіслано',
   'Request sent to {name}.': 'Запит надіслано: {name}.',
   'Request sent, no answer yet.': 'Запит надіслано, відповіді поки немає.',
   Requests: 'Запити',
@@ -357,8 +372,8 @@ export const uk: Record<keyof typeof ru, string> = {
   'Top rank': 'Найвищий ранг',
   'Top rank reached': 'Найвищого рангу досягнуто',
   'Try again': 'Спробувати знову',
-  Unblock: 'Розблокувати',
-  'Unblock {name}': 'Розблокувати: {name}',
+  Unblock: 'Зняти блок',
+  'Unblock {name}': 'Зняти блок: {name}',
   Undo: 'Повернути',
   'Upload photo': 'Завантажити фото',
   Username: 'Ім’я користувача',
@@ -392,7 +407,7 @@ export const uk: Record<keyof typeof ru, string> = {
   'You asked {name} to do this goal together': 'Запит надіслано: ти просиш робити цю ціль разом. Автор: {name}',
   'You asked, no answer yet': 'Запит надіслано, відповіді поки немає',
   'You blocked this person. Unblock them under Friends, Blocked.':
-    'Ця людина в тебе в блоці. Розблокувати можна в «Друзі» → «Блок».',
+    'Ця людина в тебе в блоці. Зняти блок можна в розділі «Друзі» → «Блок».',
   'You can choose for each goal, also later.': 'Можна обрати для кожної цілі, зокрема й потім.',
   'You have done it. Waiting for {name} to finish.': 'Твоя частина готова. Чекаємо, коли закінчить {name}.',
   'You have done it. Waiting for {name} to finish: then you both get the points.':
@@ -420,13 +435,13 @@ export const uk: Record<keyof typeof ru, string> = {
   '{done} of {step} done': 'Готово {done} з {step}',
   '{done} of {total} steps done': 'Кроків виконано: {done} з {total}',
   '{each} pts each, not {points}': 'кожному {each|очко|очки|очок} замість {points}',
-  '{goals} you cannot see. The points count them too.': 'Приховано від тебе: {goals}. В очках їх враховано.',
+  '{goals} you cannot see. The points count them too.': 'Приховано від тебе: {goals}. В очках це враховано.',
   '{name} has done it. Your turn: mark it as done with your own proof, and you both get the points.':
-    '{name}: своя частина готова. Твоя черга: познач ціль виконаною зі своїм доказом, і очки отримаєте обоє.',
+    'Напарник ({name}) уже закінчив свою частину. Твоя черга: познач ціль виконаною зі своїм доказом, і очки отримаєте обоє.',
   '{name} has done it. Your turn: mark it as done with your own proof.':
-    '{name}: своя частина готова. Твоя черга: познач ціль виконаною зі своїм доказом.',
+    'Напарник ({name}) уже закінчив свою частину. Твоя черга: познач ціль виконаною зі своїм доказом.',
   '{name} has finished it, so its date can no longer move.':
-    '{name}: своя частина вже готова, тому термін більше не перенести.',
+    'Напарник ({name}) уже закінчив свою частину, тому термін більше не перенести.',
   '{name} invites you to do this goal together': '{name} запрошує тебе робити цю ціль разом',
   '{name} wants to be friends.': '{name} хоче дружити.',
   '{name} wants to do your goal together': '{name} хоче робити твою ціль разом',

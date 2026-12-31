@@ -111,7 +111,7 @@ export function Sheet({ open, title, page, token, onClose, children }: Props) {
         className="relative max-h-[92dvh] w-full max-w-md animate-sheet-up overflow-y-auto rounded-t-sheet bg-aqua px-5 pt-5 pb-[calc(28px+env(safe-area-inset-bottom))] text-onyx focus:outline-none"
       >
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="font-display text-sheet">{title}</h2>
+          <h2 className="font-display text-sheet max-[359px]:text-[36px]">{title}</h2>
           <IconButton label={t('Close')} onClick={onClose}>
             <X aria-hidden="true" size={20} />
           </IconButton>

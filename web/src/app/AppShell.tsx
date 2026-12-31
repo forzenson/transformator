@@ -7,7 +7,7 @@ import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
 import { CheckIns } from './CheckIns'
 import { useToast } from '../lib/toast'
-import { t, type Key } from '../lib/i18n'
+import { t, useLang, type Key } from '../lib/i18n'
 
 type Tab = {
   to: string
@@ -31,6 +31,7 @@ const lights = (t: Tab, pathname: string) =>
  * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
 export function AppShell() {
+  useLang()
   const { pathname, key } = useLocation()
   const back = useNavigationType() === 'POP'
   const toast = useToast()

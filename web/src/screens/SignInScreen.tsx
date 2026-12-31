@@ -10,7 +10,7 @@ import { Card } from '../components/Card'
 import { Input } from '../components/Input'
 import { ErrorState, ErrorText, Loading } from '../components/States'
 import { LanguageSwitch } from '../components/LanguageSwitch'
-import { t } from '../lib/i18n'
+import { t, useLang } from '../lib/i18n'
 
 /** Only same-app paths, so ?from= cannot send the user to another site. */
 function safeFrom(from: string | null) {
@@ -18,6 +18,7 @@ function safeFrom(from: string | null) {
 }
 
 export function SignInScreen() {
+  useLang()
   const { token, signIn } = useAuth()
   const [params] = useSearchParams()
   const config = usePublicConfig()

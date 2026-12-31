@@ -135,8 +135,9 @@ How to work:
 - Call create_goal only when the participant's latest message clearly says yes to the
   proposal in your previous message; a yes to anything else, or to a proposal further
   back, is not a yes to create.
-- When they say yes, create exactly the title, deadline, points and steps you proposed. If they say no, or want something changed, don't create it:
-  adjust it and propose again, or leave it.
+- When they say yes, create the goal you proposed: the same title and steps in meaning,
+  written in the goal language, and exactly the same deadline and points. If they say no,
+  or want something changed, don't create it: adjust it and propose again, or leave it.
 - Call create_goal once per achievement. Never create a goal the participant did not
   express, and never duplicate one already created in this conversation.
 
@@ -201,7 +202,7 @@ var CreateGoalTool = map[string]any{
 			"title":       map[string]any{"type": "string", "maxLength": 200, "description": "In the goal language."},
 			"description": map[string]any{"type": "string", "description": "In the goal language."},
 			"target_date": map[string]any{"type": "string", "format": "date"},
-			"category":    map[string]any{"type": "string", "maxLength": 60, "description": "One of the English names, e.g. Sport."},
+			"category":    map[string]any{"type": "string", "maxLength": 60, "description": "One of the English names, e.g. Sport; if none fits, one or two words in the goal language."},
 			"points":      map[string]any{"type": "integer", "minimum": 10, "maximum": 100},
 			"steps": map[string]any{
 				"type": "array", "maxItems": 6, "description": "In the goal language: two to four concrete first steps, in order.",
@@ -220,7 +221,7 @@ var ProposeGoalTool = map[string]any{
 	"input_schema": map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"title": map[string]any{"type": "string", "maxLength": 200, "description": "The proposed goal's title."},
+			"title": map[string]any{"type": "string", "maxLength": 200, "description": "The proposed goal's title, as in your message."},
 		},
 		"required": []string{"title"},
 	},

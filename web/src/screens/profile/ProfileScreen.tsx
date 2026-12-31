@@ -28,7 +28,7 @@ import { squareJpeg } from '../../lib/avatar'
 import { VisibilityPicker } from '../../components/VisibilityPicker'
 import { formatDate } from '../../lib/format'
 import { cleanUsername, isUsername } from '../../lib/username'
-import { locale, plural, t } from '../../lib/i18n'
+import { isKey, locale, plural, t, useLang } from '../../lib/i18n'
 
 /** My rank from my points in the Rating (none there yet: 0 points). */
 function MyRank({ id }: { id: string }) {
@@ -48,6 +48,7 @@ function MyRank({ id }: { id: string }) {
 }
 
 export function ProfileScreen() {
+  useLang()
   const me = useMe()
   const { signOut } = useAuth()
 
@@ -362,7 +363,9 @@ function GarminActivity() {
   const { activities, daily_steps: steps = [] } = act.data
   const byType = new Map<string, number>()
   for (const a of activities) {
-    const type = String(a.activityType ?? 'activity')
+    const type = String(a.activityType ?? 'other')
+      .replace(/_/g, ' ')
+      .toLowerCase()
     byType.set(type, (byType.get(type) ?? 0) + 1)
   }
   const stepCounts = steps.map((d) => Number(d.totalSteps)).filter((n) => Number.isFinite(n))
@@ -375,7 +378,9 @@ function GarminActivity() {
           activities: plural(activities.length, 'activity', 'activities'),
           from: formatDate(act.data.from),
           join:
-            byType.size > 0 ? ': ' + [...byType].map(([type, n]) => `${type.replace(/_/g, ' ')} ×${n}`).join(', ') : '',
+            byType.size > 0
+              ? ': ' + [...byType].map(([type, n]) => `${isKey(type) ? t(type) : type} ×${n}`).join(', ')
+              : '',
         })}
       </p>
       {avgSteps !== null ? (

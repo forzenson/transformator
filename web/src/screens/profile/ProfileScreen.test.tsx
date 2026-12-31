@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { setLang } from '../../lib/i18n'
 import { mockFetch } from '../../test/fetch'
 import { userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
@@ -8,6 +9,8 @@ import { renderApp } from '../../test/renderApp'
 // jsdom cannot draw pictures; the resize itself is plain canvas code.
 const resized = new Blob(['jpeg'], { type: 'image/jpeg' })
 vi.mock('../../lib/avatar', () => ({ squareJpeg: async () => resized }))
+
+afterEach(() => setLang('en'))
 
 it('edits the profile and saves a Garmin key it never shows again', async () => {
   let user = userFixture()
@@ -189,4 +192,19 @@ it('starts as a Newbie with no points in the Rating', async () => {
   const rank = await screen.findByRole('region', { name: 'My rank' })
   expect(within(rank).getByText('Newbie')).toHaveTextContent('Rank Newbie')
   expect(rank).toHaveTextContent('100 pts to Cool Guy')
+})
+
+it('changes the language of the whole screen and keeps what is typed', async () => {
+  mockFetch({ 'GET /api/me': { body: userFixture() } })
+  renderApp('/profile', { token: 't' })
+  await userEvent.type(await screen.findByLabelText('City'), 'Kyiv')
+  await userEvent.type(screen.getByLabelText('Personal API key'), 'half a key')
+  await userEvent.click(screen.getByRole('button', { name: 'Русский' }))
+
+  expect(screen.getByLabelText('Город')).toHaveValue('Kyiv')
+  expect(screen.getByLabelText('Личный API-ключ')).toHaveValue('half a key')
+  // The layout around the screen follows: its tab bar and the title.
+  expect(screen.getByRole('link', { name: /Мои цели/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Профиль' })).toBeInTheDocument()
+  expect(screen.queryByText(/^(Save|Language|Friends|Sign out|My Goals|Upload photo)$/)).not.toBeInTheDocument()
 })

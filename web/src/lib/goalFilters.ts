@@ -1,5 +1,5 @@
 import type { Goal, GoalStatus } from '../api/types'
-import { categoryLabel } from './categories'
+import { categoryKey, categoryLabel } from './categories'
 import { t, type Key } from './i18n'
 
 export type StatusFilter = GoalStatus | 'all'
@@ -25,7 +25,7 @@ export const pointsOptions: { value: PointsFilter; label: Key }[] = [
 
 export const defaultFilters: GoalFilters = { status: 'active', points: 'any', categories: [] }
 
-export const sameCategory = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+export const sameCategory = (a: string, b: string) => categoryKey(a).toLowerCase() === categoryKey(b).toLowerCase()
 
 /** Reads ?status=done&points=with&category=Health&category=Mind; unknown values fall back to the defaults. */
 export function readFilters(params: URLSearchParams): GoalFilters {

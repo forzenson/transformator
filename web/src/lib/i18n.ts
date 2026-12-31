@@ -60,7 +60,11 @@ export function setLang(lang: Lang) {
   listeners.forEach((l) => l())
 }
 
-/** The language now. The app's root is keyed by it, so every text is drawn anew after a switch. */
+/**
+ * The language now, drawing the component and what it renders again after a
+ * switch, with nothing typed lost. Only what can be on screen together with the
+ * switch needs it: the sign-in page, the profile and the layout around it.
+ */
 export const useLang = () =>
   useSyncExternalStore((l) => {
     listeners.add(l)
@@ -85,6 +89,11 @@ function fill(text: string, vars: Vars): string {
     return kind === '#' ? word : `${value} ${word}`
   })
 }
+
+export const isKey = (text: string): text is Key => Object.hasOwn(ru, text)
+
+/** A text in every language, English first. */
+export const inEveryLanguage = (key: Key): string[] => [key, ru[key], uk[key]]
 
 export function t(key: Key, vars: Vars = {}): string {
   return fill(current === 'en' ? key : (dictionaries[current].texts[key] ?? key), vars)

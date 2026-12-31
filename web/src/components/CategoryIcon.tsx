@@ -9,6 +9,7 @@ import {
   WalletMinimal,
   type LucideIcon,
 } from 'lucide-react'
+import { categoryKey } from '../lib/categories'
 
 // Lucide's briefcase has upright straps; the design's has a belt across.
 const Briefcase = createLucideIcon('briefcase-belt', [
@@ -29,7 +30,7 @@ const icons: Record<string, LucideIcon> = {
 
 /** Decorative: the category's name always stands next to it. */
 export function CategoryIcon({ category, size = 16 }: { category: string; size?: number }) {
-  const Icon = icons[category.toLowerCase()] ?? Tag
+  const Icon = icons[categoryKey(category).toLowerCase()] ?? Tag
   return (
     <Icon
       aria-hidden="true"

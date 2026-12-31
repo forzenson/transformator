@@ -172,7 +172,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		return
 	}
 	content := strings.TrimSpace(in.Content)
-	if content == "" || len(content) > 4000 {
+	if content == "" || len([]rune(content)) > 4000 {
 		writeError(w, http.StatusBadRequest, "invalid", "content must be 1–4000 characters")
 		return
 	}

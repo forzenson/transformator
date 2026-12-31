@@ -35,7 +35,8 @@ func TestTheCoachIsToldTheAppsLanguage(t *testing.T) {
 	ann := signIn(t, srv.URL, "Ann "+rand.Text())
 	conv := ann.do("POST", "/api/conversations", map[string]any{}, 201)
 
-	req, _ := http.NewRequest("POST", srv.URL+"/api/conversations/"+conv["id"].(string)+"/messages", strings.NewReader(`{"content":"hi"}`))
+	// 4000 letters fit in any alphabet, though these take two bytes each.
+	req, _ := http.NewRequest("POST", srv.URL+"/api/conversations/"+conv["id"].(string)+"/messages", strings.NewReader(`{"content":"`+strings.Repeat("я", 4000)+`"}`))
 	req.Header.Set("Authorization", "Bearer "+ann.token)
 	req.Header.Set("Accept-Language", "uk")
 	resp, err := http.DefaultClient.Do(req)

@@ -55,7 +55,7 @@ it('shows standard categories in each language and keeps their English names', (
   expect(categoryLabel('Йога')).toBe('Йога')
   expect(categoryKey('Йога')).toBe('Йога')
   setLang('en')
-  expect(categoryKey('health')).toBe('health')
+  expect(categoryKey('health')).toBe('Health')
 })
 
 it('translates errors, and never shows English for an unknown one', () => {
@@ -77,7 +77,7 @@ it.each([
   for (const [key, text] of Object.entries(texts)) {
     // These two stand next to a number, given as n.
     const given = key === 'pts' || key === 'points' ? ['n'] : names(key)
-    expect(new Set(names(text)), key).toEqual(new Set(given.filter((n) => names(text).includes(n))))
+    expect(new Set(names(text)), key).toEqual(new Set(given))
     expect(text.split('**').length % 2, key).toBe(1)
     for (const m of text.matchAll(/\{\w+[|#]([^}]+)\}/g)) expect(m[1]!.split('|'), key).toHaveLength(3)
   }

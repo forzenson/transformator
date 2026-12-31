@@ -1,5 +1,20 @@
 /** Russian. The English text is the key; see lib/i18n.ts. */
 export const ru = {
+  // Garmin activity types.
+  running: 'бег',
+  'trail running': 'трейлраннинг',
+  'treadmill running': 'бег на дорожке',
+  walking: 'ходьба',
+  hiking: 'поход',
+  cycling: 'велосипед',
+  'indoor cycling': 'велотренажёр',
+  'lap swimming': 'плавание в бассейне',
+  'open water swimming': 'плавание на открытой воде',
+  'strength training': 'силовая',
+  'indoor cardio': 'кардио',
+  elliptical: 'эллипс',
+  yoga: 'йога',
+  other: 'другое',
   ', saved {n}': ', сохранён {n}',
   ', {n} to answer': ', ждут ответа: {n}',
   '1.5 times the points for doing it together': 'В 1,5 раза больше очков за совместную цель',
@@ -41,7 +56,7 @@ export const ru = {
   Block: 'Заблокировать',
   'Block {name}': 'Заблокировать: {name}',
   'Block {name}? You no longer see each other, and they cannot send you requests or invitations. Goals you are doing together end up with whoever made them; if one of you has finished, each keeps their own.':
-    'Заблокировать {name}? Вы перестанете видеть друг друга, запросы и приглашения приходить не будут. Совместные цели останутся у того, кто их создал; если один из вас уже закончил, у каждого останется своя.',
+    'Заблокировать этого человека ({name})? Вы перестанете видеть друг друга, запросы и приглашения приходить не будут. Совместные цели останутся у того, кто их создал; если один из вас уже закончил, у каждого останется своя.',
   Blocked: 'Блок',
   Career: 'Карьера',
   Category: 'Категория',
@@ -94,18 +109,18 @@ export const ru = {
     'Делай с другом: шаги общие, а когда закончите оба, каждый получит {each|очко|очка|очков} вместо {points}.',
   'Do it with a friend: you share the steps.': 'Делай с другом: шаги общие.',
   'Do “{title}” together': 'Делать вместе: «{title}»',
-  Done: 'Готово',
+  Done: 'Выполнено',
   'Done {date}': 'Выполнено {date}',
   'Done. Added by hand, so it earns no points.': 'Выполнена. Добавлена вручную, поэтому очков не даёт.',
   'Done: ': 'Готово: ',
   'Done: {points} points earned. It counts in the Rating.':
-    'Готово: {points|очко|очка|очков} твои. Они учтены в рейтинге.',
+    'Готово: тебе начислено {points|очко|очка|очков}. Это учтено в рейтинге.',
   Edit: 'Изменить',
   Email: 'Email',
   'Every category': 'Все категории',
   Everyone: 'Все',
   'Everyone here can see your name and picture, your username shows to friends and whoever has a link with it. The rest is optional and private: it helps the coach set goals that fit you.':
-    'Имя и фото видят все участники, а имя пользователя — друзья и те, у кого есть ссылка с ним. Остальное необязательно и видно только тебе: так коуч ставит подходящие цели.',
+    'Имя и фото видят все участники, а имя пользователя — друзья и те, у кого есть ссылка с ним. Остальное необязательно и видно только тебе и коучу: так он ставит подходящие цели.',
   'Everyone sees the proof in the Rating.': 'Доказательство увидят все в рейтинге.',
   Expert: 'Эксперт',
   Female: 'Женский',
@@ -117,7 +132,7 @@ export const ru = {
   'Find a friend': 'Найти друга',
   'Find by name': 'Найти по имени',
   'Finish without {name}': 'Закончить без напарника ({name})',
-  'Finished and abandoned ones are under Filters.': 'Готовые и брошенные цели — в фильтрах.',
+  'Finished and abandoned ones are under Filters.': 'Выполненные и брошенные цели — в фильтрах.',
   Friends: 'Друзья',
   'Friends find you by it. 3–20 letters a–z, digits or _.':
     'По нему тебя находят друзья. 3–20 символов: латиница a–z, цифры или _.',
@@ -152,7 +167,7 @@ export const ru = {
   'I did it': 'Получилось',
   'I have an account: sign in': 'У меня есть аккаунт: войти',
   'If its date passes first, the app asks how it went: you did it, need more time (a new date, half the points) or let it go. With no answer for 14 days it moves to Abandoned, where you can still bring it back.':
-    'Если срок прошёл раньше, приложение спросит, как дела: получилось, нужно ещё время (новая дата, половина очков) или отпускаешь цель. Без ответа через 14 дней она уйдёт в «Брошено», но вернуть её можно и оттуда.',
+    'Если срок прошёл раньше, приложение спросит, как прошло: получилось, нужно ещё время (новая дата, половина очков) или отпускаешь цель. Без ответа через 14 дней она уйдёт в «Брошено», но вернуть её можно и оттуда.',
   'If you like, add the same action for **Walking + Running Distance**, **Exercise Minutes** and **Active Energy**.':
     'Если хочешь, добавь такое же действие для **Дистанция ходьбы и бега** (Walking + Running Distance), **Минуты упражнений** (Exercise Minutes) и **Активная энергия** (Active Energy).',
   'In **Automation** add **Time of Day**, every day in the evening, running this Shortcut without asking. The iPhone gives Health data only while it is unlocked, so pick a time when you use it.':
@@ -170,7 +185,7 @@ export const ru = {
   'Its date was {date}. Without an answer it moves to Abandoned after 14 days; you can bring it back from there.':
     'Срок был {date}. Без ответа через 14 дней цель уйдёт в «Брошено»; оттуда её можно вернуть.',
   'Its date was {date}. Without an answer it moves to Abandoned on {until}; you can bring it back from there.':
-    'Срок был {date}. Без ответа {until} цель уйдёт в «Брошено»; оттуда её можно вернуть.',
+    'Срок был {date}. Если не ответить, {until} цель уйдёт в «Брошено»; оттуда её можно вернуть.',
   'Key ending in': 'Ключ, последние символы:',
   Language: 'Язык',
   Learning: 'Обучение',
@@ -221,7 +236,7 @@ export const ru = {
   'No, I want to change something': 'Нет, хочу кое-что изменить',
   'Nobody found': 'Никого не нашлось',
   'Nobody has the username @{name}. The link may be out of date: look for them under Friends, Add friend.':
-    'Имени пользователя @{name} ни у кого нет. Ссылка могла устареть: поищи человека в «Друзья» → «Добавить друга».',
+    'Имени пользователя @{name} ни у кого нет. Ссылка могла устареть: поищи человека в разделе «Друзья» → «Добавить друга».',
   'Nobody is blocked': 'Никто не заблокирован',
   'None of your friends has this name or username.': 'Среди друзей нет никого с таким именем.',
   'None of your friends has this name.': 'Среди друзей нет никого с таким именем.',
@@ -263,7 +278,7 @@ export const ru = {
   Profile: 'Профиль',
   'Progress to {name}': 'До ранга «{name}»',
   Proof: 'Доказательство',
-  'Proof photo': 'Фото-доказательство',
+  'Proof photo': 'Фотодоказательство',
   'Quick answers': 'Быстрые ответы',
   Rank: 'Ранг',
   Rating: 'Рейтинг',
@@ -277,11 +292,11 @@ export const ru = {
   'Remove the saved Garmin key? You will need to paste it again.':
     'Удалить сохранённый ключ Garmin? Его придётся вставить заново.',
   'Remove {name} from friends? They no longer see what you show only to friends. Goals you are doing together go on.':
-    'Удалить {name} из друзей? То, что видно только друзьям, будет скрыто. Совместные цели продолжатся.',
+    'Удалить этого человека ({name}) из друзей? То, что видно только друзьям, будет скрыто. Совместные цели продолжатся.',
   'Replace the key': 'Заменить ключ',
   'Request Body **JSON**: add a Text field **steps** and choose the Health Samples from the first action as its value. For the others the fields are **distance**, **exercise** and **energy**.':
     'Тело запроса (Request Body) — **JSON**: добавь текстовое поле **steps** и выбери значением образцы здоровья (Health Samples) из первого действия. Для остальных поля называются **distance**, **exercise** и **energy**.',
-  'Request sent': 'Запрос отправлен',
+  'Request sent': 'Отправлено',
   'Request sent to {name}.': 'Запрос отправлен: {name}.',
   'Request sent, no answer yet.': 'Запрос отправлен, ответа пока нет.',
   Requests: 'Запросы',
@@ -355,8 +370,8 @@ export const ru = {
   'Top rank': 'Высший ранг',
   'Top rank reached': 'Высший ранг достигнут',
   'Try again': 'Попробовать снова',
-  Unblock: 'Разблокировать',
-  'Unblock {name}': 'Разблокировать: {name}',
+  Unblock: 'Снять блок',
+  'Unblock {name}': 'Снять блок: {name}',
   Undo: 'Вернуть',
   'Upload photo': 'Загрузить фото',
   Username: 'Имя пользователя',
@@ -390,7 +405,7 @@ export const ru = {
   'You asked {name} to do this goal together': 'Запрос отправлен: ты просишь делать эту цель вместе. Автор: {name}',
   'You asked, no answer yet': 'Запрос отправлен, ответа пока нет',
   'You blocked this person. Unblock them under Friends, Blocked.':
-    'Этот человек у тебя в блоке. Разблокировать можно в «Друзья» → «Блок».',
+    'Этот человек у тебя в блоке. Снять блок можно в разделе «Друзья» → «Блок».',
   'You can choose for each goal, also later.': 'Можно выбрать для каждой цели, в том числе потом.',
   'You have done it. Waiting for {name} to finish.': 'Твоя часть готова. Ждём, когда закончит {name}.',
   'You have done it. Waiting for {name} to finish: then you both get the points.':
@@ -418,13 +433,13 @@ export const ru = {
   '{done} of {step} done': 'Готово {done} из {step}',
   '{done} of {total} steps done': 'Шагов выполнено: {done} из {total}',
   '{each} pts each, not {points}': 'каждому {each|очко|очка|очков} вместо {points}',
-  '{goals} you cannot see. The points count them too.': 'Скрыто от тебя: {goals}. В очках они учтены.',
+  '{goals} you cannot see. The points count them too.': 'Скрыто от тебя: {goals}. В очках это учтено.',
   '{name} has done it. Your turn: mark it as done with your own proof, and you both get the points.':
-    '{name}: своя часть готова. Твоя очередь: отметь цель выполненной со своим доказательством, и очки получите оба.',
+    'Напарник ({name}) уже закончил свою часть. Твоя очередь: отметь цель выполненной со своим доказательством, и очки получите оба.',
   '{name} has done it. Your turn: mark it as done with your own proof.':
-    '{name}: своя часть готова. Твоя очередь: отметь цель выполненной со своим доказательством.',
+    'Напарник ({name}) уже закончил свою часть. Твоя очередь: отметь цель выполненной со своим доказательством.',
   '{name} has finished it, so its date can no longer move.':
-    '{name}: своя часть уже готова, поэтому срок больше не перенести.',
+    'Напарник ({name}) уже закончил свою часть, поэтому срок больше не перенести.',
   '{name} invites you to do this goal together': '{name} зовёт тебя делать эту цель вместе',
   '{name} wants to be friends.': '{name} хочет дружить.',
   '{name} wants to do your goal together': '{name} хочет делать твою цель вместе',
