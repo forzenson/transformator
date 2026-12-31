@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { LEAVE, leave } from '../lib/leave'
 import { dismissToast, useToast, type Toast } from '../lib/toast'
+import { t } from '../lib/i18n'
 
 /**
  * The current toast, above the tab bar. The live region is always there, so
@@ -9,7 +10,7 @@ import { dismissToast, useToast, type Toast } from '../lib/toast'
 export function Toaster() {
   const toast = useToast()
   return (
-    <div role="status" aria-label="Notice" className="empty:hidden">
+    <div role="status" aria-label={t('Notice')} className="empty:hidden">
       {toast ? <ToastCard toast={toast} /> : null}
     </div>
   )

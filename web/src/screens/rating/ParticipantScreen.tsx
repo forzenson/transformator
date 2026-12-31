@@ -18,8 +18,10 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { ProofView } from '../../components/ProofView'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
-import { formatDate, formatDay, plural } from '../../lib/format'
+import { formatDate, formatDay } from '../../lib/format'
 import { visibilityOf } from '../../lib/visibility'
+import { categoryLabel } from '../../lib/categories'
+import { plural, t, type Key } from '../../lib/i18n'
 
 /** One participant's card: place, points, scored goals in progress and achievements. */
 export function ParticipantScreen() {
@@ -29,12 +31,12 @@ export function ParticipantScreen() {
 
   return (
     <Screen tone="lime">
-      <ScreenHeader title={card.data?.participant.display_name ?? 'Participant'} back={back} written />
+      <ScreenHeader title={card.data?.participant.display_name ?? t('Participant')} back={back} written />
       {card.isPending ? (
         <Loading />
       ) : card.isError ? (
         isApiError(card.error, 404) ? (
-          <EmptyState title="Participant not found">They may have no goals from the coach yet.</EmptyState>
+          <EmptyState title={t('Participant not found')}>{t('They may have no goals from the coach yet.')}</EmptyState>
         ) : (
           <ErrorState error={card.error} onRetry={() => card.refetch()} />
         )
@@ -63,31 +65,31 @@ function ParticipantView({ card: { participant: p, relation, achievements } }: {
       <Card tone="onyx" className="flex flex-col gap-6">
         <Avatar name={p.display_name} url={p.avatar_url} size="size-20 text-section" />
         <dl className="grid grid-cols-3 gap-2">
-          <Fact label="Place" value={p.rank || '–'} />
-          <Fact label="Points" value={p.points} />
-          <Fact label="In progress" value={p.active} />
+          <Fact label={t('Place')} value={p.rank || '–'} />
+          <Fact label={t('Points')} value={p.points} />
+          <Fact label={t('In progress')} value={p.active} />
         </dl>
         <RankProgress points={p.points} dark />
         {relation && relation !== 'self' ? <RelationAction person={p} relation={relation} variant="secondary" /> : null}
       </Card>
       {achievements.length === 0 && p.active + p.completed > 0 ? (
-        <EmptyState title="Goals are hidden">
-          You see {p.display_name}’s points and place, but not the goals.
+        <EmptyState title={t('Goals are hidden')}>
+          {t('You see {name}’s points and place, but not the goals.', { name: p.display_name })}
         </EmptyState>
       ) : (
         <>
-          <Section title="In progress" items={active} ownerId={p.id} />
+          <Section title={t('In progress')} items={active} ownerId={p.id} />
           {done.length > 0 || p.completed === 0 ? (
             <Section
               title={plural(done.length, 'achievement')}
               items={done}
               ownerId={p.id}
-              empty="No achievements yet"
+              empty={t('No achievements yet')}
             />
           ) : null}
           {hidden > 0 ? (
             <p className="px-1 pt-2 text-body font-semibold">
-              {plural(hidden, 'more goal')} you cannot see. The points count them too.
+              {t('{goals} you cannot see. The points count them too.', { goals: plural(hidden, 'more goal') })}
             </p>
           ) : null}
         </>
@@ -98,7 +100,13 @@ function ParticipantView({ card: { participant: p, relation, achievements } }: {
 
 /** On a shared goal it is the choice of whoever made it, who may not be the one on this card. */
 const visibleTo = ({ visibility, partner }: Achievement) =>
-  !partner ? visibilityOf(visibility).label : visibility === 'me' ? 'Only the two of you' : 'Friends of whoever made it'
+  t(
+    !partner
+      ? visibilityOf(visibility).label
+      : visibility === 'me'
+        ? 'Only the two of you'
+        : 'Friends of whoever made it',
+  )
 
 function Section({
   title,
@@ -123,10 +131,12 @@ function Section({
             <li key={a.id} className="rounded-card bg-white p-5">
               <div className="flex items-center gap-2">
                 <CategoryIcon category={a.category} />
-                <span className="w-0 flex-1 truncate text-body font-semibold">{a.category || 'No category'}</span>
+                <span className="w-0 flex-1 truncate text-body font-semibold">
+                  {categoryLabel(a.category) || t('No category')}
+                </span>
                 {a.bonus ? <BonusBadge /> : null}
                 <span className="rounded-full bg-lime px-3 py-1.5 font-display text-badge whitespace-nowrap">
-                  {a.points} pts
+                  {t('{points} pts', { points: a.points })}
                 </span>
               </div>
               <p className="mt-3 text-goal-sm font-extrabold wrap-break-word">{a.title}</p>
@@ -138,22 +148,24 @@ function Section({
                 )}
                 {a.status === 'done'
                   ? a.completed_at
-                    ? `Done ${formatDay(a.completed_at)}`
-                    : 'Done'
+                    ? t('Done {date}', { date: formatDay(a.completed_at) })
+                    : t('Done')
                   : a.target_date
-                    ? `In progress, by ${formatDate(a.target_date)}`
-                    : 'In progress'}
+                    ? t('In progress, by {date}', { date: formatDate(a.target_date) })
+                    : t('In progress')}
               </p>
               {a.partner ? (
                 <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
                   <Users aria-hidden="true" size={16} className="shrink-0" />
-                  <span className="min-w-0 wrap-break-word">Together with {a.partner.display_name}</span>
+                  <span className="min-w-0 wrap-break-word">
+                    {t('Together with {name}', { name: a.partner.display_name })}
+                  </span>
                 </p>
               ) : null}
               {a.visibility !== 'everyone' ? (
                 <p className="mt-1 flex items-center gap-2 text-body font-medium opacity-72">
                   <Eye aria-hidden="true" size={16} className="shrink-0" />
-                  Visible to: {visibleTo(a)}
+                  {t('Visible to: {label}', { label: visibleTo(a) })}
                 </p>
               ) : null}
               {a.proof ? (
@@ -180,19 +192,21 @@ function Join({ achievement: a }: { achievement: Achievement }) {
       {a.join === 'open' ? (
         <Button
           variant="secondary"
-          aria-label={`Do “${a.title}” together`}
+          aria-label={t('Do “{title}” together', { title: a.title })}
           loading={ask.isPending}
           onClick={() => ask.mutate(a.id)}
         >
           <Users aria-hidden="true" size={18} />
-          Do it together
+          {t('Do it together')}
         </Button>
       ) : (
         <p className="text-body font-semibold">
-          {a.join === 'asked' ? 'You asked to do it together. Waiting for an answer.' : 'You are invited to join. '}
+          {a.join === 'asked'
+            ? t('You asked to do it together. Waiting for an answer.')
+            : t('You are invited to join. ')}
           {a.join === 'invited' ? (
             <Link to="/goals" className="underline underline-offset-4">
-              Answer in My Goals
+              {t('Answer in My Goals')}
             </Link>
           ) : null}
         </p>
@@ -202,7 +216,7 @@ function Join({ achievement: a }: { achievement: Achievement }) {
   )
 }
 
-const reactionLabels: Record<ReactionKind, string> = { up: 'Big up', poop: 'Poop' }
+const reactionLabels: Record<ReactionKind, Key> = { up: 'Big up', poop: 'Poop' }
 // Not in the icon set; drawn in its style.
 const Poop = createLucideIcon('poop', [
   [
@@ -238,7 +252,7 @@ function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement
           )
           const look = 'flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-bold'
           return own ? (
-            <span key={kind} className={cn(look, 'bg-onyx/10')} aria-label={`${reactionLabels[kind]}: ${count}`}>
+            <span key={kind} className={cn(look, 'bg-onyx/10')} aria-label={`${t(reactionLabels[kind])}: ${count}`}>
               {content}
             </span>
           ) : (
@@ -246,7 +260,7 @@ function ReactionBar({ ownerId, achievement: a }: { ownerId: string; achievement
               key={kind}
               type="button"
               aria-pressed={mine}
-              aria-label={`${reactionLabels[kind]}: ${count}`}
+              aria-label={`${t(reactionLabels[kind])}: ${count}`}
               disabled={react.isPending}
               onClick={() => react.mutate({ goalId: a.id, kind: mine ? '' : kind })}
               className={cn(

@@ -11,6 +11,8 @@ import { CategoryIcon } from './CategoryIcon'
 import { CategoryPill } from './CategoryPill'
 import { StatusBadge } from './StatusBadge'
 import { ProgressBar } from './ProgressBar'
+import { categoryLabel } from '../lib/categories'
+import { t } from '../lib/i18n'
 
 type Props = { goal: Goal; to: string }
 
@@ -37,7 +39,7 @@ function With({ goal, className }: { goal: Goal; className: string }) {
     <p className={cn('flex items-center gap-2 font-semibold', className)}>
       <Users aria-hidden="true" size={16} className="shrink-0" />
       <span className="w-0 flex-1 truncate">
-        {waits ? 'Waiting for' : 'With'} {goal.partner.display_name}
+        {waits ? t('Waiting for') : t('With')} {goal.partner.display_name}
       </span>
     </p>
   )
@@ -59,7 +61,9 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
   const { card, dark } = tones[categoryTone(goal.category)]
   const total = goal.steps.length
   const done = goal.steps_done.filter(Boolean).length
-  const bar = <ProgressBar label="Steps done" value={done} max={total} dark={dark} className={wide ? 'flex-1' : ''} />
+  const bar = (
+    <ProgressBar label={t('Steps done')} value={done} max={total} dark={dark} className={wide ? 'flex-1' : ''} />
+  )
   return (
     <article
       style={{ viewTransitionName: `goal-${goal.id}` }}
@@ -73,7 +77,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
         <CategoryIcon category={goal.category} />
         {/* w-0 grow: a long label is cut rather than widening the card. */}
         <span className={cn('w-0 flex-1 truncate font-semibold', wide ? 'text-body' : 'text-label')}>
-          {goal.category || 'No category'}
+          {categoryLabel(goal.category) || t('No category')}
         </span>
         <Arrow />
       </div>
@@ -89,12 +93,18 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
         ) : null}
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
           {total > 0 ? (
-            <span className="font-display text-count" aria-label={`${done} of ${total} steps done`} role="img">
+            <span
+              className="font-display text-count"
+              aria-label={t('{done} of {total} steps done', { done, total })}
+              role="img"
+            >
               {done}/{total}
             </span>
           ) : null}
           {total > 0 && wide ? bar : null}
-          {goal.status !== 'active' ? <span className="text-label font-bold">{statusLabel[goal.status]}</span> : null}
+          {goal.status !== 'active' ? (
+            <span className="text-label font-bold">{t(statusLabel[goal.status])}</span>
+          ) : null}
           {goal.points > 0 ? (
             <span className="ml-auto flex items-center gap-1">
               {goal.bonus ? <BonusBadge onDark={dark} /> : null}
@@ -104,7 +114,7 @@ export function GoalCard({ goal, to, wide }: Props & { wide?: boolean }) {
                   categoryTone(goal.category) === 'white' ? 'bg-lime' : 'border-[1.5px] border-current',
                 )}
               >
-                {goal.points_each} pts
+                {t('{points} pts', { points: goal.points_each })}
               </span>
             </span>
           ) : null}
@@ -148,7 +158,7 @@ export function GoalCardExpanded({ goal, to }: Props) {
         {goal.from_chat ? (
           <p className="mt-3 flex items-center gap-2 text-body font-semibold">
             <MessageCircle aria-hidden="true" size={16} />
-            From chat
+            {t('From chat')}
           </p>
         ) : null}
       </article>
@@ -161,7 +171,7 @@ function Tiles({ goal }: { goal: Goal }) {
   const target = goal.target_date ? dateParts(goal.target_date) : null
   const points =
     goal.points > 0 ? (
-      <Tile label="Points" className={tones.crimson.card}>
+      <Tile label={t('Points')} className={tones.crimson.card}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <p className="font-display text-figure">{goal.points_each}</p>
           {goal.bonus ? <BonusBadge onDark /> : null}
@@ -169,7 +179,7 @@ function Tiles({ goal }: { goal: Goal }) {
       </Tile>
     ) : null
   const date = target ? (
-    <Tile label="Target" aside={target.year} className={tones.teal.card}>
+    <Tile label={t('Target')} aside={target.year} className={tones.teal.card}>
       <p className="font-display text-figure-sm whitespace-nowrap">{target.day}</p>
     </Tile>
   ) : null
@@ -217,26 +227,26 @@ function StepsTile({ goal }: { goal: Goal }) {
   const total = goal.steps.length
   const done = goal.steps_done.filter(Boolean).length
   const figure = (
-    <p className="font-display text-figure" role="img" aria-label={`${done} of ${total} steps done`}>
+    <p className="font-display text-figure" role="img" aria-label={t('{done} of {total} steps done', { done, total })}>
       {done}/{total}
     </p>
   )
   const box = cn('flex min-w-0 flex-[188] rounded-card', tones.aqua.card)
   if (total > MAX_BLOCKS) {
     return (
-      <section aria-label="Steps" className={cn(box, 'flex-col justify-between p-[18px]')}>
-        <h3 className="text-body font-semibold">Steps</h3>
+      <section aria-label={t('Steps')} className={cn(box, 'flex-col justify-between p-[18px]')}>
+        <h3 className="text-body font-semibold">{t('Steps')}</h3>
         <div className="flex flex-col gap-5">
           {figure}
-          <ProgressBar label="Steps done" value={done} max={total} />
+          <ProgressBar label={t('Steps done')} value={done} max={total} />
         </div>
       </section>
     )
   }
   return (
-    <section aria-label="Steps" className={cn(box, 'justify-between gap-2 p-3.5 pl-[18px]')}>
+    <section aria-label={t('Steps')} className={cn(box, 'justify-between gap-2 p-3.5 pl-[18px]')}>
       <div className="flex flex-col justify-between pt-1 pb-1.5">
-        <h3 className="text-body font-semibold">Steps</h3>
+        <h3 className="text-body font-semibold">{t('Steps')}</h3>
         {figure}
       </div>
       {/* Fills from the bottom up, like the count next to it. */}

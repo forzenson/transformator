@@ -205,6 +205,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, u db.User) 
 		internalError(w, r, err)
 		return
 	}
+	req.Language = appLanguage(r)
 	// Answer in time even when the provider is slow; the user can resend.
 	aiCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	reply, err := s.ai.Reply(aiCtx, req)
@@ -282,6 +283,19 @@ func clampPoints(p int) int32 {
 		return 0
 	}
 	return int32(min(p, 100))
+}
+
+// appLanguage is the language the app is used in: the web app sends it as
+// Accept-Language. English for any the app does not speak.
+func appLanguage(r *http.Request) string {
+	first, _, _ := strings.Cut(r.Header.Get("Accept-Language"), ",")
+	first, _, _ = strings.Cut(first, ";")
+	lang, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(first)), "-")
+	switch lang {
+	case "ru", "uk":
+		return lang
+	}
+	return "en"
 }
 
 // coachRequest is the conversation plus the user's goals in progress, so

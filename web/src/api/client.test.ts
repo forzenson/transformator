@@ -12,12 +12,18 @@ describe('request', () => {
   })
 
   it('still throws an ApiError when the body is not the API shape', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 502 })),
+    )
     await expect(request('/api/me')).rejects.toMatchObject({ status: 502, code: 'http_502' })
   })
 
   it('turns a failed fetch into a network ApiError', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    )
     await expect(request('/api/me')).rejects.toMatchObject({ status: 0, code: 'network' })
   })
 
@@ -38,7 +44,9 @@ describe('request', () => {
 
   it('drops the token on a 401 so the app signs out', async () => {
     setToken('expired')
-    mockFetch({ 'GET /api/me': { status: 401, body: { error: { code: 'unauthenticated', message: 'session expired' } } } })
+    mockFetch({
+      'GET /api/me': { status: 401, body: { error: { code: 'unauthenticated', message: 'session expired' } } },
+    })
     await expect(request('/api/me')).rejects.toMatchObject({ status: 401, code: 'unauthenticated' })
     expect(getToken()).toBeNull()
   })

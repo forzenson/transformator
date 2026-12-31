@@ -2,6 +2,7 @@ import type { Goal } from '../api/types'
 import { checkingIn } from '../lib/checkIn'
 import { cn } from '../lib/cn'
 import { statusLabel } from '../lib/format'
+import { t } from '../lib/i18n'
 
 /** The goal's status; Checking In once its date has passed without an answer. */
 export function StatusBadge({ goal, small }: { goal: Goal; small?: boolean }) {
@@ -14,7 +15,7 @@ export function StatusBadge({ goal, small }: { goal: Goal; small?: boolean }) {
         late ? 'border-onyx bg-onyx text-white' : 'border-current',
       )}
     >
-      {late ? 'Checking In' : statusLabel[goal.status]}
+      {late ? t('Checking In') : t(statusLabel[goal.status])}
     </span>
   )
 }

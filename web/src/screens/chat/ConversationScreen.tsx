@@ -26,6 +26,7 @@ import { formatDate } from '../../lib/format'
 import { lessMotion } from '../../lib/motion'
 import { categoryTone, tones } from '../../lib/tones'
 import { visibilityOf } from '../../lib/visibility'
+import { t } from '../../lib/i18n'
 
 /** A fresh thread per chat: a pending or failed send never shows in another. */
 export function ConversationRoute() {
@@ -38,7 +39,7 @@ export function ConversationScreen() {
   const messages = useMessages(conversationId)
   const createdGoals = useCreatedGoals(conversationId).data ?? {}
   const send = useSendMessage(conversationId)
-  const title = useConversations().data?.find((c) => c.id === conversationId)?.title || 'New chat'
+  const title = useConversations().data?.find((c) => c.id === conversationId)?.title || t('New chat')
   const remove = useTrashChat()
   const navigate = useNavigate()
   const onDelete = () =>
@@ -103,7 +104,7 @@ export function ConversationScreen() {
       <header className="flex items-center gap-3 pt-[calc(16px+env(safe-area-inset-top))] pb-3">
         <BackLink to="/" />
         <h1 className="min-w-0 flex-1 truncate text-goal-sm font-extrabold">{title}</h1>
-        <IconButton label="Delete chat" disabled={remove.isPending || send.isPending} onClick={onDelete}>
+        <IconButton label={t('Delete chat')} disabled={remove.isPending || send.isPending} onClick={onDelete}>
           <Trash2 aria-hidden="true" size={20} />
         </IconButton>
       </header>
@@ -114,9 +115,10 @@ export function ConversationScreen() {
         ) : messages.isError ? (
           <ErrorState error={messages.error} onRetry={() => messages.refetch()} />
         ) : count === 0 && !busy ? (
-          <EmptyState title="What do you want to achieve?">
-            Tell the coach what you want, e.g. “I want to run a 10k by June”. It checks that the goal is realistic, sets
-            its points and adds it to My Goals.
+          <EmptyState title={t('What do you want to achieve?')}>
+            {t(
+              'Tell the coach what you want, e.g. “I want to run a 10k by June”. It checks that the goal is realistic, sets its points and adds it to My Goals.',
+            )}
           </EmptyState>
         ) : (
           <ol className="flex flex-col gap-pack">
@@ -131,17 +133,17 @@ export function ConversationScreen() {
             {offerAnswers ? (
               <li
                 className={cn('flex flex-col gap-3 py-1', arrived(last) && 'animate-rise [animation-delay:80ms]')}
-                aria-label="Quick answers"
+                aria-label={t('Quick answers')}
               >
                 {visibility ? (
-                  <VisibilityPicker label="Who sees this goal" value={visibility} onChange={setVisibility} />
+                  <VisibilityPicker label={t('Who sees this goal')} value={visibility} onChange={setVisibility} />
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="answer" onClick={() => sendText(YES)}>
-                    {YES}
+                  <Button variant="answer" onClick={() => sendText(t('Yes, create goal'))}>
+                    {t('Yes, create goal')}
                   </Button>
-                  <Button variant="answer" onClick={() => sendText(NO)}>
-                    {NO}
+                  <Button variant="answer" onClick={() => sendText(t('No, I want to change something'))}>
+                    {t('No, I want to change something')}
                   </Button>
                 </div>
               </li>
@@ -156,10 +158,10 @@ export function ConversationScreen() {
                       <span className="size-2 animate-bounce rounded-full bg-onyx [animation-delay:150ms]" />
                       <span className="size-2 animate-bounce rounded-full bg-onyx [animation-delay:300ms]" />
                     </span>
-                    Coach is typing…
+                    {t('Coach is typing…')}
                   </span>
                 ) : (
-                  <div className="flex flex-col items-end gap-2" role="group" aria-label="Not sent">
+                  <div className="flex flex-col items-end gap-2" role="group" aria-label={t('Not sent')}>
                     <ErrorText error={send.error} />
                     <div className="flex gap-2">
                       <Button
@@ -169,10 +171,10 @@ export function ConversationScreen() {
                           send.reset()
                         }}
                       >
-                        Edit
+                        {t('Edit')}
                       </Button>
                       <Button variant="secondary" onClick={() => send.variables && post(send.variables)}>
-                        Retry
+                        {t('Retry')}
                       </Button>
                     </div>
                   </div>
@@ -185,7 +187,7 @@ export function ConversationScreen() {
       </div>
       <form onSubmit={onSubmit} className="flex items-end gap-1.5">
         <label htmlFor="composer" className="sr-only">
-          Message
+          {t('Message')}
         </label>
         <textarea
           id="composer"
@@ -199,12 +201,12 @@ export function ConversationScreen() {
               e.currentTarget.form?.requestSubmit()
             }
           }}
-          placeholder="Message the coach"
+          placeholder={t('Message the coach')}
           className="field-sizing-content max-h-32 min-h-[52px] min-w-0 flex-1 resize-none rounded-field border-[1.5px] border-onyx bg-white px-5 py-3.5 text-base leading-snug font-medium placeholder:text-onyx/60"
         />
         <IconButton
           type="submit"
-          label="Send"
+          label={t('Send')}
           disabled={!draft.trim() || busy}
           size="lg"
           className="border-onyx bg-onyx text-white disabled:opacity-50"
@@ -219,9 +221,6 @@ export function ConversationScreen() {
 // The Markdown renderer is a large library: it loads with the first chat
 // opened, and the plain text shows until it is there.
 const Markdown = lazy(() => import('../../components/Markdown').then((m) => ({ default: m.Markdown })))
-
-const YES = 'Yes, create goal'
-const NO = 'No, I want to change something'
 
 type BubbleProps = {
   message: Pick<Message, 'role' | 'content'>
@@ -268,16 +267,18 @@ function CreatedGoalCard({ goal: created, rises }: { goal: Goal; rises: boolean 
       data-testid="created-goal"
     >
       <span className="text-body font-semibold">
-        Achievement created{goal.points > 0 ? ` · ${goal.points} pts` : ''}
+        {[t('Achievement created'), goal.points > 0 ? t('{points} pts', { points: goal.points }) : '']
+          .filter(Boolean)
+          .join(' · ')}
       </span>
       <span className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</span>
       {goal.target_date ? (
         <span className={cn('text-body font-medium', dark ? 'opacity-85' : 'opacity-72')}>
-          Target {formatDate(goal.target_date)}
+          {t('Target {date}', { date: formatDate(goal.target_date) })}
         </span>
       ) : null}
       <span className={cn('text-body font-medium', dark ? 'opacity-85' : 'opacity-72')}>
-        Visible to: {visibilityOf(goal.visibility).label}
+        {t('Visible to: {label}', { label: t(visibilityOf(goal.visibility).label) })}
       </span>
       <GoalSteps steps={goal.steps} />
       <Link
@@ -285,7 +286,7 @@ function CreatedGoalCard({ goal: created, rises }: { goal: Goal; rises: boolean 
         viewTransition
         className="mt-1 inline-flex min-h-[46px] items-center self-start rounded-full border-[1.5px] border-current px-5 text-body font-bold transition active:scale-97"
       >
-        Open goal
+        {t('Open goal')}
       </Link>
     </div>
   )

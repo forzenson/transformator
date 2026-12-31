@@ -1,5 +1,6 @@
 import { Globe, Lock, Users, type LucideIcon } from 'lucide-react'
 import type { Visibility } from '../api/types'
+import { t } from '../lib/i18n'
 import { visibilities } from '../lib/visibility'
 import { Chip } from './Chip'
 
@@ -26,7 +27,7 @@ export function VisibilityPicker({ label, value, onChange }: Props) {
               onClick={() => onChange(o.value)}
               icon={<Icon aria-hidden="true" size={16} />}
             >
-              {o.label}
+              {t(o.label)}
             </Chip>
           )
         })}

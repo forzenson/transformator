@@ -8,7 +8,7 @@ import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { EmptyState, ErrorState, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
-import { plural } from '../../lib/format'
+import { plural, t } from '../../lib/i18n'
 
 /** Every participant with a scored goal, ranked by the points of their done goals. */
 export function RatingScreen() {
@@ -17,13 +17,15 @@ export function RatingScreen() {
 
   return (
     <Screen tone="lime">
-      <ScreenHeader title="Rating" subtitle={rating.data ? plural(rating.data.length, 'participant') : null} />
+      <ScreenHeader title={t('Rating')} subtitle={rating.data ? plural(rating.data.length, 'participant') : null} />
       {rating.isPending ? (
         <Loading />
       ) : rating.isError ? (
         <ErrorState error={rating.error} onRetry={() => rating.refetch()} />
       ) : rating.data.length === 0 ? (
-        <EmptyState title="No one is rated yet">Set a goal with the Coach and finish it to earn points.</EmptyState>
+        <EmptyState title={t('No one is rated yet')}>
+          {t('Set a goal with the Coach and finish it to earn points.')}
+        </EmptyState>
       ) : (
         <ol className="flex flex-wrap gap-pack">
           {rating.data.map((p, i) => {
@@ -50,12 +52,12 @@ function Name({ participant: p, isMe, className }: Props & { className?: string 
   return (
     <p className={cn('flex gap-1 font-extrabold', className)}>
       <span className="truncate">{p.display_name}</span>
-      {isMe ? <span className="shrink-0 font-semibold"> (you)</span> : null}
+      {isMe ? <span className="shrink-0 font-semibold"> {t('(you)')}</span> : null}
     </p>
   )
 }
 
-const summary = (p: Participant) => `${plural(p.completed, 'achievement')} · ${p.active} in progress`
+const summary = (p: Participant) => `${plural(p.completed, 'achievement')} · ${t('{n} in progress', { n: p.active })}`
 
 /** One of the first three: the leader across the whole width in onyx, the next two side by side. */
 function TopCard({ participant: p, isMe, first }: Props & { first: boolean }) {
@@ -70,7 +72,7 @@ function TopCard({ participant: p, isMe, first }: Props & { first: boolean }) {
     >
       <div className="flex items-start justify-between gap-2">
         <span className={cn('font-display', first ? 'text-[104px] leading-[0.8] text-lime' : 'text-figure')}>
-          <span className="sr-only">Place {p.rank}</span>
+          <span className="sr-only">{t('Place {rank}', { rank: p.rank })}</span>
           <span aria-hidden="true">{p.rank}</span>
         </span>
         <Avatar
@@ -85,7 +87,7 @@ function TopCard({ participant: p, isMe, first }: Props & { first: boolean }) {
       </div>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <span className="font-display text-count">
-          {p.points} <span className="text-badge">pts</span>
+          {p.points} <span className="text-badge">{t('pts', { n: p.points })}</span>
         </span>
         <RankBadge points={p.points} />
       </div>
@@ -101,7 +103,7 @@ function Row({ participant: p, isMe }: Props) {
       className="flex items-center gap-3 rounded-card bg-white p-3.5 text-onyx transition active:scale-[0.99]"
     >
       <span className="min-w-8 text-center font-display text-section">
-        <span className="sr-only">Place {p.rank}</span>
+        <span className="sr-only">{t('Place {rank}', { rank: p.rank })}</span>
         <span aria-hidden="true">{p.rank}</span>
       </span>
       <Avatar name={p.display_name} url={p.avatar_url} size="size-11 text-action" />
@@ -111,7 +113,7 @@ function Row({ participant: p, isMe }: Props) {
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <span className="font-display text-section whitespace-nowrap">
-          {p.points} <span className="text-badge">pts</span>
+          {p.points} <span className="text-badge">{t('pts', { n: p.points })}</span>
         </span>
         <RankBadge points={p.points} />
       </div>

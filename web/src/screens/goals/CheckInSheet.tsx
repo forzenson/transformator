@@ -8,6 +8,7 @@ import { ErrorText } from '../../components/States'
 import { canExtend, localDay, pointsAfterExtending } from '../../lib/checkIn'
 import { formatDate } from '../../lib/format'
 import { CompleteForm } from './CompleteGoalSheet'
+import { t, type Key } from '../../lib/i18n'
 
 export type CheckInStep = 'ask' | 'done' | 'extend'
 
@@ -23,7 +24,7 @@ type Props = {
   onAnswered: () => void
 }
 
-const titles: Record<CheckInStep, string> = {
+const titles: Record<CheckInStep, Key> = {
   ask: 'How did it go?',
   done: 'I did it',
   extend: 'Need more time',
@@ -32,7 +33,7 @@ const titles: Record<CheckInStep, string> = {
 /** Asks about a goal past its target date, and takes the answer. */
 export function CheckInSheet({ goal, step, onStep, token, onClose, onAnswered }: Props) {
   return (
-    <Sheet open={!!goal} title={titles[step]} page={`${goal?.id} ${step}`} token={token} onClose={onClose}>
+    <Sheet open={!!goal} title={t(titles[step])} page={`${goal?.id} ${step}`} token={token} onClose={onClose}>
       {!goal ? null : step === 'ask' ? (
         <div key={goal.id} className="flex flex-col gap-4">
           <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>
@@ -48,7 +49,7 @@ export function CheckInSheet({ goal, step, onStep, token, onClose, onAnswered }:
           )}
           {onStep ? (
             <Button variant="ghost" onClick={() => onStep('ask')}>
-              Back
+              {t('Back')}
             </Button>
           ) : null}
         </div>
@@ -63,10 +64,16 @@ export function CheckInNote({ goal }: { goal: Goal }) {
   return (
     <p className="text-body font-medium">
       {goal.expired
-        ? 'Its date passed and there was no answer, so it moved here. You can still bring it back or mark it done.'
-        : `Its date was ${formatDate(goal.target_date ?? '')}. Without an answer it moves to Abandoned ${
-            until ? `on ${formatDate(localDay(0, new Date(until)))}` : 'after 14 days'
-          }; you can bring it back from there.`}
+        ? t('Its date passed and there was no answer, so it moved here. You can still bring it back or mark it done.')
+        : until
+          ? t(
+              'Its date was {date}. Without an answer it moves to Abandoned on {until}; you can bring it back from there.',
+              { date: formatDate(goal.target_date ?? ''), until: formatDate(localDay(0, new Date(until))) },
+            )
+          : t(
+              'Its date was {date}. Without an answer it moves to Abandoned after 14 days; you can bring it back from there.',
+              { date: formatDate(goal.target_date ?? '') },
+            )}
     </p>
   )
 }
@@ -76,32 +83,33 @@ type AnswersProps = { goal: Goal; onPick: (s: CheckInStep) => void; onAnswered?:
 export function CheckInAnswers({ goal, onPick, onAnswered }: AnswersProps) {
   const abandon = useAbandonGoal(goal.id)
   function letGo() {
-    const both = goal.partner && !goal.partner_done ? ` It ends for ${goal.partner.display_name} too.` : ''
-    if (!window.confirm(`Let “${goal.title}” go? It earns no points and cannot be reopened.${both}`)) return
+    const asks = [t('Let “{title}” go? It earns no points and cannot be reopened.', { title: goal.title })]
+    if (goal.partner && !goal.partner_done) asks.push(t('It ends for {name} too.', { name: goal.partner.display_name }))
+    if (!window.confirm(asks.join(' '))) return
     abandon.mutate(undefined, { onSuccess: onAnswered })
   }
   return (
     <div className="flex flex-col gap-2">
       <Button block variant="answer" disabled={abandon.isPending} onClick={() => onPick('done')}>
-        I did it
+        {t('I did it')}
       </Button>
       {canExtend(goal) ? (
         <Button block variant="answer" disabled={abandon.isPending} onClick={() => onPick('extend')}>
-          Need more time
+          {t('Need more time')}
         </Button>
       ) : null}
       {goal.owner && !goal.expired ? (
         <Button block variant="answer" onClick={letGo} loading={abandon.isPending}>
-          Let it go
+          {t('Let it go')}
         </Button>
       ) : null}
       {!goal.owner ? (
         <p className="text-body font-medium opacity-72">
-          Only {goal.partner?.display_name}, who made this goal, can move its date or let it go.
+          {t('Only {name}, who made this goal, can move its date or let it go.', { name: goal.partner?.display_name })}
         </p>
       ) : goal.partner_done ? (
         <p className="text-body font-medium opacity-72">
-          {goal.partner?.display_name} has finished it, so its date can no longer move.
+          {t('{name} has finished it, so its date can no longer move.', { name: goal.partner?.display_name })}
         </p>
       ) : null}
       <ErrorText error={refusal(abandon.error)} />
@@ -121,12 +129,19 @@ function ExtendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
       <p className="text-goal-sm font-extrabold wrap-break-word">{goal.title}</p>
       {goal.points > 0 ? (
         <p className="text-body font-medium">
-          A new date halves the points: {goal.points_each} becomes {pointsAfterExtending(goal)}
-          {goal.bonus ? ' for each of you' : ''}.
+          {goal.bonus
+            ? t('A new date halves the points: {points} becomes {left} for each of you.', {
+                points: goal.points_each,
+                left: pointsAfterExtending(goal),
+              })
+            : t('A new date halves the points: {points} becomes {left}.', {
+                points: goal.points_each,
+                left: pointsAfterExtending(goal),
+              })}
         </p>
       ) : null}
       <Input
-        label="New target date"
+        label={t('New target date')}
         type="date"
         required
         min={localDay()}
@@ -134,7 +149,7 @@ function ExtendForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
         onChange={(e) => setDate(e.target.value)}
       />
       <Button type="submit" block disabled={!date} loading={extend.isPending}>
-        Set new date
+        {t('Set new date')}
       </Button>
       <ErrorText error={refusal(extend.error)} />
     </form>

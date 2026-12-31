@@ -167,6 +167,12 @@ keep that.
 `POST /api/conversations/{id}/messages` stores the message, sends the whole
 conversation to the AI provider (`internal/ai`), stores its reply and creates
 the goals it proposed, with the category and points it chose.
+A client sends the app's language in `Accept-Language` (`en`, `ru` or `uk`; the
+first one counts, anything else is English): the coach writes the goals it
+creates in it, and others see them in the language of whoever made them. A
+standard category is always stored by its English name (`Sport`, `Health`…),
+which the client shows in its own language; so are error messages, which the
+server answers in English.
 With `AI_PROVIDER=claude` the coach (Claude Sonnet 5.5 by default) talks the
 participant into a concrete, measurable, time-bound and realistic achievement,
 proposes it (title, deadline, points, first steps) and asks, calling the

@@ -4,6 +4,7 @@ import type { DevLoginResponse } from '../api/types'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { ErrorText } from '../components/States'
+import { t } from '../lib/i18n'
 
 /** Sign in, or create an account, with an email and any password. */
 export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void }) {
@@ -27,22 +28,22 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
     <form
       onSubmit={onSubmit}
       className="flex flex-col gap-4"
-      aria-label={creating ? 'Create account' : 'Sign in with email'}
+      aria-label={creating ? t('Create account') : t('Sign in with email')}
     >
       {creating ? (
         <Input
-          label="Name"
+          label={t('Name')}
           name="display_name"
           autoComplete="name"
           maxLength={80}
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Shown in the Rating"
+          placeholder={t('Shown in the Rating')}
         />
       ) : null}
       <Input
-        label="Email"
+        label={t('Email')}
         name="email"
         type="email"
         autoComplete="email"
@@ -51,7 +52,7 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
         onChange={(e) => setEmail(e.target.value)}
       />
       <Input
-        label="Password"
+        label={t('Password')}
         name="password"
         type="password"
         autoComplete={creating ? 'new-password' : 'current-password'}
@@ -65,10 +66,10 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
         loading={busy}
         disabled={!email.trim() || !password || tooLong || (creating && !name.trim())}
       >
-        {creating ? 'Create account' : 'Sign in'}
+        {creating ? t('Create account') : t('Sign in')}
       </Button>
       {tooLong ? (
-        <p className="text-body font-semibold text-crimson">The password is too long (at most 72 bytes).</p>
+        <p className="text-body font-semibold text-crimson">{t('The password is too long (at most 72 bytes).')}</p>
       ) : null}
       <ErrorText error={creating ? register.error : login.error} />
       <button
@@ -80,7 +81,7 @@ export function EmailSignIn({ onDone }: { onDone: (r: DevLoginResponse) => void 
           register.reset()
         }}
       >
-        {creating ? 'I have an account: sign in' : 'New here? Create an account'}
+        {creating ? t('I have an account: sign in') : t('New here? Create an account')}
       </button>
     </form>
   )

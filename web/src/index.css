@@ -3,6 +3,17 @@
 @import '@fontsource/staatliches/latin-ext-400.css';
 @import '@fontsource-variable/manrope';
 
+/* Staatliches has no Cyrillic: this stands in for it in Russian and Ukrainian headlines. */
+@font-face {
+  font-family: 'Display Cyrillic';
+  src: url('@fontsource/fira-sans-extra-condensed/files/fira-sans-extra-condensed-cyrillic-700-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 94%;
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+}
+
 /*
  * The design tokens: every colour, font, size and radius a component may use.
  * Secondary text is onyx at 72%, or white at 85% on teal and crimson. Which text goes on which card is in
@@ -17,8 +28,8 @@
   --color-crimson: #6a0136;
 
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  /* Capitals only, one weight, no Cyrillic: titles and figures, never what people write. */
-  --font-display: 'Staatliches', 'Manrope Variable', ui-sans-serif, sans-serif;
+  /* Capitals only, one weight, Cyrillic from another face: titles and figures, never what people write. */
+  --font-display: 'Staatliches', 'Display Cyrillic', 'Manrope Variable', ui-sans-serif, sans-serif;
 
   --text-screen: 56px;
   --text-screen--line-height: 0.95;
@@ -110,6 +121,8 @@ body {
 /* Numerals and capitals of the display face; it has a single weight. */
 .font-display {
   font-weight: 400;
+  /* Staatliches draws small letters as capitals; the Cyrillic face does not. */
+  text-transform: uppercase;
 }
 
 /* Two rings, so the focus shows on every card colour. */

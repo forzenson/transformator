@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { useFriends } from '../../api/hooks/friends'
 import { Avatar } from '../../components/Avatar'
-import { plural } from '../../lib/format'
+import { plural, t } from '../../lib/i18n'
 
 const FACES = 4
 
@@ -17,10 +17,10 @@ export function FriendsBlock() {
       className="flex min-h-20 items-center gap-3 rounded-card bg-white p-5 text-onyx transition active:scale-[0.99]"
     >
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-section">Friends</span>
+        <span className="block font-display text-section">{t('Friends')}</span>
         {data ? (
           <span className="block text-body font-medium opacity-72">
-            {data.friends.length > 0 ? plural(data.friends.length, 'friend') : 'Add your first friend'}
+            {data.friends.length > 0 ? plural(data.friends.length, 'friend') : t('Add your first friend')}
           </span>
         ) : null}
       </span>

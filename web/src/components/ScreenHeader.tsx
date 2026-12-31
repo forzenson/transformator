@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { cn } from '../lib/cn'
+import { t } from '../lib/i18n'
 
 type Props = {
   title: string
@@ -30,7 +31,7 @@ export function ScreenHeader({ title, subtitle, actions, back, written }: Props)
         back ? 'pt-[calc(16px+env(safe-area-inset-top))]' : 'pt-[calc(32px+env(safe-area-inset-top))]',
       )}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {back ? <BackLink to={back} /> : text}
         {actions}
       </div>
@@ -44,7 +45,7 @@ export function BackLink({ to }: { to: string }) {
     <Link
       to={to}
       viewTransition
-      aria-label="Back"
+      aria-label={t('Back')}
       className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border-[1.5px] border-current transition active:scale-95"
     >
       <ArrowLeft aria-hidden="true" size={20} />

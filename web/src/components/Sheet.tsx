@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { LEAVE, leave } from '../lib/leave'
 import { noteSheet, topSheet } from '../lib/openSheets'
 import { IconButton } from './IconButton'
+import { t } from '../lib/i18n'
 
 type Props = {
   open: boolean
@@ -111,7 +112,7 @@ export function Sheet({ open, title, page, token, onClose, children }: Props) {
       >
         <div className="mb-5 flex items-center justify-between gap-3">
           <h2 className="font-display text-sheet">{title}</h2>
-          <IconButton label="Close" onClick={onClose}>
+          <IconButton label={t('Close')} onClick={onClose}>
             <X aria-hidden="true" size={20} />
           </IconButton>
         </div>

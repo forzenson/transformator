@@ -15,12 +15,13 @@ import { Sheet } from '../../components/Sheet'
 import { EmptyState, ErrorState, ErrorText, Loading } from '../../components/States'
 import { cn } from '../../lib/cn'
 import { AddFriendSheet } from './AddFriendSheet'
+import { t, type Key } from '../../lib/i18n'
 
 const tabs = [
   { id: 'friends', label: 'Friends' },
   { id: 'requests', label: 'Requests' },
   { id: 'blocked', label: 'Blocked' },
-] as const
+] as const satisfies { id: string; label: Key }[]
 type Tab = (typeof tabs)[number]['id']
 
 export function FriendsScreen() {
@@ -37,23 +38,23 @@ export function FriendsScreen() {
   const asked = lists.data?.incoming.length ?? 0
   return (
     <Screen tone="teal">
-      <ScreenHeader title="Friends" back="/profile" />
-      <ActionBlock label="Add friend" tone="lime" onClick={() => setAdding(true)} />
+      <ScreenHeader title={t('Friends')} back="/profile" />
+      <ActionBlock label={t('Add friend')} tone="lime" onClick={() => setAdding(true)} />
       <div className="relative -mt-overlap flex flex-col gap-pack">
-        <div role="group" aria-label="Lists" className="grid grid-cols-3 gap-1 rounded-full bg-onyx p-1.5">
-          {tabs.map((t) => (
+        <div role="group" aria-label={t('Lists')} className="grid grid-cols-3 gap-1 rounded-full bg-onyx p-1.5">
+          {tabs.map((l) => (
             <button
-              key={t.id}
+              key={l.id}
               type="button"
-              aria-pressed={tab === t.id}
-              onClick={() => setParams(t.id === 'friends' ? {} : { tab: t.id }, { replace: true })}
+              aria-pressed={tab === l.id}
+              onClick={() => setParams(l.id === 'friends' ? {} : { tab: l.id }, { replace: true })}
               className={cn(
                 'flex min-h-11 items-center justify-center gap-1.5 rounded-full text-body font-bold transition',
-                tab === t.id ? 'bg-lime text-onyx' : 'text-white',
+                tab === l.id ? 'bg-lime text-onyx' : 'text-white',
               )}
             >
-              {t.label}
-              {t.id === 'requests' && asked > 0 ? (
+              {t(l.label)}
+              {l.id === 'requests' && asked > 0 ? (
                 <span className="flex size-5 items-center justify-center rounded-full bg-crimson text-label font-extrabold text-white">
                   {asked}
                 </span>
@@ -86,8 +87,8 @@ function Friends({ friends, onAdd }: { friends: Friend[]; onAdd: () => void }) {
   if (menuId && !menu) setMenuId(null)
   if (friends.length === 0)
     return (
-      <EmptyState title="No friends yet" action={<Button onClick={onAdd}>Add friend</Button>}>
-        With friends you do goals together and follow each other’s progress.
+      <EmptyState title={t('No friends yet')} action={<Button onClick={onAdd}>{t('Add friend')}</Button>}>
+        {t('With friends you do goals together and follow each other’s progress.')}
       </EmptyState>
     )
   const wanted = find.trim().replace(/^@/, '').toLowerCase()
@@ -95,16 +96,16 @@ function Friends({ friends, onAdd }: { friends: Friend[]; onAdd: () => void }) {
   return (
     <>
       <div className="rounded-card bg-white p-5 text-onyx">
-        <Input label="Find a friend" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        <Input label={t('Find a friend')} type="search" value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
       {shown.length === 0 ? (
-        <EmptyState title="Nobody found">None of your friends has this name or username.</EmptyState>
+        <EmptyState title={t('Nobody found')}>{t('None of your friends has this name or username.')}</EmptyState>
       ) : (
-        <ul aria-label="Friends" className="flex flex-col gap-pack">
+        <ul aria-label={t('Friends')} className="flex flex-col gap-pack">
           {shown.map((f) => (
             <Row key={f.id} person={f} opens>
               <IconButton
-                label={`More about ${f.display_name}`}
+                label={t('More about {name}', { name: f.display_name })}
                 size="sm"
                 className="z-10"
                 onClick={() => setMenuId(f.id)}
@@ -133,7 +134,10 @@ function FriendMenu({ friend, onClose }: { friend: Friend | null; onClose: () =>
   function onRemove() {
     if (
       window.confirm(
-        `Remove ${name} from friends? They no longer see what you show only to friends. Goals you are doing together go on.`,
+        t(
+          'Remove {name} from friends? They no longer see what you show only to friends. Goals you are doing together go on.',
+          { name },
+        ),
       )
     )
       remove.mutate(friend!.id, { onSuccess: close })
@@ -142,7 +146,7 @@ function FriendMenu({ friend, onClose }: { friend: Friend | null; onClose: () =>
     <Sheet open={!!friend} title={name} onClose={close}>
       <div className="flex flex-col gap-2">
         <Button variant="secondary" block onClick={onRemove} loading={remove.isPending} disabled={busy}>
-          Remove friend
+          {t('Remove friend')}
         </Button>
         <Button
           variant="danger"
@@ -151,7 +155,7 @@ function FriendMenu({ friend, onClose }: { friend: Friend | null; onClose: () =>
           loading={block.isPending}
           disabled={busy}
         >
-          Block
+          {t('Block')}
         </Button>
         <ErrorText error={remove.error ?? block.error} />
       </div>
@@ -161,16 +165,21 @@ function FriendMenu({ friend, onClose }: { friend: Friend | null; onClose: () =>
 
 const confirmBlock = (name: string) =>
   window.confirm(
-    `Block ${name}? You no longer see each other, and they cannot send you requests or invitations. Goals you are doing together end up with whoever made them; if one of you has finished, each keeps their own.`,
+    t(
+      'Block {name}? You no longer see each other, and they cannot send you requests or invitations. Goals you are doing together end up with whoever made them; if one of you has finished, each keeps their own.',
+      { name },
+    ),
   )
 
 function Requests({ lists: { incoming, outgoing } }: { lists: FriendLists }) {
   if (incoming.length + outgoing.length === 0)
     return (
-      <EmptyState title="No requests">Requests to be friends, yours and to you, wait here for an answer.</EmptyState>
+      <EmptyState title={t('No requests')}>
+        {t('Requests to be friends, yours and to you, wait here for an answer.')}
+      </EmptyState>
     )
   return (
-    <ul aria-label="Requests" className="flex flex-col gap-pack">
+    <ul aria-label={t('Requests')} className="flex flex-col gap-pack">
       {incoming.map((p) => (
         <Incoming key={p.id} person={p} />
       ))}
@@ -194,30 +203,30 @@ function Incoming({ person }: { person: Friend }) {
         <>
           <div className="flex flex-wrap gap-2">
             <Button
-              aria-label={`Accept ${name}`}
+              aria-label={t('Accept {name}', { name })}
               loading={accept.isPending}
               disabled={busy}
               onClick={() => accept.mutate(person.id)}
             >
-              Accept
+              {t('Accept')}
             </Button>
             <Button
               variant="secondary"
-              aria-label={`Decline ${name}`}
+              aria-label={t('Decline {name}', { name })}
               loading={decline.isPending}
               disabled={busy}
               onClick={() => decline.mutate(person.id)}
             >
-              Decline
+              {t('Decline')}
             </Button>
             <Button
               variant="ghost"
-              aria-label={`Block ${name}`}
+              aria-label={t('Block {name}', { name })}
               loading={block.isPending}
               disabled={busy}
               onClick={() => confirmBlock(name) && block.mutate(person.id)}
             >
-              Block
+              {t('Block')}
             </Button>
           </div>
           <ErrorText error={accept.error ?? decline.error ?? block.error} />
@@ -235,14 +244,14 @@ function Outgoing({ person }: { person: Friend }) {
       below={
         <>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-body font-medium opacity-72">You asked, no answer yet</p>
+            <p className="text-body font-medium opacity-72">{t('You asked, no answer yet')}</p>
             <Button
               variant="secondary"
-              aria-label={`Take back the request to ${person.display_name}`}
+              aria-label={t('Take back the request to {name}', { name: person.display_name })}
               loading={drop.isPending}
               onClick={() => drop.mutate(person.id)}
             >
-              Take back
+              {t('Take back')}
             </Button>
           </div>
           <ErrorText error={drop.error} />
@@ -254,9 +263,13 @@ function Outgoing({ person }: { person: Friend }) {
 
 function Blocked({ people }: { people: Friend[] }) {
   if (people.length === 0)
-    return <EmptyState title="Nobody is blocked">People you block do not see you, and you do not see them.</EmptyState>
+    return (
+      <EmptyState title={t('Nobody is blocked')}>
+        {t('People you block do not see you, and you do not see them.')}
+      </EmptyState>
+    )
   return (
-    <ul aria-label="Blocked" className="flex flex-col gap-pack">
+    <ul aria-label={t('Blocked')} className="flex flex-col gap-pack">
       {people.map((p) => (
         <BlockedRow key={p.id} person={p} />
       ))}
@@ -270,11 +283,11 @@ function BlockedRow({ person }: { person: Friend }) {
     <Row person={person} below={unblock.error ? <ErrorText error={unblock.error} /> : null}>
       <Button
         variant="secondary"
-        aria-label={`Unblock ${person.display_name}`}
+        aria-label={t('Unblock {name}', { name: person.display_name })}
         loading={unblock.isPending}
         onClick={() => unblock.mutate(person.id)}
       >
-        Unblock
+        {t('Unblock')}
       </Button>
     </Row>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { getLang, t } from '../lib/i18n'
 
 type GoogleId = {
   initialize: (o: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: 'popup' }) => void
@@ -10,14 +11,14 @@ declare global {
   }
 }
 
-const SCRIPT = 'https://accounts.google.com/gsi/client?hl=en'
+const SCRIPT = 'https://accounts.google.com/gsi/client?hl='
 let loading: Promise<void> | null = null
 
 function loadScript() {
   if (window.google?.accounts.id) return Promise.resolve()
   loading ??= new Promise<void>((resolve, reject) => {
     const s = document.createElement('script')
-    s.src = SCRIPT
+    s.src = SCRIPT + getLang()
     s.async = true
     s.onload = () => resolve()
     s.onerror = () => {
@@ -52,7 +53,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
           shape: 'pill',
           text: 'continue_with',
           width: 300,
-          locale: 'en',
+          locale: getLang(),
         })
       },
       () => live && setFailed(true),
@@ -65,7 +66,7 @@ export function GoogleButton({ clientId, onCredential }: { clientId: string; onC
   if (failed)
     return (
       <p className="text-center text-body font-semibold text-crimson">
-        Google sign-in did not load. Check your connection.
+        {t('Google sign-in did not load. Check your connection.')}
       </p>
     )
   return <div ref={el} className="flex min-h-11 justify-center" data-testid="google-button" />

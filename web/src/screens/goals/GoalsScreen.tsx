@@ -13,7 +13,6 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { withStandard } from '../../lib/categories'
 import { checkingIn } from '../../lib/checkIn'
 import { cn } from '../../lib/cn'
-import { plural } from '../../lib/format'
 import {
   appliedFilters,
   defaultFilters,
@@ -24,6 +23,7 @@ import {
 } from '../../lib/goalFilters'
 import { FilterSheet } from './FilterSheet'
 import { GoalRequests } from './GoalRequests'
+import { plural, errorText, t } from '../../lib/i18n'
 
 export function GoalsScreen() {
   const goals = useGoals()
@@ -45,15 +45,15 @@ export function GoalsScreen() {
   const apply = (f: GoalFilters) => setParams(writeFilters(f), { replace: true })
   const close = () => setFiltering(false)
 
-  const kind = filters.status === 'all' ? 'goal' : `${filters.status} goal`
+  const kind = filters.status === 'all' ? 'goal' : (`${filters.status} goal` as const)
   return (
     <Screen tone="onyx" wide>
       <ScreenHeader
-        title="My Goals"
+        title={t('My Goals')}
         subtitle={goals.data ? plural(shown.length, kind) : null}
         actions={
           <IconButton
-            label={applied.length > 0 ? `Filters, ${applied.length} applied` : 'Filters'}
+            label={applied.length > 0 ? t('Filters, {n} applied', { n: applied.length }) : t('Filters')}
             onClick={() => setFiltering(true)}
             size="lg"
             className="border-white/50"
@@ -72,12 +72,12 @@ export function GoalsScreen() {
       />
       <GoalRequests />
       {applied.length > 0 ? (
-        <ul aria-label="Applied filters" className="mb-3 flex flex-wrap gap-1.5">
+        <ul aria-label={t('Applied filters')} className="mb-3 flex flex-wrap gap-1.5">
           {applied.map((a) => (
             <li key={a.label} className="max-w-full">
               <button
                 type="button"
-                aria-label={`Remove filter ${a.label}`}
+                aria-label={t('Remove filter {label}', { label: a.label })}
                 onClick={() => apply(a.without)}
                 className="inline-flex h-11 max-w-full items-center gap-2 rounded-full border-[1.5px] border-white/50 px-4 text-body font-semibold transition active:scale-97"
               >
@@ -88,34 +88,36 @@ export function GoalsScreen() {
           ))}
         </ul>
       ) : null}
-      <ActionBlock label="Add goal" tone="lime" loading={chat.isPending} onClick={addGoal} />
+      <ActionBlock label={t('Add goal')} tone="lime" loading={chat.isPending} onClick={addGoal} />
       {/* The first card, or the message, overlaps Add goal's bottom edge. */}
       <div className="relative -mt-overlap">
         {chat.isError ? (
           <div className="mb-2">
-            <MessageCard role="alert" title="Could not open a chat with the Coach">
-              {chat.error.message}
+            <MessageCard role="alert" title={t('Could not open a chat with the Coach')}>
+              {errorText(chat.error)}
             </MessageCard>
           </div>
         ) : null}
         {goals.isPending ? (
-          <MessageCard role="status" title="Loading your goals…" />
+          <MessageCard role="status" title={t('Loading your goals…')} />
         ) : goals.isError ? (
           <MessageCard
             role="alert"
-            title="Could not load your goals"
-            action={{ label: 'Try again', run: () => goals.refetch() }}
+            title={t('Could not load your goals')}
+            action={{ label: t('Try again'), run: () => goals.refetch() }}
           >
-            {goals.error.message}
+            {errorText(goals.error)}
           </MessageCard>
         ) : goals.data.length === 0 ? (
-          <MessageCard title="No goals yet">Tell the Coach what you want to achieve.</MessageCard>
+          <MessageCard title={t('No goals yet')}>{t('Tell the Coach what you want to achieve.')}</MessageCard>
         ) : shown.length === 0 ? (
           <MessageCard
-            title={applied.length > 0 ? 'No goals match' : 'No active goals'}
-            action={applied.length > 0 ? { label: 'Reset filters', run: () => apply(defaultFilters) } : undefined}
+            title={applied.length > 0 ? t('No goals match') : t('No active goals')}
+            action={applied.length > 0 ? { label: t('Reset filters'), run: () => apply(defaultFilters) } : undefined}
           >
-            {applied.length > 0 ? 'Nothing fits these filters.' : 'Finished and abandoned ones are under Filters.'}
+            {applied.length > 0
+              ? t('Nothing fits these filters.')
+              : t('Finished and abandoned ones are under Filters.')}
           </MessageCard>
         ) : (
           <GoalList goals={shown} />

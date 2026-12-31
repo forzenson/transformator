@@ -1,3 +1,4 @@
+import { getLang } from '../lib/i18n'
 import { clearToken, getToken } from '../auth/token'
 
 /** The API's error shape: `{"error": {"code": "not_found", "message": "…"}}`. */
@@ -36,7 +37,8 @@ type RequestOptions = {
  */
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, blob, form, auth = true, signal } = opts
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  // The coach writes goals in the app's language.
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': getLang() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (blob) headers['Content-Type'] = blob.type || 'application/octet-stream'
   const token = auth ? getToken() : null

@@ -14,6 +14,7 @@ import { Input } from '../../components/Input'
 import { Sheet } from '../../components/Sheet'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
 import type { Tone } from '../../lib/tones'
+import { t } from '../../lib/i18n'
 
 /** What each of the two gets; the server counts it the same way. */
 const withFriend = (points: number) => Math.ceil(points * 1.5)
@@ -26,7 +27,7 @@ export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
   return (
     <Card tone={tone} className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-section">Together</h2>
+        <h2 className="font-display text-section">{t('Together')}</h2>
         {goal.points > 0 && (goal.bonus || !goal.partner) ? <BonusBadge /> : null}
       </div>
       {goal.partner ? (
@@ -35,12 +36,15 @@ export function TogetherCard({ goal, tone }: { goal: Goal; tone: Tone }) {
         <>
           <p className="text-body font-medium">
             {goal.points > 0
-              ? `Do it with a friend: you share the steps, and once you have both done it, each of you gets ${withFriend(goal.points)} points, not ${goal.points}.`
-              : 'Do it with a friend: you share the steps.'}
+              ? t(
+                  'Do it with a friend: you share the steps, and once you have both done it, each of you gets {each} points, not {points}.',
+                  { each: withFriend(goal.points), points: goal.points },
+                )
+              : t('Do it with a friend: you share the steps.')}
           </p>
           <Invited goalId={goal.id} />
           <Button variant="secondary" className="self-start" onClick={() => setInviting(true)}>
-            Invite a friend
+            {t('Invite a friend')}
           </Button>
           <InviteSheet goalId={goal.id} open={inviting} onClose={() => setInviting(false)} />
         </>
@@ -54,13 +58,22 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
   const alone = useFinishAlone(goal.id)
   const navigate = useNavigate()
   function onLeave() {
-    const then = goal.partner_done ? `It is done for ${name}` : `${name} goes on alone`
-    if (!window.confirm(`Leave “${goal.title}”? ${then}, and you get no points for it.`)) return
+    const ask = goal.partner_done
+      ? t('Leave “{title}”? It is done for {name}, and you get no points for it.', { title: goal.title, name })
+      : t('Leave “{title}”? {name} goes on alone, and you get no points for it.', { title: goal.title, name })
+    if (!window.confirm(ask)) return
     leave.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true, viewTransition: true }) })
   }
   function onAlone() {
-    const points = goal.points > 0 ? ` You get ${goal.points} points, not ${goal.points_each}.` : ''
-    if (!window.confirm(`Stop waiting for ${name}?${points} ${name} goes on alone.`)) return
+    const ask =
+      goal.points > 0
+        ? t('Stop waiting for {name}? You get {points} points, not {each}. {name} goes on alone.', {
+            name,
+            points: goal.points,
+            each: goal.points_each,
+          })
+        : t('Stop waiting for {name}? {name} goes on alone.', { name })
+    if (!window.confirm(ask)) return
     alone.mutate(undefined, {
       onSuccess: (g) => navigate(`/goals/${g.id}`, { replace: true, state: { from: goal.id } }),
     })
@@ -72,26 +85,32 @@ function Partner({ goal, name, avatar }: { goal: Goal; name: string; avatar: str
         <p className="min-w-0 flex-1 text-body font-bold wrap-break-word">
           {name}
           <span className="block font-medium opacity-72">
-            {goal.owner ? 'Your partner' : 'Made this goal'}
-            {goal.points > 0 ? ` · ${goal.points_each} pts for each of you` : ''}
+            {goal.owner ? t('Your partner') : t('Made this goal')}
+            {goal.points > 0 ? ` · ${t('{points} pts for each of you', { points: goal.points_each })}` : ''}
           </span>
         </p>
       </div>
       {goal.status === 'active' && (goal.me_done || goal.partner_done) ? (
         <p role="status" className="text-body font-medium">
           {goal.me_done
-            ? `You have done it. Waiting for ${name} to finish${goal.points > 0 ? ': then you both get the points' : ''}.`
-            : `${name} has done it. Your turn: mark it as done with your own proof${goal.points > 0 ? ', and you both get the points' : ''}.`}
+            ? goal.points > 0
+              ? t('You have done it. Waiting for {name} to finish: then you both get the points.', { name })
+              : t('You have done it. Waiting for {name} to finish.', { name })
+            : goal.points > 0
+              ? t('{name} has done it. Your turn: mark it as done with your own proof, and you both get the points.', {
+                  name,
+                })
+              : t('{name} has done it. Your turn: mark it as done with your own proof.', { name })}
         </p>
       ) : null}
       {goal.status === 'active' && goal.me_done ? (
         <Button variant="secondary" className="self-start" onClick={onAlone} loading={alone.isPending}>
-          Finish without {name}
+          {t('Finish without {name}', { name })}
         </Button>
       ) : null}
       {!goal.owner && goal.status === 'active' && !goal.me_done ? (
         <Button variant="secondary" className="self-start" onClick={onLeave} loading={leave.isPending}>
-          Leave this goal
+          {t('Leave this goal')}
         </Button>
       ) : null}
       <ErrorText error={leave.error ?? alone.error} />
@@ -116,7 +135,7 @@ function Invited({ goalId }: { goalId: string }) {
   if (mine.length === 0) return null
   return (
     <>
-      <ul aria-label="Waiting" className="flex flex-col gap-2">
+      <ul aria-label={t('Waiting')} className="flex flex-col gap-2">
         {mine.map((q) => (
           <li key={q.id} className="flex items-center gap-3">
             <Avatar
@@ -127,17 +146,17 @@ function Invited({ goalId }: { goalId: string }) {
             <p className="min-w-0 flex-1 text-body font-bold wrap-break-word">
               {q.person.display_name}
               <span className="block font-medium opacity-72">
-                {q.incoming ? 'Asks to join: answer in My Goals' : 'Invited, no answer yet'}
+                {q.incoming ? t('Asks to join: answer in My Goals') : t('Invited, no answer yet')}
               </span>
             </p>
             {q.incoming ? null : (
               <Button
                 variant="ghost"
-                aria-label={`Take back the invitation to ${q.person.display_name}`}
+                aria-label={t('Take back the invitation to {name}', { name: q.person.display_name })}
                 disabled={drop.isPending}
                 onClick={() => drop.mutate(q.id)}
               >
-                Take back
+                {t('Take back')}
               </Button>
             )}
           </li>
@@ -158,10 +177,10 @@ function InviteSheet({ goalId, open, onClose }: { goalId: string; open: boolean;
   const wanted = find.trim().toLowerCase()
   const shown = friends?.filter((p) => p.display_name.toLowerCase().includes(wanted)) ?? []
   return (
-    <Sheet open={open} title="Invite" onClose={onClose}>
+    <Sheet open={open} title={t('Invite')} onClose={onClose}>
       <div className="flex flex-col gap-4">
         {friends?.length ? (
-          <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+          <Input label={t('Find by name')} type="search" value={find} onChange={(e) => setFind(e.target.value)} />
         ) : null}
         <ErrorText error={invite.error} />
         {lists.isPending ? (
@@ -170,33 +189,35 @@ function InviteSheet({ goalId, open, onClose }: { goalId: string; open: boolean;
           <ErrorState error={lists.error} onRetry={() => lists.refetch()} />
         ) : friends.length === 0 ? (
           <>
-            <p className="text-body font-medium">Goals are done together with friends, and you have none here yet.</p>
+            <p className="text-body font-medium">
+              {t('Goals are done together with friends, and you have none here yet.')}
+            </p>
             <Link
               to="/friends?add"
               className="inline-flex min-h-[58px] items-center justify-center rounded-full bg-onyx px-5 text-action font-bold text-white transition active:scale-97"
             >
-              Add friend
+              {t('Add friend')}
             </Link>
           </>
         ) : shown.length === 0 ? (
-          <p className="text-body font-medium opacity-72">None of your friends has this name.</p>
+          <p className="text-body font-medium opacity-72">{t('None of your friends has this name.')}</p>
         ) : (
-          <ul aria-label="Friends" className="flex flex-col gap-2">
+          <ul aria-label={t('Friends')} className="flex flex-col gap-2">
             {shown.map((p) => (
               <li key={p.id} className="flex items-center gap-3 rounded-field bg-white py-2 pr-2 pl-3">
                 <Avatar name={p.display_name} url={p.avatar_url} size="size-11 text-body" />
                 <span className="min-w-0 flex-1 text-body font-bold wrap-break-word">{p.display_name}</span>
                 {asked.has(p.id) ? (
-                  <span className="px-3 text-body font-semibold opacity-72">Waiting</span>
+                  <span className="px-3 text-body font-semibold opacity-72">{t('Waiting')}</span>
                 ) : (
                   <Button
                     variant="secondary"
-                    aria-label={`Invite ${p.display_name}`}
+                    aria-label={t('Invite {name}', { name: p.display_name })}
                     disabled={invite.isPending}
                     loading={invite.isPending && invite.variables === p.id}
                     onClick={() => invite.mutate(p.id)}
                   >
-                    Invite
+                    {t('Invite')}
                   </Button>
                 )}
               </li>

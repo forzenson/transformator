@@ -9,6 +9,8 @@ import { Button } from '../components/Button'
 import { Card } from '../components/Card'
 import { Input } from '../components/Input'
 import { ErrorState, ErrorText, Loading } from '../components/States'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import { t } from '../lib/i18n'
 
 /** Only same-app paths, so ?from= cannot send the user to another site. */
 function safeFrom(from: string | null) {
@@ -44,8 +46,11 @@ export function SignInScreen() {
       <div className="px-1">
         <img src="/favicon.svg" alt="" className="mb-5 size-16 rounded-2xl" />
         <h1 className="font-display text-screen">TRANSFORMATOR</h1>
-        <p className="mt-1 text-body font-medium opacity-72">Set real goals with an AI coach. Climb the Rating.</p>
+        <p className="mt-1 text-body font-medium opacity-72">
+          {t('Set real goals with an AI coach. Climb the Rating.')}
+        </p>
       </div>
+      <LanguageSwitch />
       {config.isPending ? (
         <Loading />
       ) : config.isError ? (
@@ -60,7 +65,7 @@ export function SignInScreen() {
               />
               {googleLogin.isPending ? (
                 <p role="status" className="text-center text-body font-semibold">
-                  Signing in…
+                  {t('Signing in…')}
                 </p>
               ) : null}
               <ErrorText error={googleLogin.error} />
@@ -68,28 +73,28 @@ export function SignInScreen() {
           ) : null}
           {config.data.google_client_id ? (
             <p className="flex items-center gap-3 text-body font-medium before:flex-1 before:border-t-2 before:border-dotted before:border-onyx/45 after:flex-1 after:border-t-2 after:border-dotted after:border-onyx/45">
-              or with email
+              {t('or with email')}
             </p>
           ) : null}
           <EmailSignIn onDone={done} />
           {config.data.dev_login_enabled ? (
             <form onSubmit={onSubmit} className="flex flex-col gap-4">
               <Input
-                label="Your name"
+                label={t('Your name')}
                 name="display_name"
                 autoComplete="name"
                 maxLength={80}
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Alex"
+                placeholder={t('e.g. Alex')}
               />
               <Button type="submit" block loading={devLogin.isPending} disabled={!name.trim()}>
-                Continue
+                {t('Continue')}
               </Button>
               <ErrorText error={devLogin.error} />
               <p className="text-label font-medium opacity-72">
-                Dev sign-in: every sign-in creates a new user, no password. For local development only.
+                {t('Dev sign-in: every sign-in creates a new user, no password. For local development only.')}
               </p>
             </form>
           ) : null}

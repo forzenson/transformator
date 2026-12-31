@@ -311,11 +311,25 @@ func TestNewClaudeNeedsAKey(t *testing.T) {
 	}
 }
 
-func TestGoalFieldsAreAskedInEnglish(t *testing.T) {
+func TestGoalFieldsAreAskedInTheGoalLanguage(t *testing.T) {
 	props := CreateGoalTool["input_schema"].(map[string]any)["properties"].(map[string]any)
-	for _, f := range []string{"title", "description", "category"} {
-		if d, _ := props[f].(map[string]any)["description"].(string); !strings.Contains(d, "English") {
-			t.Errorf("%s: the tool must ask for English, got %q", f, d)
+	for _, f := range []string{"title", "description", "steps"} {
+		if d, _ := props[f].(map[string]any)["description"].(string); !strings.Contains(d, "goal language") {
+			t.Errorf("%s: the tool must ask for the goal language, got %q", f, d)
+		}
+	}
+}
+
+func TestClaudeIsToldTheGoalLanguage(t *testing.T) {
+	for lang, want := range map[string]string{"": "English", "en": "English", "ru": "Russian", "uk": "Ukrainian", "xx": "English"} {
+		c, got := fakeAnthropic(t, message("end_turn", text("Hi")))
+		if _, err := c.Reply(context.Background(), Request{Language: lang, History: []Message{{Role: RoleUser, Content: "Hi"}}}); err != nil {
+			t.Fatal(err)
+		}
+		// In the part that changes by turn: the fixed prompt stays cached for everyone.
+		blocks := (*got)[0]["system"].([]any)
+		if turn, _ := json.Marshal(blocks[1]); !strings.Contains(string(turn), "The goal language is "+want+".") {
+			t.Errorf("%q: %s", lang, turn)
 		}
 	}
 }
