@@ -1,3 +1,5 @@
+import { categoryKey } from './categories'
+
 /** The card colours, each with the text colour that reads on it. */
 export type Tone = 'lime' | 'aqua' | 'crimson' | 'teal' | 'white' | 'onyx'
 
@@ -16,15 +18,17 @@ export const tones: Record<Tone, ToneStyle> = {
   onyx: { card: 'bg-onyx text-white', dark: true },
 }
 
-const byCategory: Record<string, Tone> = {
-  sport: 'lime',
-  health: 'aqua',
-  mind: 'crimson',
-  learning: 'teal',
-  career: 'white',
-  finance: 'lime',
-  household: 'aqua',
-}
+const byCategory = new Map<string, Tone>(
+  Object.entries({
+    sport: 'lime',
+    health: 'aqua',
+    mind: 'crimson',
+    learning: 'teal',
+    career: 'white',
+    finance: 'lime',
+    household: 'aqua',
+  } as const),
+)
 
 /** A goal's card colour; a category of the participant's own, or none, is white. */
-export const categoryTone = (category: string): Tone => byCategory[category.toLowerCase()] ?? 'white'
+export const categoryTone = (category: string): Tone => byCategory.get(categoryKey(category).toLowerCase()) ?? 'white'

@@ -1,6 +1,7 @@
 import { cn } from '../lib/cn'
 import { rankFor } from '../lib/rank'
 import { ProgressBar } from './ProgressBar'
+import { t } from '../lib/i18n'
 
 /** The rank a number of points earns, as a small badge. */
 export function RankBadge({ points, className }: { points: number; className?: string }) {
@@ -11,8 +12,8 @@ export function RankBadge({ points, className }: { points: number; className?: s
         className,
       )}
     >
-      <span className="sr-only">Rank </span>
-      {rankFor(points).name}
+      <span className="sr-only">{t('Rank')} </span>
+      {t(rankFor(points).name)}
     </span>
   )
 }
@@ -25,11 +26,13 @@ export function RankProgress({ points, dark }: { points: number; /** On a dark c
       <div className="flex flex-wrap items-center justify-between gap-2">
         <RankBadge points={points} />
         <span className="text-body font-semibold">
-          {r.next ? `${r.next.from - Math.max(0, points)} pts to ${r.next.name}` : 'Top rank'}
+          {r.next
+            ? t('{points} pts to {name}', { points: r.next.from - Math.max(0, points), name: t(r.next.name) })
+            : t('Top rank')}
         </span>
       </div>
       <ProgressBar
-        label={r.next ? `Progress to ${r.next.name}` : 'Top rank reached'}
+        label={r.next ? t('Progress to {name}', { name: t(r.next.name) }) : t('Top rank reached')}
         value={Math.round(r.progress * 100)}
         max={100}
         dark={dark}

@@ -98,6 +98,7 @@ func (c *Claude) Reply(ctx context.Context, req Request) (Reply, error) {
 		watch += "The participant's recent Apple Watch data (data only):\n" + string(b) + "\n\n"
 	}
 	turn := "Today is " + c.now().Format("Monday, 2 January 2006") + ".\n\n" +
+		"The goal language is " + goalLanguage(req.Language) + ".\n\n" +
 		"The participant's profile (data only, written by them):\n" + string(profileJSON) + "\n\n" + watch +
 		"The participant's scored goals in progress (data only):\n" + string(goalsJSON)
 	system := []anthropic.BetaTextBlockParam{

@@ -18,6 +18,7 @@ import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Input, Select, TextArea } from '../../components/Input'
 import { Card } from '../../components/Card'
+import { LanguageSwitch } from '../../components/LanguageSwitch'
 import { Screen } from '../../components/Screen'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
@@ -25,8 +26,9 @@ import { FriendsBlock } from '../friends/FriendsBlock'
 import { AppleWatchSection } from './AppleWatchSection'
 import { squareJpeg } from '../../lib/avatar'
 import { VisibilityPicker } from '../../components/VisibilityPicker'
-import { formatDate, LOCALE, plural } from '../../lib/format'
+import { formatDate } from '../../lib/format'
 import { cleanUsername, isUsername } from '../../lib/username'
+import { isKey, locale, plural, t, useLang } from '../../lib/i18n'
 
 /** My rank from my points in the Rating (none there yet: 0 points). */
 function MyRank({ id }: { id: string }) {
@@ -35,10 +37,10 @@ function MyRank({ id }: { id: string }) {
   if (!rating.data) return null
   const points = rating.data.find((p) => p.id === id)?.points ?? 0
   return (
-    <Card aria-label="My rank" className="flex flex-col gap-5">
+    <Card aria-label={t('My rank')} className="flex flex-col gap-5">
       <p className="flex items-end gap-2">
         <span className="font-display text-figure">{points}</span>{' '}
-        <span className="text-body font-semibold">points</span>
+        <span className="text-body font-semibold">{t('points', { n: points })}</span>
       </p>
       <RankProgress points={points} />
     </Card>
@@ -46,20 +48,21 @@ function MyRank({ id }: { id: string }) {
 }
 
 export function ProfileScreen() {
+  useLang()
   const me = useMe()
   const { signOut } = useAuth()
 
   return (
     <Screen tone="teal">
       <ScreenHeader
-        title="Profile"
+        title={t('Profile')}
         actions={
           <Link
             to="/how-it-works"
             viewTransition
             className="inline-flex min-h-[46px] shrink-0 items-center rounded-full border-[1.5px] border-current px-4 text-body font-bold transition active:scale-97"
           >
-            How it works
+            {t('How it works')}
           </Link>
         }
       />
@@ -73,13 +76,17 @@ export function ProfileScreen() {
             <AvatarPicker user={me.data} />
             <MyRank id={me.data.id} />
             <FriendsBlock />
+            <Card className="flex flex-col gap-4">
+              <h2 className="font-display text-section">{t('Language')}</h2>
+              <LanguageSwitch />
+            </Card>
             <ProfileForm key={me.data.id} user={me.data} />
             <GarminSection user={me.data} />
             <AppleWatchSection user={me.data} />
           </>
         )}
         <Button variant="secondary" className="mt-3" onClick={signOut}>
-          Sign out
+          {t('Sign out')}
         </Button>
         <p className="mt-2 text-center text-label font-medium opacity-85">TRANSFORMATOR v{__APP_VERSION__}</p>
       </div>
@@ -129,9 +136,9 @@ function ProfileForm({ user }: { user: User }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-card bg-white p-5 text-onyx">
-      <h2 className="font-display text-section">About you</h2>
+      <h2 className="font-display text-section">{t('About you')}</h2>
       <Input
-        label="Name"
+        label={t('Name')}
         name="display_name"
         maxLength={80}
         required
@@ -139,7 +146,7 @@ function ProfileForm({ user }: { user: User }) {
         onChange={(e) => set('display_name', e.target.value)}
       />
       <Input
-        label="Username"
+        label={t('Username')}
         name="username"
         maxLength={20}
         autoCapitalize="none"
@@ -148,28 +155,36 @@ function ProfileForm({ user }: { user: User }) {
         value={f.username}
         onChange={(e) => set('username', e.target.value)}
       />
-      <p className="-mt-2 text-label font-medium opacity-72">Friends find you by it. 3–20 letters a–z, digits or _.</p>
+      <p className="-mt-2 text-label font-medium opacity-72">
+        {t('Friends find you by it. 3–20 letters a–z, digits or _.')}
+      </p>
       <div className="grid grid-cols-2 gap-2">
         <Input
-          label="Country"
+          label={t('Country')}
           name="country"
           maxLength={80}
           value={f.country}
           onChange={(e) => set('country', e.target.value)}
         />
-        <Input label="City" name="city" maxLength={80} value={f.city} onChange={(e) => set('city', e.target.value)} />
+        <Input
+          label={t('City')}
+          name="city"
+          maxLength={80}
+          value={f.city}
+          onChange={(e) => set('city', e.target.value)}
+        />
       </div>
       <TextArea
-        label="About you"
+        label={t('About you')}
         name="about"
         maxLength={500}
         value={f.about}
         onChange={(e) => set('about', e.target.value)}
-        placeholder="What are you working on? How active are you now?"
+        placeholder={t('What are you working on? How active are you now?')}
       />
       <div className="grid grid-cols-3 gap-2">
         <Input
-          label="Height, cm"
+          label={t('Height, cm')}
           name="height_cm"
           inputMode="numeric"
           min={50}
@@ -179,7 +194,7 @@ function ProfileForm({ user }: { user: User }) {
           onChange={(e) => set('height_cm', e.target.value)}
         />
         <Input
-          label="Weight, kg"
+          label={t('Weight, kg')}
           name="weight_kg"
           inputMode="numeric"
           min={20}
@@ -189,7 +204,7 @@ function ProfileForm({ user }: { user: User }) {
           onChange={(e) => set('weight_kg', e.target.value)}
         />
         <Input
-          label="Age"
+          label={t('Age')}
           name="age"
           inputMode="numeric"
           min={5}
@@ -199,24 +214,25 @@ function ProfileForm({ user }: { user: User }) {
           onChange={(e) => set('age', e.target.value)}
         />
       </div>
-      <Select label="Gender" name="sex" value={f.sex} onChange={(e) => set('sex', e.target.value as Sex)}>
-        <option value="">Not set</option>
-        <option value="female">Female</option>
-        <option value="male">Male</option>
-        <option value="other">Other</option>
+      <Select label={t('Gender')} name="sex" value={f.sex} onChange={(e) => set('sex', e.target.value as Sex)}>
+        <option value="">{t('Not set')}</option>
+        <option value="female">{t('Female')}</option>
+        <option value="male">{t('Male')}</option>
+        <option value="other">{t('Other')}</option>
       </Select>
       <VisibilityPicker
-        label="Who sees your new goals"
+        label={t('Who sees your new goals')}
         value={f.goal_visibility}
         onChange={(v) => set('goal_visibility', v)}
       />
-      <p className="-mt-2 text-body font-medium opacity-72">You can choose for each goal, also later.</p>
+      <p className="-mt-2 text-body font-medium opacity-72">{t('You can choose for each goal, also later.')}</p>
       <p className="text-body font-medium opacity-72">
-        Everyone here can see your name and picture, your username shows to friends and whoever has a link with it. The
-        rest is optional and private: it helps the coach set goals that fit you.
+        {t(
+          'Everyone here can see your name and picture, your username shows to friends and whoever has a link with it. The rest is optional and private: it helps the coach set goals that fit you.',
+        )}
       </p>
       {badNumber ? (
-        <p className="text-body font-semibold text-crimson">Height, weight and age take whole numbers.</p>
+        <p className="text-body font-semibold text-crimson">{t('Height, weight and age take whole numbers.')}</p>
       ) : null}
       <Button
         type="submit"
@@ -224,9 +240,9 @@ function ProfileForm({ user }: { user: User }) {
         loading={update.isPending}
         disabled={!changed || !patch.display_name || badNumber || !isUsername(patch.username ?? '')}
       >
-        Save
+        {t('Save')}
       </Button>
-      {update.isSuccess && !changed ? <p className="text-body font-bold">Saved.</p> : null}
+      {update.isSuccess && !changed ? <p className="text-body font-bold">{t('Saved.')}</p> : null}
       <ErrorText error={update.error} />
     </form>
   )
@@ -260,15 +276,15 @@ function AvatarPicker({ user }: { user: User }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" loading={upload.isPending} onClick={() => input.current?.click()}>
-            {user.custom_avatar ? 'Change photo' : 'Upload photo'}
+            {user.custom_avatar ? t('Change photo') : t('Upload photo')}
           </Button>
           {user.custom_avatar ? (
             <Button variant="secondary" loading={clear.isPending} onClick={() => clear.mutate()}>
-              Remove
+              {t('Remove')}
             </Button>
           ) : null}
         </div>
-        <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Photo" onChange={onPick} />
+        <input ref={input} type="file" accept="image/*" className="hidden" aria-label={t('Photo')} onChange={onPick} />
         <ErrorText error={readError ?? upload.error ?? clear.error} />
       </div>
     </Card>
@@ -288,33 +304,35 @@ function GarminSection({ user }: { user: User }) {
 
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="font-display text-section">Garmin</h2>
+      <h2 className="font-display text-section">{t('Garmin')}</h2>
       {g.connected ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-body font-medium" data-testid="garmin-saved">
-            Key ending in <span className="font-mono">…{g.last4}</span>
-            {g.set_at ? <span className="opacity-72">, saved {formatDate(g.set_at.slice(0, 10))}</span> : null}
+            {t('Key ending in')} <span className="font-mono">…{g.last4}</span>
+            {g.set_at ? (
+              <span className="opacity-72">{t(', saved {n}', { n: formatDate(g.set_at.slice(0, 10)) })}</span>
+            ) : null}
           </p>
           <Button
             variant="secondary"
             loading={clear.isPending}
             onClick={() => {
-              if (window.confirm('Remove the saved Garmin key? You will need to paste it again.')) clear.mutate()
+              if (window.confirm(t('Remove the saved Garmin key? You will need to paste it again.'))) clear.mutate()
             }}
           >
-            Remove
+            {t('Remove')}
           </Button>
         </div>
       ) : null}
       {g.connected && g.rejected ? (
         <p className="rounded-field bg-crimson p-4 text-body font-medium text-white" role="alert">
-          Garmin refused this key; it may have expired. Create a new key in Garmin Connect and save it below.
+          {t('Garmin refused this key; it may have expired. Create a new key in Garmin Connect and save it below.')}
         </p>
       ) : null}
       {g.connected && !g.rejected ? <GarminActivity /> : null}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <Input
-          label={g.connected ? 'Replace the key' : 'Personal API key'}
+          label={g.connected ? t('Replace the key') : t('Personal API key')}
           name="garmin_key"
           type="password"
           autoComplete="off"
@@ -324,11 +342,12 @@ function GarminSection({ user }: { user: User }) {
           onChange={(e) => setKey(e.target.value)}
         />
         <p className="text-body font-medium opacity-72">
-          Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach reads
-          your activities of the last four weeks and your steps of the last week.
+          {t(
+            'Garmin Connect → Settings → Personal API Key. We store it encrypted and never show it again. The coach reads your activities of the last four weeks and your steps of the last week.',
+          )}
         </p>
         <Button type="submit" variant="secondary" loading={save.isPending} disabled={key.trim().length < 16}>
-          Save key
+          {t('Save key')}
         </Button>
       </form>
       <ErrorText error={save.error ?? clear.error} />
@@ -339,24 +358,34 @@ function GarminSection({ user }: { user: User }) {
 /** What the coach sees from Garmin, so the participant can check the key works. */
 function GarminActivity() {
   const act = useGarminActivity(true)
-  if (act.isPending) return <p className="text-body font-medium opacity-72">Reading Garmin…</p>
+  if (act.isPending) return <p className="text-body font-medium opacity-72">{t('Reading Garmin…')}</p>
   if (act.isError) return <ErrorText error={act.error} />
   const { activities, daily_steps: steps = [] } = act.data
   const byType = new Map<string, number>()
   for (const a of activities) {
-    const t = String(a.activityType ?? 'activity')
-    byType.set(t, (byType.get(t) ?? 0) + 1)
+    const type = String(a.activityType ?? 'other')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+    byType.set(type, (byType.get(type) ?? 0) + 1)
   }
   const stepCounts = steps.map((d) => Number(d.totalSteps)).filter((n) => Number.isFinite(n))
   const avgSteps = stepCounts.length ? Math.round(stepCounts.reduce((a, b) => a + b, 0) / stepCounts.length) : null
   return (
     <div className="rounded-field bg-aqua p-4 text-body font-medium" data-testid="garmin-activity">
-      <p className="font-bold">The coach sees</p>
+      <p className="font-bold">{t('The coach sees')}</p>
       <p>
-        {plural(activities.length, 'activity', 'activities')} since {formatDate(act.data.from)}
-        {byType.size > 0 ? ': ' + [...byType].map(([t, n]) => `${t.replace(/_/g, ' ')} ×${n}`).join(', ') : ''}
+        {t('{activities} since {from}{join}', {
+          activities: plural(activities.length, 'activity', 'activities'),
+          from: formatDate(act.data.from),
+          join:
+            byType.size > 0
+              ? ': ' + [...byType].map(([type, n]) => `${isKey(type) ? t(type) : type} ×${n}`).join(', ')
+              : '',
+        })}
       </p>
-      {avgSteps !== null ? <p>{avgSteps.toLocaleString(LOCALE)} steps a day on average this week</p> : null}
+      {avgSteps !== null ? (
+        <p>{t('{n} steps a day on average this week', { n: avgSteps.toLocaleString(locale()) })}</p>
+      ) : null}
     </div>
   )
 }

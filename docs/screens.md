@@ -49,6 +49,9 @@ to `?from=` after.
 - Dev sign-in creates a new user every time, so signing out loses access to
   that user's data; keep it off in production.
 
+The language switch (EN, RU, UA: `components/LanguageSwitch.tsx`) is above the
+form and in the Profile. See "Texts and languages" below.
+
 ## Coach (chat) — `/` and `/chat/:conversationId`
 
 `screens/chat/ConversationsScreen.tsx`: the conversations, newest first, and
@@ -206,6 +209,8 @@ alert that Garmin refused the key; Apple Watch (`AppleWatchSection`: make a key,
 set up the iPhone Shortcut, the last day it sent, Disconnect); Sign out, app version (from
 `web/package.json`). The coach reads the filled-in profile and the Garmin and Apple Watch data.
 
+A tap in the Language card changes the language at once.
+
 Under the photo: my points and rank with a bar to the next rank (from
 `GET /api/rating`; not in it yet means 0 points, Newbie).
 
@@ -255,6 +260,18 @@ text colour of each card colour is in `src/lib/tones.ts`). A component used by o
 stays next to that screen (e.g. `FilterSheet`). Helpers
 that are not components go to `src/lib/` (fast refresh wants component files to
 export only components).
+
+**Texts and languages.** The app speaks English, Russian and Ukrainian
+(`src/lib/i18n.ts`): the one chosen in the switch, else the phone's, else
+English. English is written in the code and is the key: `t('Add friend')`,
+`t('Step {n}', { n })`, `plural(n, 'chat')`. Add the translation to
+`src/locales/ru.ts` and `uk.ts`; the build fails without it. Never build a
+sentence from pieces, other languages order and decline them differently; a
+name stays as written, so put it where it needs no ending. Constants outside
+components hold a `Key` and are translated when shown. Errors stay English in
+the code and on the server; `errorText` translates them (`ruServer`,
+`ukServer`; a test finds a server message without one). Texts from people,
+goals included, are shown as written. The How it works video is in English.
 
 **Tests.** `npm test` (Vitest, jsdom). Mock `fetch` with `mockFetch` from
 `src/test/fetch.ts` and render the real app at a path with `renderApp` from

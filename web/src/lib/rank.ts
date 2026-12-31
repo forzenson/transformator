@@ -1,15 +1,17 @@
+import type { Key } from './i18n'
+
 /** Ranks by points: each starts at `from`; the last has no ceiling. */
 export const RANKS = [
   { name: 'Newbie', from: 0 },
   { name: 'Cool Guy', from: 100 },
   { name: 'Pro', from: 200 },
   { name: 'Expert', from: 300 },
-] as const
+] as const satisfies { name: Key; from: number }[]
 
 export type Rank = {
-  name: string
+  name: Key
   /** The next rank and the points it starts at; absent at the top. */
-  next?: { name: string; from: number }
+  next?: { name: Key; from: number }
   /** How far from this rank to the next, 0–1; 1 at the top. */
   progress: number
 }

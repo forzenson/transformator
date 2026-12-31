@@ -5,6 +5,7 @@ import { BonusBadge } from '../../components/BonusBadge'
 import { Button } from '../../components/Button'
 import { ErrorText } from '../../components/States'
 import { formatDate } from '../../lib/format'
+import { t } from '../../lib/i18n'
 
 /** Proposals to do a goal together: those to answer first, then the user's own. */
 export function GoalRequests() {
@@ -12,7 +13,7 @@ export function GoalRequests() {
   if (!requests.data?.length) return null
   const sorted = [...requests.data].sort((a, b) => Number(b.incoming) - Number(a.incoming))
   return (
-    <ul aria-label="Requests to do a goal together" className="mb-3 flex flex-col gap-pack">
+    <ul aria-label={t('Requests to do a goal together')} className="mb-3 flex flex-col gap-pack">
       {sorted.map((q) => (
         <li key={q.id} className="rounded-card bg-aqua p-5 text-onyx">
           <Request request={q} />
@@ -30,14 +31,16 @@ function Request({ request: q }: { request: GoalRequest }) {
   const says =
     q.kind === 'invite'
       ? q.incoming
-        ? `${name} invites you to do this goal together`
-        : `You invited ${name}`
+        ? t('{name} invites you to do this goal together', { name })
+        : t('You invited {name}', { name })
       : q.incoming
-        ? `${name} wants to do your goal together`
-        : `You asked ${name} to do this goal together`
+        ? t('{name} wants to do your goal together', { name })
+        : t('You asked {name} to do this goal together', { name })
   const facts = [
-    q.goal.points > 0 ? `${q.goal.points_each} pts each, not ${q.goal.points}` : 'No points',
-    q.goal.target_date ? `by ${formatDate(q.goal.target_date)}` : '',
+    q.goal.points > 0
+      ? t('{each} pts each, not {points}', { each: q.goal.points_each, points: q.goal.points })
+      : t('No points'),
+    q.goal.target_date ? t('by {date}', { date: formatDate(q.goal.target_date) }) : '',
   ].filter(Boolean)
   return (
     <div className="flex flex-col gap-3">
@@ -54,15 +57,15 @@ function Request({ request: q }: { request: GoalRequest }) {
         {q.incoming ? (
           <>
             <Button onClick={() => accept.mutate(q.id)} loading={accept.isPending} disabled={busy}>
-              Do it together
+              {t('Do it together')}
             </Button>
             <Button variant="secondary" onClick={() => drop.mutate(q.id)} loading={drop.isPending} disabled={busy}>
-              Decline
+              {t('Decline')}
             </Button>
           </>
         ) : (
           <Button variant="secondary" onClick={() => drop.mutate(q.id)} loading={drop.isPending}>
-            Take back
+            {t('Take back')}
           </Button>
         )}
       </div>

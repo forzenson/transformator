@@ -39,6 +39,7 @@ import { categoryTone, tones, type Tone } from '../../lib/tones'
 import { CheckInAnswers, CheckInNote, CheckInSheet, type CheckInStep } from './CheckInSheet'
 import { TogetherCard } from './TogetherCard'
 import { CompleteGoalSheet } from './CompleteGoalSheet'
+import { t } from '../../lib/i18n'
 
 export function GoalDetailScreen() {
   const { goalId = '' } = useParams()
@@ -63,16 +64,16 @@ export function GoalDetailScreen() {
 
   return (
     <Screen tone={tone} style={{ viewTransitionName: `goal-${goalId}` }}>
-      <ScreenHeader title={known?.title ?? 'Goal'} back="/goals" written />
+      <ScreenHeader title={known?.title ?? t('Goal')} back="/goals" written />
       {goal.isPending ? (
         <Loading />
       ) : gone ? (
         goal.data?.partner ? (
-          <EmptyState title="No longer shared">
-            You and {goal.data.partner.display_name} no longer do this goal together.
+          <EmptyState title={t('No longer shared')}>
+            {t('You and {name} no longer do this goal together.', { name: goal.data.partner.display_name })}
           </EmptyState>
         ) : (
-          <EmptyState title="Goal not found">It may have been deleted.</EmptyState>
+          <EmptyState title={t('Goal not found')}>{t('It may have been deleted.')}</EmptyState>
         )
       ) : !goal.data ? (
         <ErrorState error={goal.error} onRetry={() => goal.refetch()} />
@@ -105,7 +106,7 @@ function GoalEditor({ goal }: { goal: Goal }) {
   }, [celebrates])
 
   function onDelete() {
-    if (!window.confirm(`Delete “${goal.title}”? This cannot be undone.`)) return
+    if (!window.confirm(t('Delete “{title}”? This cannot be undone.', { title: goal.title }))) return
     remove.mutate(undefined, { onSuccess: () => navigate('/goals', { replace: true, viewTransition: true }) })
   }
 
@@ -127,17 +128,20 @@ function GoalEditor({ goal }: { goal: Goal }) {
           <p className="text-body font-medium">
             {goal.status === 'abandoned'
               ? goal.expired
-                ? 'Abandoned: no points while it is here.'
-                : 'Abandoned: no points. A finished goal can no longer change.'
+                ? t('Abandoned: no points while it is here.')
+                : t('Abandoned: no points. A finished goal can no longer change.')
               : goal.points > 0
                 ? goal.status === 'done'
-                  ? `Done: ${goal.points_each} points earned. It counts in the Rating.`
+                  ? t('Done: {points} points earned. It counts in the Rating.', { points: goal.points_each })
                   : goal.partner
-                    ? `Worth ${goal.points_each} points to each of you, not ${goal.points}, once you have both done it.`
-                    : `Worth ${goal.points_each} points once it is done.`
+                    ? t('Worth {each} points to each of you, not {points}, once you have both done it.', {
+                        each: goal.points_each,
+                        points: goal.points,
+                      })
+                    : t('Worth {each} points once it is done.', { each: goal.points_each })
                 : goal.status === 'done'
-                  ? 'Done. Added by hand, so it earns no points.'
-                  : 'Added by hand: earns no points. Set goals with the Coach to score them.'}
+                  ? t('Done. Added by hand, so it earns no points.')
+                  : t('Added by hand: earns no points. Set goals with the Coach to score them.')}
           </p>
         </Card>
       </div>
@@ -152,7 +156,7 @@ function GoalEditor({ goal }: { goal: Goal }) {
       {goal.owner && (!goal.partner || goal.status === 'abandoned') ? (
         <Card tone={blockTone(goal)} className="flex flex-col gap-2">
           <Button variant="danger" onClick={onDelete} loading={remove.isPending}>
-            Delete goal
+            {t('Delete goal')}
           </Button>
           <ErrorText error={remove.error} />
         </Card>
@@ -169,7 +173,7 @@ function CheckInCard({ goal }: { goal: Goal }) {
     <>
       {checkingIn(goal) || goal.expired ? (
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-          <h2 className="font-display text-section">{goal.expired ? 'Not over yet?' : 'How did it go?'}</h2>
+          <h2 className="font-display text-section">{goal.expired ? t('Not over yet?') : t('How did it go?')}</h2>
           <CheckInNote goal={goal} />
           <CheckInAnswers goal={goal} onPick={setStep} />
         </Card>
@@ -186,7 +190,7 @@ function WhoSees({ goal }: { goal: Goal }) {
   return (
     <Card tone={blockTone(goal)} className="flex flex-col gap-2">
       <VisibilityPicker
-        label="Who sees this goal"
+        label={t('Who sees this goal')}
         value={set.isPending ? set.variables : goal.visibility}
         onChange={(v) => set.mutate(v)}
       />
@@ -198,8 +202,8 @@ function WhoSees({ goal }: { goal: Goal }) {
 /** The description and dates, read only. */
 function Facts({ goal }: { goal: Goal }) {
   const facts = [
-    goal.completed_at ? `Done ${formatDay(goal.completed_at)}` : '',
-    goal.target_date ? `Target ${formatDate(goal.target_date)}` : '',
+    goal.completed_at ? t('Done {date}', { date: formatDay(goal.completed_at) }) : '',
+    goal.target_date ? t('Target {date}', { date: formatDate(goal.target_date) }) : '',
   ].filter(Boolean)
   if (!goal.description && facts.length === 0) return null
   return (
@@ -218,7 +222,7 @@ function FinishedGoal({ goal }: { goal: Goal }) {
       <Facts goal={goal} />
       {goal.steps.length > 0 ? (
         <Card tone={tone} className="flex flex-col gap-4">
-          <h2 className="font-display text-section">Steps</h2>
+          <h2 className="font-display text-section">{t('Steps')}</h2>
           <StepsProgress done={goal.steps_done.filter(Boolean).length} total={goal.steps.length} />
           <GoalSteps steps={goal.steps} done={goal.steps_done} />
         </Card>
@@ -239,11 +243,16 @@ function Proofs({ goal }: { goal: Goal }) {
           goalId={goal.id}
           proof={goal.proof}
           by={goal.partner ? me : undefined}
-          title={goal.partner && other ? 'Your proof' : 'Proof'}
+          title={goal.partner && other ? t('Your proof') : t('Proof')}
         />
       ) : null}
       {goal.partner_proof && other ? (
-        <ProofView goalId={goal.id} proof={goal.partner_proof} by={other.id} title={`${other.display_name}’s proof`} />
+        <ProofView
+          goalId={goal.id}
+          proof={goal.partner_proof}
+          by={other.id}
+          title={t('{name}’s proof', { name: other.display_name })}
+        />
       ) : null}
     </>
   )
@@ -378,7 +387,10 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       goal.points > 0 &&
       changesAsk &&
       !window.confirm(
-        `Changing the title, description or date drops this goal's ${goal.points} points to 0. To keep points, set a new goal with the coach. Save anyway?`,
+        t(
+          "Changing the title, description or date drops this goal's {points} points to 0. To keep points, set a new goal with the coach. Save anyway?",
+          { points: goal.points },
+        ),
       )
     )
       return
@@ -417,12 +429,9 @@ function ActiveGoal({ goal }: { goal: Goal }) {
   }
 
   function onAbandon() {
-    if (
-      !window.confirm(
-        `Give up “${goal.title}”? It ${goal.partner && !goal.partner_done ? `ends for ${goal.partner.display_name} too, ` : ''}earns you no points and cannot be reopened.`,
-      )
-    )
-      return
+    const asks = [t('Give up “{title}”? It earns you no points and cannot be reopened.', { title: goal.title })]
+    if (goal.partner && !goal.partner_done) asks.push(t('It ends for {name} too.', { name: goal.partner.display_name }))
+    if (!window.confirm(asks.join(' '))) return
     abandon.mutate()
   }
 
@@ -431,10 +440,10 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       {ownDetails ? null : <Facts goal={goal} />}
       <form onSubmit={onSave} className="flex flex-col gap-pack">
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
-          <h2 className="font-display text-section">Steps</h2>
+          <h2 className="font-display text-section">{t('Steps')}</h2>
           <StepsProgress done={steps.filter((st) => st.done).length} total={steps.length} />
           {steps.length === 0 ? (
-            <p className="text-body font-medium opacity-72">No steps yet. Add the first one.</p>
+            <p className="text-body font-medium opacity-72">{t('No steps yet. Add the first one.')}</p>
           ) : null}
           <ol className="flex flex-col gap-2">
             {steps.map((st, i) => (
@@ -461,8 +470,8 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                     e.currentTarget.form?.requestSubmit()
                   }}
                   readOnly={ticking}
-                  aria-label={`Step ${i + 1}`}
-                  placeholder="What to do"
+                  aria-label={t('Step {n}', { n: i + 1 })}
+                  placeholder={t('What to do')}
                 />
                 <IconButton
                   size="sm"
@@ -472,7 +481,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
                     focusNext.current = steps[i + 1]?.key ?? steps[i - 1]?.key ?? 'add'
                     setSteps((old) => old.filter((_, j) => j !== i))
                   }}
-                  label={`Remove step ${i + 1}`}
+                  label={t('Remove step {n}', { n: i + 1 })}
                   disabled={ticking}
                 >
                   <X aria-hidden="true" size={18} />
@@ -494,7 +503,7 @@ function ActiveGoal({ goal }: { goal: Goal }) {
               }}
             >
               <Plus aria-hidden="true" size={18} />
-              Add step
+              {t('Add step')}
             </Button>
           ) : null}
           <ErrorText error={refusal(tick.error)} />
@@ -502,12 +511,18 @@ function ActiveGoal({ goal }: { goal: Goal }) {
         <Card tone={blockTone(goal)} className="flex flex-col gap-4">
           {ownDetails ? (
             <>
-              <Input label="Title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-              <TextArea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Input
+                label={t('Title')}
+                required
+                maxLength={200}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <TextArea label={t('Description')} value={description} onChange={(e) => setDescription(e.target.value)} />
               {/* Past its date, the question above moves it, for half the points and not all. */}
               {checkingIn(goal) ? null : (
                 <Input
-                  label="Target date"
+                  label={t('Target date')}
                   type="date"
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
@@ -517,11 +532,11 @@ function ActiveGoal({ goal }: { goal: Goal }) {
             </>
           ) : null}
           <Button type="submit" block disabled={!canSave} loading={update.isPending}>
-            Save changes
+            {t('Save changes')}
           </Button>
           {isApiError(update.error, 409) && update.error.code === 'steps_changed' ? (
             <p role="alert" className="text-body font-semibold text-crimson">
-              The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.
+              {t('The steps changed meanwhile. Save again to keep yours, or reopen the goal to see the new ones.')}
             </p>
           ) : (
             <ErrorText error={refusal(update.error)} />
@@ -533,11 +548,11 @@ function ActiveGoal({ goal }: { goal: Goal }) {
       {checkingIn(goal) ? null : (
         <Card tone={blockTone(goal)} className="flex gap-2 *:flex-1">
           <Button variant="secondary" onClick={() => setCompleting(true)}>
-            Mark as done
+            {t('Mark as done')}
           </Button>
           {goal.owner ? (
             <Button variant="secondary" onClick={onAbandon} loading={abandon.isPending}>
-              Abandon
+              {t('Abandon')}
             </Button>
           ) : null}
         </Card>
@@ -558,7 +573,7 @@ function StepTick({ n, done, onChange }: { n: number; done: boolean; onChange: (
         className="absolute inset-0 cursor-pointer opacity-0"
         checked={done}
         onChange={(e) => onChange(e.target.checked)}
-        aria-label={`Step ${n} done`}
+        aria-label={t('Step {n} done', { n })}
       />
       <span aria-hidden="true">{done ? <Check size={20} strokeWidth={2.5} /> : n}</span>
     </label>

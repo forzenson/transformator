@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useProofPhoto } from '../api/hooks/goals'
 import type { Proof } from '../api/types'
 import { BlobImage } from './BlobImage'
+import { t } from '../lib/i18n'
 
 type Props = { goalId: string; proof: Proof; title?: string; by?: string; tapToLoad?: boolean }
 
@@ -11,7 +12,7 @@ type Props = { goalId: string; proof: Proof; title?: string; by?: string; tapToL
  * long card does not download every photo on mobile data.
  * `by` is whose it is, for a shared goal.
  */
-export function ProofView({ goalId, proof, title = 'Proof', by, tapToLoad = false }: Props) {
+export function ProofView({ goalId, proof, title = t('Proof'), by, tapToLoad = false }: Props) {
   const [wanted, setWanted] = useState(!tapToLoad)
   const photo = useProofPhoto(goalId, by, proof.has_photo && wanted)
   return (
@@ -25,14 +26,14 @@ export function ProofView({ goalId, proof, title = 'Proof', by, tapToLoad = fals
             className="min-h-11 self-start text-body font-bold underline underline-offset-4"
             onClick={() => setWanted(true)}
           >
-            Show photo
+            {t('Show photo')}
           </button>
         ) : photo.data ? (
-          <BlobImage blob={photo.data} alt="Proof" className="max-h-80 w-full rounded-2xl object-contain" />
+          <BlobImage blob={photo.data} alt={t('Proof')} className="max-h-80 w-full rounded-2xl object-contain" />
         ) : photo.isError ? (
-          <p className="text-body font-medium opacity-72">The photo could not be loaded.</p>
+          <p className="text-body font-medium opacity-72">{t('The photo could not be loaded.')}</p>
         ) : (
-          <p className="text-body font-medium opacity-72">Loading photo…</p>
+          <p className="text-body font-medium opacity-72">{t('Loading photo…')}</p>
         )
       ) : null}
     </div>

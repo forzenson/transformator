@@ -5,17 +5,20 @@ import { Avatar } from '../../components/Avatar'
 import { Card } from '../../components/Card'
 import { EmptyState, ErrorState, Loading } from '../../components/States'
 import { RelationAction } from './RelationAction'
+import { t } from '../../lib/i18n'
 
 /** Whoever has this username, with a button to add them. */
 export function FoundPerson({ username }: { username: string }) {
   const found = useFoundUser(username)
   if (!isUsername(username))
-    return <EmptyState title="Nobody found">This is not a username. Check the link.</EmptyState>
+    return <EmptyState title={t('Nobody found')}>{t('This is not a username. Check the link.')}</EmptyState>
   if (found.isPending) return <Loading />
   if (isApiError(found.error, 404))
     return (
-      <EmptyState title="Nobody found">
-        Nobody has the username @{username}. The link may be out of date: look for them under Friends, Add friend.
+      <EmptyState title={t('Nobody found')}>
+        {t('Nobody has the username @{name}. The link may be out of date: look for them under Friends, Add friend.', {
+          name: username,
+        })}
       </EmptyState>
     )
   if (!found.data) return <ErrorState error={found.error} onRetry={() => found.refetch()} />

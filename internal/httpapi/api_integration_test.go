@@ -395,6 +395,9 @@ func TestTheCoachSeesOnlyTheParticipantsOpenGoals(t *testing.T) {
 	ann.do("POST", "/api/goals", map[string]any{"title": "hand-added " + rand.Text()}, 201)
 	ann.do("POST", path, map[string]string{"content": "what next?"}, 200)
 	last := seen[len(seen)-1]
+	if last.Language != "en" {
+		t.Fatalf("language without the header: %q", last.Language)
+	}
 	if len(last.OpenGoals) != 1 || last.OpenGoals[0] != (ai.OpenGoal{Title: book, Points: 20}) {
 		t.Fatalf("open goals: %+v, want only the scored %q", last.OpenGoals, book)
 	}

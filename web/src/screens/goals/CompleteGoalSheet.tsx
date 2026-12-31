@@ -8,13 +8,14 @@ import { Sheet } from '../../components/Sheet'
 import { ErrorText } from '../../components/States'
 import { scaledJpeg } from '../../lib/avatar'
 import { checkingIn, localDay } from '../../lib/checkIn'
+import { t } from '../../lib/i18n'
 
 type Props = { goal: Goal; open: boolean; onClose: () => void }
 
 /** Asks for proof before a goal becomes done: a text (required) and a photo (optional). */
 export function CompleteGoalSheet({ goal, open, onClose }: Props) {
   return (
-    <Sheet open={open} title="Mark as done" onClose={onClose}>
+    <Sheet open={open} title={t('Mark as done')} onClose={onClose}>
       {/* Mounted only while open, so the form starts empty each time. */}
       <CompleteForm goal={goal} onDone={onClose} />
     </Sheet>
@@ -22,10 +23,14 @@ export function CompleteGoalSheet({ goal, open, onClose }: Props) {
 }
 
 function seenBy({ points, visibility, owner, partner }: Goal) {
-  const only = `Only you ${partner ? `and ${partner.display_name} see` : 'see'} the proof.`
+  const only = partner
+    ? t('Only you and {name} see the proof.', { name: partner.display_name })
+    : t('Only you see the proof.')
   if (points === 0 || visibility === 'me') return only
-  if (visibility === 'everyone') return 'Everyone sees the proof in the Rating.'
-  return `${owner || !partner ? 'Your friends' : `Friends of ${partner.display_name}`} see the proof.`
+  if (visibility === 'everyone') return t('Everyone sees the proof in the Rating.')
+  return owner || !partner
+    ? t('Your friends see the proof.')
+    : t('Friends of {name} see the proof.', { name: partner.display_name })
 }
 
 export function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void }) {
@@ -65,23 +70,23 @@ export function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <p className="text-body font-medium">
-        Show how you did “{goal.title}”. {seenBy(goal)}{' '}
+        {t('Show how you did “{title}”.', { title: goal.title })} {seenBy(goal)}{' '}
         {goal.partner && !goal.partner_done
-          ? `The goal is done once ${goal.partner.display_name} has finished it too.`
-          : 'A done goal can no longer change.'}
+          ? t('The goal is done once {name} has finished it too.', { name: goal.partner.display_name })
+          : t('A done goal can no longer change.')}
       </p>
       <TextArea
-        label="How did you do it?"
+        label={t('How did you do it?')}
         name="proof"
         required
         maxLength={1000}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="e.g. 10.2 km in 58 minutes on Sunday"
+        placeholder={t('e.g. 10.2 km in 58 minutes on Sunday')}
       />
       {late ? (
         <Input
-          label="When was it done?"
+          label={t('When was it done?')}
           type="date"
           required
           min={localDay(0, new Date(goal.created_at))}
@@ -91,22 +96,29 @@ export function CompleteForm({ goal, onDone }: { goal: Goal; onDone: () => void 
         />
       ) : null}
       {photo ? (
-        <BlobImage blob={photo} alt="Proof photo" className="max-h-60 w-full rounded-field object-contain" />
+        <BlobImage blob={photo} alt={t('Proof photo')} className="max-h-60 w-full rounded-field object-contain" />
       ) : null}
       <div className="flex gap-2">
         <Button type="button" variant="secondary" loading={processing} onClick={() => input.current?.click()}>
-          {photo ? 'Change photo' : 'Add a photo'}
+          {photo ? t('Change photo') : t('Add a photo')}
         </Button>
         {photo ? (
           <Button type="button" variant="secondary" onClick={() => setPhoto(null)}>
-            Remove photo
+            {t('Remove photo')}
           </Button>
         ) : null}
       </div>
-      <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Proof photo" onChange={onPick} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        aria-label={t('Proof photo')}
+        onChange={onPick}
+      />
       <ErrorText error={photoError} />
       <Button type="submit" block disabled={!text.trim() || processing || !doneOn} loading={complete.isPending}>
-        Mark as done
+        {t('Mark as done')}
       </Button>
       <ErrorText error={refusal(complete.error)} />
     </form>

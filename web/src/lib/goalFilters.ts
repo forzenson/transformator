@@ -1,4 +1,6 @@
 import type { Goal, GoalStatus } from '../api/types'
+import { categoryKey, categoryLabel } from './categories'
+import { t, type Key } from './i18n'
 
 export type StatusFilter = GoalStatus | 'all'
 export type PointsFilter = 'any' | 'with' | 'without'
@@ -9,13 +11,13 @@ export type GoalFilters = {
   categories: string[]
 }
 
-export const statusOptions: { value: StatusFilter; label: string }[] = [
+export const statusOptions: { value: StatusFilter; label: Key }[] = [
   { value: 'active', label: 'Active' },
   { value: 'done', label: 'Done' },
   { value: 'abandoned', label: 'Abandoned' },
   { value: 'all', label: 'All' },
 ]
-export const pointsOptions: { value: PointsFilter; label: string }[] = [
+export const pointsOptions: { value: PointsFilter; label: Key }[] = [
   { value: 'any', label: 'Any' },
   { value: 'with', label: 'With points' },
   { value: 'without', label: 'Without points' },
@@ -23,7 +25,7 @@ export const pointsOptions: { value: PointsFilter; label: string }[] = [
 
 export const defaultFilters: GoalFilters = { status: 'active', points: 'any', categories: [] }
 
-export const sameCategory = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+export const sameCategory = (a: string, b: string) => categoryKey(a).toLowerCase() === categoryKey(b).toLowerCase()
 
 /** Reads ?status=done&points=with&category=Health&category=Mind; unknown values fall back to the defaults. */
 export function readFilters(params: URLSearchParams): GoalFilters {
@@ -57,14 +59,17 @@ export function appliedFilters(f: GoalFilters): { label: string; without: GoalFi
   const out: { label: string; without: GoalFilters }[] = []
   if (f.status !== defaultFilters.status) {
     const label = statusOptions.find((o) => o.value === f.status)!.label
-    out.push({ label: f.status === 'all' ? 'All statuses' : label, without: { ...f, status: defaultFilters.status } })
+    out.push({
+      label: t(f.status === 'all' ? 'All statuses' : label),
+      without: { ...f, status: defaultFilters.status },
+    })
   }
   if (f.points !== defaultFilters.points) {
     const label = pointsOptions.find((o) => o.value === f.points)!.label
-    out.push({ label, without: { ...f, points: defaultFilters.points } })
+    out.push({ label: t(label), without: { ...f, points: defaultFilters.points } })
   }
   for (const c of f.categories) {
-    out.push({ label: c, without: { ...f, categories: f.categories.filter((k) => k !== c) } })
+    out.push({ label: categoryLabel(c), without: { ...f, categories: f.categories.filter((k) => k !== c) } })
   }
   return out
 }

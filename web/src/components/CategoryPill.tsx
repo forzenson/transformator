@@ -1,5 +1,7 @@
 import { cn } from '../lib/cn'
 import { CategoryIcon } from './CategoryIcon'
+import { categoryLabel } from '../lib/categories'
+import { t } from '../lib/i18n'
 
 export function CategoryPill({ category, dark }: { category: string; /** On a dark card. */ dark?: boolean }) {
   return (
@@ -10,7 +12,7 @@ export function CategoryPill({ category, dark }: { category: string; /** On a da
       )}
     >
       <CategoryIcon category={category} />
-      <span className="truncate">{category || 'No category'}</span>
+      <span className="truncate">{categoryLabel(category) || t('No category')}</span>
     </span>
   )
 }

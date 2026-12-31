@@ -6,6 +6,7 @@ import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { ErrorState, ErrorText, Loading } from '../../components/States'
+import { t } from '../../lib/i18n'
 
 /** A drop-down of the participants who are not friends yet; open at first, being all there is to do. */
 export function PickPerson() {
@@ -20,7 +21,7 @@ export function PickPerson() {
         onClick={() => setOpen(!open)}
         className="flex min-h-[58px] w-full items-center justify-between gap-3 rounded-full border-[1.5px] border-onyx bg-white px-5 text-left text-body font-bold"
       >
-        Choose a participant
+        {t('Choose a participant')}
         <ChevronDown
           aria-hidden="true"
           size={20}
@@ -48,7 +49,7 @@ function People() {
   return (
     <div ref={box} tabIndex={-1} className="flex flex-col gap-3 outline-none">
       {people.data.length > 0 ? (
-        <Input label="Find by name" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+        <Input label={t('Find by name')} type="search" value={find} onChange={(e) => setFind(e.target.value)} />
       ) : null}
       {/* Here and not in a toast, which would be behind the sheet. Stays in view above a long list. */}
       <div className={said || failed ? 'sticky top-0 z-10 bg-aqua py-2' : 'sr-only'}>
@@ -58,11 +59,11 @@ function People() {
         <ErrorText error={failed} />
       </div>
       {people.data.length === 0 ? (
-        <p className="text-body font-medium">There is nobody to add right now.</p>
+        <p className="text-body font-medium">{t('There is nobody to add right now.')}</p>
       ) : shown.length === 0 ? (
-        <p className="text-body font-medium opacity-72">No participant has this name.</p>
+        <p className="text-body font-medium opacity-72">{t('No participant has this name.')}</p>
       ) : (
-        <ul aria-label="Participants" className="flex flex-col gap-2">
+        <ul aria-label={t('Participants')} className="flex flex-col gap-2">
           {shown.map((p) => (
             <Row
               key={p.person.id}
@@ -94,7 +95,7 @@ function Row({ person, relation, onStart, onDone, onFail }: RowProps) {
   const ask = useAskFriend()
   const accept = useAcceptFriend()
   const incoming = relation === 'incoming'
-  const act = incoming ? 'Accept' : 'Add'
+  const act = incoming ? t('Accept') : t('Add')
   async function add() {
     onStart()
     try {
@@ -104,7 +105,11 @@ function Row({ person, relation, onStart, onDone, onFail }: RowProps) {
       onFail(e)
       return
     }
-    onDone(incoming ? `You and ${person.display_name} are friends.` : `Request sent to ${person.display_name}.`)
+    onDone(
+      incoming
+        ? t('You and {name} are friends.', { name: person.display_name })
+        : t('Request sent to {name}.', { name: person.display_name }),
+    )
   }
   return (
     <li className="flex shrink-0 flex-col gap-2 rounded-field bg-white py-2 pr-2 pl-3">
@@ -112,7 +117,7 @@ function Row({ person, relation, onStart, onDone, onFail }: RowProps) {
         <Avatar name={person.display_name} url={person.avatar_url} size="size-11 text-body" />
         <span className="min-w-0 flex-1 text-body font-bold wrap-break-word">{person.display_name}</span>
         {relation === 'outgoing' ? (
-          <span className="px-3 text-body font-semibold opacity-72">Request sent</span>
+          <span className="px-3 text-body font-semibold opacity-72">{t('Request sent')}</span>
         ) : (
           <Button
             variant="secondary"

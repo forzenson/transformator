@@ -7,10 +7,11 @@ import { Toaster } from '../components/Toaster'
 import { cn } from '../lib/cn'
 import { CheckIns } from './CheckIns'
 import { useToast } from '../lib/toast'
+import { t, useLang, type Key } from '../lib/i18n'
 
 type Tab = {
   to: string
-  label: string
+  label: Key
   icon: LucideIcon
   /** Other path prefixes that light this tab. */ also?: string[]
 }
@@ -30,6 +31,7 @@ const lights = (t: Tab, pathname: string) =>
  * under the floating tab bar. Each screen brings its canvas (components/Screen).
  */
 export function AppShell() {
+  useLang()
   const { pathname, key } = useLocation()
   const back = useNavigationType() === 'POP'
   const toast = useToast()
@@ -68,7 +70,7 @@ export function AppShell() {
       >
         <Toaster />
         <nav
-          aria-label="Main"
+          aria-label={t('Main')}
           className="relative grid h-nav grid-cols-4 rounded-full bg-onyx p-1.5 outline-1 -outline-offset-1 outline-white/32"
         >
           {/* One marker for all tabs: it slides to the new one. */}
@@ -80,27 +82,27 @@ export function AppShell() {
               className="absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full bg-lime transition-transform duration-250 ease-out"
             />
           ) : null}
-          {tabs.map((t, i) => (
+          {tabs.map((tab, i) => (
             <NavLink
-              key={t.to}
-              to={t.to}
-              end={t.to === '/'}
+              key={tab.to}
+              to={tab.to}
+              end={tab.to === '/'}
               className={cn(
                 'relative flex flex-col items-center justify-center gap-1 rounded-full text-label transition',
                 i === lit ? 'font-extrabold text-onyx' : 'font-semibold text-white',
               )}
             >
               <span className="relative">
-                <t.icon aria-hidden="true" size={20} />
-                {waiting[t.to] ? (
+                <tab.icon aria-hidden="true" size={20} />
+                {waiting[tab.to] ? (
                   <span
                     aria-hidden="true"
                     className="absolute -top-1 -right-1.5 size-3 rounded-full border-2 border-onyx bg-aqua"
                   />
                 ) : null}
               </span>
-              {t.label}
-              {waiting[t.to] ? <span className="sr-only">, {waiting[t.to]} to answer</span> : null}
+              {t(tab.label)}
+              {waiting[tab.to] ? <span className="sr-only">{t(', {n} to answer', { n: waiting[tab.to] })}</span> : null}
             </NavLink>
           ))}
         </nav>

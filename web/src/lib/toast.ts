@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import type { Key } from './i18n'
 
-/** A short note at the bottom of the screen, with at most one action. */
-export type Toast = { id: number; text: string; action?: { label: string; run: () => void } }
+/** A short note at the bottom of the screen, with at most one action; translated when shown. */
+export type Toast = { id: number; text: Key; action?: { label: Key; run: () => void } }
 
 let current: Toast | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
