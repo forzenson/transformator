@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { setLang } from '../../lib/i18n'
+import { dismissToast, showToast } from '../../lib/toast'
 import { mockFetch } from '../../test/fetch'
 import { userFixture } from '../../test/fixtures'
 import { renderApp } from '../../test/renderApp'
@@ -199,10 +200,13 @@ it('changes the language of the whole screen and keeps what is typed', async () 
   renderApp('/profile', { token: 't' })
   await userEvent.type(await screen.findByLabelText('City'), 'Kyiv')
   await userEvent.type(screen.getByLabelText('Personal API key'), 'half a key')
+  act(() => showToast({ text: 'Chat moved to Recently deleted', action: { label: 'Undo', run: () => {} } }))
   await userEvent.click(screen.getByRole('button', { name: 'Русский' }))
 
   expect(screen.getByLabelText('Город')).toHaveValue('Kyiv')
   expect(screen.getByLabelText('Личный API-ключ')).toHaveValue('half a key')
+  expect(screen.getByRole('button', { name: 'Вернуть' })).toBeInTheDocument()
+  act(dismissToast)
   // The layout around the screen follows: its tab bar and the title.
   expect(screen.getByRole('link', { name: /Мои цели/ })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1, name: 'Профиль' })).toBeInTheDocument()

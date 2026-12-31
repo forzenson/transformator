@@ -170,9 +170,10 @@ the goals it proposed, with the category and points it chose.
 A client sends the app's language in `Accept-Language` (`en`, `ru` or `uk`; the
 first one counts, anything else is English): the coach writes the goals it
 creates in it, and others see them in the language of whoever made them. A
-standard category is always stored by its English name (`Sport`, `Health`…),
-which the client shows in its own language; so are error messages, which the
-server answers in English.
+standard category goes by its English name (`Sport`, `Health`…): the web app
+and the coach send that, the server keeps what it is given, and the web app
+knows the name in every language and shows its own. Error messages are in
+English; the web app translates them.
 With `AI_PROVIDER=claude` the coach (Claude Sonnet 5.5 by default) talks the
 participant into a concrete, measurable, time-bound and realistic achievement,
 proposes it (title, deadline, points, first steps) and asks, calling the

@@ -18,7 +18,9 @@ const Briefcase = createLucideIcon('briefcase-belt', [
   ['path', { d: 'M2 13h20', key: 'belt' }],
 ])
 
+// No prototype: a category may be called "constructor".
 const icons: Record<string, LucideIcon> = {
+  __proto__: null as never,
   sport: Dumbbell,
   health: Heart,
   mind: Moon,

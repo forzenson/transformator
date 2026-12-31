@@ -491,7 +491,7 @@ export const ukServer: Record<keyof typeof ruServer, string> = {
   'you are friends or have asked already': 'Ви вже друзі, або запит уже надіслано.',
   'could not read the picture': 'Не вдалося прочитати зображення.',
   'could not read the photo': 'Не вдалося прочитати фото.',
-  'unblock this person first': 'Спершу розблокуй цю людину.',
+  'unblock this person first': 'Спершу зніми блок із цієї людини.',
   'an account with this email already exists; sign in instead': 'Акаунт із цим email уже є. Увійди в нього.',
   'Garmin refused the saved key; it may have expired. Create a new key and save it.':
     'Garmin не прийняв збережений ключ: можливо, він застарів. Створи новий і збережи.',

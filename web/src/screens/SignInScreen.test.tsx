@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
+import { setLang } from '../lib/i18n'
 import { mockFetch } from '../test/fetch'
 import { userFixture } from '../test/fixtures'
 import { renderApp } from '../test/renderApp'
@@ -36,7 +37,9 @@ it('signs in with the credential Google hands back', async () => {
         initialize: (o) => {
           callback = o.callback
         },
-        renderButton: () => {},
+        renderButton: (el, o) => {
+          el.append(`Google in ${o.locale}`)
+        },
       },
     },
   }
@@ -48,6 +51,10 @@ it('signs in with the credential Google hands back', async () => {
   renderApp('/sign-in')
   await screen.findByTestId('google-button')
   await vi.waitFor(() => expect(callback).toBeDefined())
+  // The button follows the language, and there is still one.
+  await userEvent.click(screen.getByRole('button', { name: 'Українська' }))
+  await vi.waitFor(() => expect(screen.getByTestId('google-button').textContent).toBe('Google in uk'))
+  act(() => setLang('en'))
   act(() => callback!({ credential: 'id-token' }))
   expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   const post = fetch.mock.calls.find(([url]) => String(url).endsWith('/api/auth/google'))

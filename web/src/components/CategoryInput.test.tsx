@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest'
 import { createQueryClient } from '../app/queryClient'
 import { setLang } from '../lib/i18n'
 import { mockFetch } from '../test/fetch'
+import { CategoryIcon } from './CategoryIcon'
 import { CategoryInput } from './CategoryInput'
 
 afterEach(() => setLang('en'))
@@ -34,4 +35,9 @@ it('shows a standard category in the app’s language and keeps its English name
   await userEvent.type(input, 'ашка')
   expect(input).toHaveValue('домашка')
   expect(kept).toBe('домашка')
+})
+
+it('draws the plain icon for any name that is not a standard one', () => {
+  const plain = render(<CategoryIcon category="Garden" />).container.innerHTML
+  expect(render(<CategoryIcon category="constructor" />).container.innerHTML).toBe(plain)
 })

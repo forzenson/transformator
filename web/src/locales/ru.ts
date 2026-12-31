@@ -489,7 +489,7 @@ export const ruServer = {
   'you are friends or have asked already': 'Вы уже друзья, или запрос уже отправлен.',
   'could not read the picture': 'Не удалось прочитать картинку.',
   'could not read the photo': 'Не удалось прочитать фото.',
-  'unblock this person first': 'Сначала разблокируй этого человека.',
+  'unblock this person first': 'Сначала сними блок с этого человека.',
   'an account with this email already exists; sign in instead': 'Аккаунт с этим email уже есть. Войди в него.',
   'Garmin refused the saved key; it may have expired. Create a new key and save it.':
     'Garmin не принял сохранённый ключ: возможно, он устарел. Создай новый и сохрани.',

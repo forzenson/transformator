@@ -19,3 +19,8 @@ it('knows a standard category in any language and with any apostrophe', () => {
   expect(sameCategory('Спорт', 'Sport')).toBe(true)
   expect(withStandard(['Спорт'])).toEqual(STANDARD_CATEGORIES)
 })
+
+it('gives any other name the plain colour, whatever it is', () => {
+  expect(categoryTone('Garden')).toBe('white')
+  expect(categoryTone('constructor')).toBe('white')
+})
